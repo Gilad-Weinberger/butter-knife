@@ -8,6 +8,7 @@ import { api } from "@/lib/api-client/fetcher";
 import { usePatchMe } from "@/lib/api-client/queries";
 import { applyTheme } from "@/lib/theme";
 import Link from "next/link";
+import { useRef } from "react";
 
 function Avatar({ me, size }: { me: Me; size: "sm" | "md" }) {
   const cls = size === "sm" ? "size-7 text-meta" : "size-9 text-body";
@@ -49,12 +50,13 @@ export function UserMenu({ me }: { me: Me | null }) {
   const router = useRouter();
   const qc = useQueryClient();
   const patch = usePatchMe();
+  const menu = useRef<HTMLDetailsElement>(null);
   if (!me) return <span className="size-9 rounded-full bg-paper" aria-hidden />;
 
   const item = "flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-start text-body text-ink hover:bg-paper";
 
   return (
-    <details className="group relative">
+    <details ref={menu} className="group relative">
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-input border border-line bg-surface py-1 ps-1 pe-2 hover:bg-paper">
         <Avatar me={me} size="sm" />
         <span className="sr-only max-w-40 truncate text-body font-medium sm:not-sr-only">{me.displayName}</span>
@@ -93,7 +95,8 @@ export function UserMenu({ me }: { me: Me | null }) {
           />
         </div>
         <div className="p-1">
-          <Link href="/app/settings" className={item}>
+          {/* Client navigation keeps the header mounted, so close the menu by hand. */}
+          <Link href="/app/settings" className={item} onClick={() => menu.current?.removeAttribute("open")}>
             <Settings aria-hidden className="size-4 text-muted" />
             {t("settings")}
           </Link>

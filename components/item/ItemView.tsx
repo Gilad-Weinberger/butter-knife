@@ -9,6 +9,7 @@ import { useItem, useKeepAsTask, type ItemKind } from "@/lib/api-client/queries"
 import { describeDue, formatDateTime } from "@/lib/format";
 import { announce } from "@/lib/stores/toast";
 import type { ItemDetail } from "@/shared/contracts/planning";
+import { itemIcon } from "@/shared/domain/item-icon";
 import { ItemControls } from "./ItemControls";
 import { NotesEditor } from "./NotesEditor";
 import { SuggestedSlots } from "./SuggestedSlots";
@@ -97,7 +98,11 @@ function Header({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
           )}
         </span>
       </div>
-      <h1 className={`mt-3 font-display font-black ${mode === "page" ? "text-display" : "text-title"}`} dir="auto">
+      {/* Notion-style page icon above the title (shared/domain/item-icon.ts). */}
+      <span aria-hidden className={`mt-3 block leading-none ${mode === "page" ? "text-[3rem]" : "text-[2rem]"}`}>
+        {itemIcon(item.id, item.course?.number)}
+      </span>
+      <h1 className={`mt-2 font-display font-black ${mode === "page" ? "text-display" : "text-title"}`} dir="auto">
         {item.title}
       </h1>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">

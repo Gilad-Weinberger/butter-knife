@@ -439,6 +439,20 @@ body {
 .cfpp-cal .cfpp-today-header {
   font-weight: 800;
 }
+/* Our event bodies draw their own tinted, rounded box: drop the theme's frame around them
+   (1px transparent border, a 1px ring in the background color and 2px inner padding). */
+.cfpp-cal .cfpp-fc-ev {
+  border-width: 0;
+  box-shadow: none;
+  background-color: transparent;
+}
+.cfpp-cal .cfpp-fc-ev-inner {
+  padding: 0;
+}
+.cfpp-cal .cfpp-fc-ev:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
 .cfpp-ev-exam {
   box-shadow: inset 0 0 0 2px var(--c-bar);
   font-weight: 700;

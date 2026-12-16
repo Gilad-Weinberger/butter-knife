@@ -1,17 +1,25 @@
 import "server-only";
-import { pickCurrentSemester } from "@/shared/domain/semester";
+import { pickCurrentSemester, preferredSemester } from "@/shared/domain/semester";
 import { todayInJerusalem } from "@/shared/domain/time";
 import type { Session } from "../auth/session";
 import { fromDbError } from "../http/errors";
 
-/** The semester a request is about: explicit, else the profile's choice, else the current one (FR-SEM). */
+/**
+ * The semester a request is about: explicit, else the profile's choice, else the current one (FR-SEM).
+ * There is no semester picker in the app, so a profile choice that has ended gives way to the
+ * current semester once a newer one exists: nobody is left stranded on last semester.
+ */
 export async function resolveSemester(session: Session, explicit?: string): Promise<string | null> {
   if (explicit) return explicit;
-  const { data: profile } = await session.db.from("profiles").select("current_semester").eq("id", session.userId).maybeSingle();
-  if (profile?.current_semester) return profile.current_semester;
-  const { data, error } = await session.db.from("semesters").select("code, starts_on, ends_on");
+  const [{ data: profile }, { data, error }] = await Promise.all([
+    session.db.from("profiles").select("current_semester").eq("id", session.userId).maybeSingle(),
+    session.db.from("semesters").select("code, starts_on, ends_on"),
+  ]);
   if (error) throw fromDbError(error, "Semester");
-  return pickCurrentSemester(data.map((s) => ({ code: s.code, startsOn: s.starts_on, endsOn: s.ends_on })), todayInJerusalem())?.code ?? null;
+  const today = todayInJerusalem();
+  const current = pickCurrentSemester(data.map((s) => ({ code: s.code, startsOn: s.starts_on, endsOn: s.ends_on })), today)?.code ?? null;
+  const chosen = profile?.current_semester ? data.find((s) => s.code === profile.current_semester) : undefined;
+  return preferredSemester(chosen ? { code: chosen.code, endsOn: chosen.ends_on } : null, current, today);
 }
 
 export interface EnrolledCourse {

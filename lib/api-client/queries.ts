@@ -67,11 +67,18 @@ export function useSemesters() {
   });
 }
 
-/** The semester the app is showing: the profile's choice, else the current one. */
+/**
+ * The semester the app is showing: the profile's choice, else the current one. A choice
+ * that has ended gives way to a newer current semester (mirrors server resolveSemester).
+ */
 export function useActiveSemester(): string | null {
   const me = useMe();
   const sems = useSemesters();
-  return me.data?.currentSemester ?? sems.data?.current ?? null;
+  const chosen = me.data?.currentSemester ?? null;
+  const current = sems.data?.current ?? null;
+  const past = sems.data?.semesters.find((s) => s.code === chosen)?.isPast ?? false;
+  if (chosen && past && current && current > chosen) return current;
+  return chosen ?? current;
 }
 
 export function usePatchMe() {

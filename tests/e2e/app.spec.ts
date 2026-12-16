@@ -67,9 +67,29 @@ test("peek opens on click and closes with Esc; the item page and settings pass a
   await expect(page.getByRole("tablist")).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
-  await page.goto("/app/settings");
+  await page.goto("/app/settings#feeds");
   await expect(page.locator("#feeds")).toBeVisible();
   expect(await axe(page)).toEqual([]);
+});
+
+test("settings: the floating rail shows one section at a time and deep-links by hash", async ({ page }) => {
+  await page.goto("/app/settings");
+  const rail = page.getByRole("navigation").filter({ has: page.locator("a[href='#privacy']") });
+  await expect(page.locator("#account")).toBeVisible();
+  await expect(page.locator("#feeds")).toHaveCount(0);
+  await rail.locator("a[href='#courses']").click();
+  await expect(page.locator("#courses")).toBeVisible();
+  await expect(page.locator("#account")).toHaveCount(0);
+  await expect(rail.locator("a[href='#courses']")).toHaveAttribute("aria-current", "page");
+  expect(await axe(page)).toEqual([]);
+  await page.goBack();
+  await expect(page.locator("#account")).toBeVisible();
+});
+
+test("calendar: lessons show their room with a pin, cards carry an icon", async ({ page }) => {
+  await expect(page.locator(".cfpp-ev.course-tint svg.lucide-map-pin").first()).toBeVisible();
+  await expect(page.locator(".cfpp-card-open > span[aria-hidden]").first()).not.toBeEmpty();
+  await expect(page.locator("header select")).toHaveCount(0); // no semester picker
 });
 
 test("T returns to today after paging with the arrow keys", async ({ page }) => {
