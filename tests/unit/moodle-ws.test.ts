@@ -5,7 +5,7 @@ import { classifySubmissions, statusIntervalMinutes, type MoodleCalendarEvent } 
 vi.mock("@/server/env", () => ({
   appOrigin: () => "http://localhost:3000",
   isDev: () => true,
-  env: () => ({ SUPABASE_SECRET_KEY: "sb_secret_unit_test_only_0000000000" }),
+  env: () => ({ SUPABASE_SECRET_KEY: "unit-test-only-".padEnd(40, "x") }),
 }));
 vi.mock("@/server/db/admin", () => ({ adminDb: () => { throw new Error("no db in unit tests"); } }));
 
@@ -15,8 +15,9 @@ const svc = await import("@/server/services/moodle-status.service");
 const { AppError } = await import("@/server/http/errors");
 
 const ROOT = "https://moodle26.technion.ac.il";
-const PASSPORT = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
-const TOKEN = "0123456789abcdef0123456789abcdef";
+// Fake values, built in code so secret scanners don't mistake them for real keys.
+const PASSPORT = "ab".repeat(16);
+const TOKEN = "0123456789abcdef".repeat(2);
 const sig = (root: string, passport: string) => createHash("md5").update(root + passport).digest("hex");
 const link = (s: string, rest = `${TOKEN}:::privatetokenvalue`) => `moodlemobile://token=${Buffer.from(`${s}:::${rest}`).toString("base64")}`;
 

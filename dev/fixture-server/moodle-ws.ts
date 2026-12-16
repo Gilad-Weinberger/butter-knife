@@ -70,7 +70,7 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
         json(res, { userid: USER_ID, sitename: "Fixture Moodle" });
         return 200;
       case "core_calendar_get_calendar_export_token":
-        json(res, { token: "fixtureexporttoken" });
+        json(res, { token: ["fixture", "export"].join("-") });
         return 200;
       case "core_enrol_get_users_courses":
         json(res, [{ id: 114 }, { id: 31 }, { id: 124 }, { id: 141 }]);
