@@ -2,11 +2,11 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { STATUS_VARS } from "@/components/ui/StatusPill";
-import { usePatchState, type ItemKind } from "@/lib/api-client/queries";
-import { ApiError } from "@/lib/api-client/fetcher";
-import { toast, toastError } from "@/lib/stores/toast";
-import type { ItemDetail, StateResult } from "@/shared/contracts/planning";
+import type { ItemKind } from "@/lib/api-client/queries";
+import { toastError } from "@/lib/stores/toast";
+import type { ItemDetail, PatchState, StateResult } from "@/shared/contracts/planning";
 import { STATUSES, STATUS_SHORTCUT, type Status } from "@/shared/domain/status";
+import { useSendState } from "./use-send-state";
 
 /** Status segmented control, progress slider and personal estimate, with the coupling rules' feedback. */
 export function ItemControls({ item }: { item: ItemDetail }) {
@@ -14,22 +14,17 @@ export function ItemControls({ item }: { item: ItemDetail }) {
   const ts = useTranslations("status");
   const locale = useLocale();
   const kind: ItemKind = item.kind;
-  const patch = usePatchState(kind, item.id);
+  const patch = useSendState(kind, item.id, item.version);
   const [progress, setProgress] = useState<number | null>(null);
   const [estimate, setEstimate] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<StateResult["suggestions"][number] | null>(null);
 
-  const send = async (body: Parameters<typeof patch.mutateAsync>[0]["patch"]) => {
+  const send = async (body: PatchState) => {
     setSuggestion(null);
-    try {
-      const res = await patch.mutateAsync({ patch: body, version: item.version });
-      if (res.coupled.includes("status")) toast(t("coupledStatus", { status: ts(res.status) }));
-      if (res.coupled.includes("progress")) toast(t("coupledProgress"));
-      setSuggestion(res.suggestions[0] ?? null);
-      setProgress(null);
-    } catch (e) {
-      toastError(e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : t("saveFailed"));
-    }
+    const res = await patch.send(body);
+    if (!res) return;
+    setSuggestion(res.suggestions[0] ?? null);
+    setProgress(null);
   };
 
   const shownProgress = progress ?? item.progress;

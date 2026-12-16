@@ -32,14 +32,6 @@ export function HomeView() {
       if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
       if (peek || scheduleFor) return;
       switch (e.key) {
-        case "n":
-        case "N":
-          if (guest) break;
-          e.preventDefault();
-          setSidebarOpen(true);
-          setMobileTab("tasks");
-          setTimeout(() => document.querySelector<HTMLButtonElement>("[data-shortcut=new-task]")?.click(), 0);
-          break;
         case "[":
           setSidebarOpen(!sidebarOpen);
           break;
@@ -62,14 +54,14 @@ export function HomeView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [guest, peek, scheduleFor, sidebarOpen, setSidebarOpen, setView]);
+  }, [peek, scheduleFor, sidebarOpen, setSidebarOpen, setView]);
 
   return (
     <>
       <div className="flex min-h-0 flex-1 gap-3 pb-16 lg:pb-0">
         {/* Desktop: fixed column. Tablet: drawer. Mobile: the "Tasks" tab. */}
         <div
-          className={`min-h-0 w-full shrink-0 lg:block lg:w-[340px] ${mobileTab === "tasks" ? "block" : "hidden"} md:fixed md:inset-y-3 md:start-3 md:z-30 md:w-[360px] md:transition-transform lg:static ${sidebarOpen ? "" : "md:max-lg:-translate-x-[110%] md:max-lg:rtl:translate-x-[110%]"} md:block`}
+          className={`min-h-0 w-full shrink-0 lg:block lg:w-[340px] ${mobileTab === "tasks" ? "block" : "hidden"} md:fixed md:inset-y-3 md:start-3 md:z-30 md:w-[360px] md:transition-transform lg:static lg:z-auto lg:h-full ${sidebarOpen ? "" : "md:max-lg:-translate-x-[110%] md:max-lg:rtl:translate-x-[110%]"} md:block`}
         >
           {guest ? <GuestSidebar /> : <Sidebar />}
         </div>

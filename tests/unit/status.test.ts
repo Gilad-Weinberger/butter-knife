@@ -10,15 +10,34 @@ describe("status coupling (FR-STATUS)", () => {
     const r = applyCoupling({ status: "in_progress", progress: 40 }, { status: "submitted" });
     expect(r).toMatchObject({ status: "submitted", progress: 100, coupled: ["progress"] });
   });
-  it("Final touches below 75 → suggests 90, does not apply it", () => {
+  it("Final touches below 90 → suggests 90, does not apply it", () => {
     const r = applyCoupling({ status: "in_progress", progress: 50 }, { status: "final_touches" });
     expect(r.progress).toBe(50);
     expect(r.suggestions).toEqual([{ field: "progress", value: 90 }]);
   });
-  it("100% → suggests Final touches, never auto-Submitted", () => {
+  it("progress 100 → Submitted", () => {
     const r = applyCoupling({ status: "in_progress", progress: 80 }, { progress: 100 });
-    expect(r.status).toBe("in_progress");
-    expect(r.suggestions).toEqual([{ field: "status", value: "final_touches" }]);
+    expect(r).toMatchObject({ status: "submitted", progress: 100, coupled: ["status"], suggestions: [] });
+  });
+  it("progress 0 → Not started", () => {
+    const r = applyCoupling({ status: "stuck", progress: 40 }, { progress: 0 });
+    expect(r).toMatchObject({ status: "not_started", progress: 0, coupled: ["status"] });
+  });
+  it("progress below 100 while Submitted → In progress", () => {
+    const r = applyCoupling({ status: "submitted", progress: 100 }, { progress: 60 });
+    expect(r).toMatchObject({ status: "in_progress", progress: 60, coupled: ["status"] });
+  });
+  it("progress 90–99 → Final touches", () => {
+    expect(applyCoupling({ status: "in_progress", progress: 50 }, { progress: 90 })).toMatchObject({ status: "final_touches", coupled: ["status"] });
+    expect(applyCoupling({ status: "stuck", progress: 50 }, { progress: 95 })).toMatchObject({ status: "final_touches", coupled: ["status"] });
+  });
+  it("progress 1–89 → In progress, keeping Stuck", () => {
+    expect(applyCoupling({ status: "stuck", progress: 30 }, { progress: 50 })).toMatchObject({ status: "stuck", coupled: [] });
+    expect(applyCoupling({ status: "final_touches", progress: 90 }, { progress: 85 })).toMatchObject({ status: "in_progress", coupled: ["status"] });
+  });
+  it("Not started → progress 0", () => {
+    const r = applyCoupling({ status: "in_progress", progress: 40 }, { status: "not_started" });
+    expect(r).toMatchObject({ status: "not_started", progress: 0, coupled: ["progress"] });
   });
   it("explicit status and progress together are respected", () => {
     const r = applyCoupling({ status: "not_started", progress: 0 }, { status: "stuck", progress: 30 });

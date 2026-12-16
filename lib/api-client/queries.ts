@@ -24,6 +24,7 @@ import {
   type WorkBlock,
 } from "@/shared/contracts/planning";
 import { SemestersResponse, type SemestersData } from "@/shared/contracts/semesters";
+import { applyCoupling } from "@/shared/domain/status";
 import { useGuest } from "@/lib/guest";
 import { api } from "./fetcher";
 
@@ -114,16 +115,16 @@ export function usePatchState(kind: ItemKind, id: string) {
       if (prev) {
         qc.setQueryData<ItemsData>(qk.items, {
           ...prev,
-          items: prev.items.map((i) =>
-            i.id === id
-              ? {
-                  ...i,
-                  status: patch.status ?? i.status,
-                  progress: patch.progress ?? (patch.status === "submitted" ? 100 : i.progress),
-                  estimateHours: patch.estimateHours !== undefined ? patch.estimateHours : i.estimateHours,
-                }
-              : i,
-          ),
+          items: prev.items.map((i) => {
+            if (i.id !== id) return i;
+            const { status, progress } = applyCoupling(i, { status: patch.status ?? undefined, progress: patch.progress ?? undefined });
+            return {
+              ...i,
+              status,
+              progress,
+              estimateHours: patch.estimateHours !== undefined ? patch.estimateHours : i.estimateHours,
+            };
+          }),
         });
       }
       return { prev };

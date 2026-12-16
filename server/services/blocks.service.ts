@@ -53,23 +53,28 @@ async function own(session: Session, id: string): Promise<BlockRow> {
   return data;
 }
 
+/** One round trip when the patch is self-contained; a one-sided range needs the stored other end first. */
 export async function patchBlock(session: Session, id: string, body: z.infer<typeof PatchBlockBody>): Promise<WorkBlock> {
-  const current = await own(session, id);
   const update: Database["public"]["Tables"]["work_blocks"]["Update"] = {};
-  if (body.startsAt !== undefined || body.endsAt !== undefined) {
-    const { starts, ends } = normalizeRange(body.startsAt ?? current.starts_at, body.endsAt ?? current.ends_at);
+  const hasStart = body.startsAt !== undefined;
+  const hasEnd = body.endsAt !== undefined;
+  if (hasStart || hasEnd) {
+    const current = hasStart && hasEnd ? null : await own(session, id);
+    const { starts, ends } = normalizeRange(body.startsAt ?? current!.starts_at, body.endsAt ?? current!.ends_at);
     update.starts_at = starts;
     update.ends_at = ends;
   }
   if (body.note !== undefined) update.note = body.note;
   if (body.done !== undefined) update.done = body.done;
-  const { data, error } = await session.db.from("work_blocks").update(update).eq("id", id).eq("user_id", session.userId).select("*").single();
+  // Scoped to the owner: a block that is missing or someone else's matches no row.
+  const { data, error } = await session.db.from("work_blocks").update(update).eq("id", id).eq("user_id", session.userId).select("*").maybeSingle();
   if (error) throw fromDbError(error, "Work block");
+  if (!data) throw notFound("Work block");
   return toBlock(data);
 }
 
 export async function deleteBlock(session: Session, id: string): Promise<void> {
-  await own(session, id);
-  const { error } = await session.db.from("work_blocks").delete().eq("id", id).eq("user_id", session.userId);
+  const { data, error } = await session.db.from("work_blocks").delete().eq("id", id).eq("user_id", session.userId).select("id");
   if (error) throw fromDbError(error, "Work block");
+  if (!data?.length) throw notFound("Work block");
 }

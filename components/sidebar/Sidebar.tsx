@@ -1,13 +1,12 @@
 "use client";
-import { AlertTriangle, ChevronDown, Plus, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Search, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { AssignmentCard } from "@/components/cards/AssignmentCard";
 import { CourseDot } from "@/components/ui/CourseDot";
-import { useCreateTask, useFeeds, useItems, useMe } from "@/lib/api-client/queries";
+import { useFeeds, useItems, useMe } from "@/lib/api-client/queries";
 import { useUi, type SidebarFilter } from "@/lib/stores/ui";
-import { toastError } from "@/lib/stores/toast";
 import type { Item } from "@/shared/contracts/planning";
 
 const FILTERS: SidebarFilter[] = ["all", "dueSoon", "unplanned", "stuck", "done"];
@@ -38,7 +37,6 @@ export function Sidebar() {
   const items = useItems();
   const { filter, setFilter, collapsed, toggleGroup } = useUi();
   const [q, setQ] = useState("");
-  const [adding, setAdding] = useState(false);
   const searchId = useId();
   const [now] = useState(() => Date.now());
 
@@ -68,7 +66,7 @@ export function Sidebar() {
   const ordered = [...groups.values()].sort((a, b) => (a.items[0]?.dueAt ?? "9").localeCompare(b.items[0]?.dueAt ?? "9"));
 
   return (
-    <aside aria-label={t("label")} className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
+    <aside aria-label={t("label")} className="cfpp-scroll flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
       <SetupChecklist />
       <FeedHealthBanner />
 
@@ -112,19 +110,6 @@ export function Sidebar() {
           </button>
         )}
       </div>
-
-      {adding ? (
-        <NewTaskForm onDone={() => setAdding(false)} />
-      ) : (
-        <button
-          type="button"
-          data-shortcut="new-task"
-          onClick={() => setAdding(true)}
-          className="flex h-10 items-center justify-center gap-2 rounded-tile border-[1.5px] border-dashed border-subtle text-meta font-semibold text-muted hover:bg-paper"
-        >
-          <Plus className="size-4" aria-hidden /> {t("newTask")} <kbd className="rounded bg-paper px-1 font-mono text-[0.625rem]">N</kbd>
-        </button>
-      )}
 
       {items.isError && (
         <p role="alert" className="rounded-tile bg-overdue-tint p-3 text-meta text-overdue-ink">
@@ -199,48 +184,6 @@ function SkeletonCards({ n }: { n: number }) {
         <div key={i} className="h-20 animate-pulse rounded-tile bg-surface" />
       ))}
     </>
-  );
-}
-
-function NewTaskForm({ onDone }: { onDone: () => void }) {
-  const t = useTranslations("sidebar");
-  const create = useCreateTask();
-  const [title, setTitle] = useState("");
-  const [due, setDue] = useState("");
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
-  const submit = async () => {
-    if (!title.trim()) return;
-    try {
-      await create.mutateAsync({ title: title.trim(), dueAt: due ? new Date(due).toISOString() : null });
-      onDone();
-    } catch {
-      toastError(t("taskError"));
-    }
-  };
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-      onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className="grid gap-2 rounded-tile bg-paper p-3"
-    >
-      <input ref={ref} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("taskTitle")} aria-label={t("taskTitle")} maxLength={200} dir="auto" className="h-9 rounded-input bg-surface px-3 outline-none focus:shadow-(--focus-ring)" />
-      <label className="flex items-center gap-2 text-meta text-muted">
-        {t("taskDue")}
-        <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className="h-8 flex-1 rounded-input bg-surface px-2 text-ink" />
-      </label>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onDone} className="rounded-pill px-3 py-1 text-meta text-muted hover:bg-surface">
-          {t("cancel")}
-        </button>
-        <button type="submit" disabled={!title.trim() || create.isPending} className="rounded-pill bg-ink px-3 py-1 text-meta font-semibold text-bg disabled:opacity-50">
-          {t("add")}
-        </button>
-      </div>
-    </form>
   );
 }
 

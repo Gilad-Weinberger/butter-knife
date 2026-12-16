@@ -203,12 +203,6 @@
     "noMatches": "שום דבר לא מתאים לסינון.",
     "doneGroup": "הושלם",
     "personal": "משימות אישיות",
-    "newTask": "+ משימה",
-    "taskTitle": "שם המשימה",
-    "taskDue": "תאריך יעד (לא חובה)",
-    "add": "הוספה",
-    "cancel": "ביטול",
-    "taskError": "לא הצלחנו להוסיף את המשימה.",
     "loadError": "לא הצלחנו לטעון את המטלות.",
     "retry": "לנסות שוב",
     "setupTitle": "השלמת ההגדרה",
@@ -221,7 +215,6 @@
     "fixFeed": "לתיקון"
   },
   "card": {
-    "new": "חדש",
     "moved": "זז",
     "extended": "הוארך",
     "removed": "הוסר",
@@ -236,7 +229,9 @@
       "in_progress": "בעבודה",
       "final_touches": "ליטושים אחרונים",
       "submitted": "הוגש"
-    }
+    },
+    "changeStatus": "שינוי סטטוס",
+    "progress": "התקדמות"
   },
   "calendar": {
     "label": "יומן",
@@ -315,7 +310,7 @@
     "hours": "שעות",
     "plannedSoFar": "{planned} שעות מתוכננות עד עכשיו",
     "coupledStatus": "הסטטוס עודכן ל{status}",
-    "coupledProgress": "ההתקדמות עודכנה ל־100%",
+    "coupledProgress": "ההתקדמות עודכנה ל־{progress}%",
     "suggestProgress": "לעדכן התקדמות ל־{value}%?",
     "suggestFinal": "לעבור לליטושים אחרונים?",
     "apply": "עדכון",
@@ -367,7 +362,6 @@
   },
   "shortcuts": {
     "title": "קיצורי מקלדת",
-    "newTask": "משימה חדשה",
     "open": "פתיחת הכרטיס הנבחר",
     "schedule": "תזמון הכרטיס הנבחר",
     "status": "קביעת סטטוס",

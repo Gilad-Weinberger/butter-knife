@@ -1,15 +1,33 @@
 "use client";
 import { CalendarPlus, GripVertical } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useSendState } from "@/components/item/use-send-state";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { courseVars } from "@/components/ui/course-style";
 import { InkTag } from "@/components/ui/InkTag";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { usePatchState } from "@/lib/api-client/queries";
 import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
-import { STATUSES, STATUS_SHORTCUT } from "@/shared/domain/status";
+import { STATUSES, STATUS_SHORTCUT, type Status } from "@/shared/domain/status";
+
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+/**
+ * Controls inside a card must not start FullCalendar's delegated drag. Its listener sits on
+ * document.body, which a native event reaches before React's root listener, so the stop has
+ * to be a native listener on the control itself.
+ */
+const DRAG_EVENTS = ["pointerdown", "mousedown", "touchstart"] as const;
+const noDragRef = (el: HTMLElement | null) => {
+  if (!el) return;
+  const halt = (e: Event) => e.stopPropagation();
+  for (const t of DRAG_EVENTS) el.addEventListener(t, halt);
+  return () => {
+    for (const t of DRAG_EVENTS) el.removeEventListener(t, halt);
+  };
+};
+const noDrag = { "data-no-drag": true, ref: noDragRef } as const;
 
 /**
  * A sidebar card (PRD §6.2). Draggable onto the calendar (FullCalendar reads the
@@ -20,7 +38,14 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const locale = useLocale();
   const openPeek = useUi((s) => s.openPeek);
   const openSchedule = useUi((s) => s.openSchedule);
-  const patch = usePatchState(item.kind, item.id);
+  const { send } = useSendState(item.kind, item.id, item.version);
+  const [progress, setProgress] = useState<number | null>(null);
+  const shownProgress = progress ?? item.progress;
+  const commitProgress = async () => {
+    if (progress === null || progress === item.progress) return setProgress(null);
+    await send({ progress });
+    setProgress(null);
+  };
   const due = describeDue(item.dueAt, locale);
   const overdue = due.tone === "overdue" && item.status !== "submitted";
   const done = item.status === "submitted";
@@ -42,11 +67,11 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           openSchedule(ref);
         } else if (/^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
           const status = STATUSES.find((s) => STATUS_SHORTCUT[s] === Number(e.key));
-          if (status) patch.mutate({ patch: { status }, version: item.version });
+          if (status && status !== item.status) void send({ status });
         }
       }}
       style={courseVars(item.course?.colorIndex)}
-      className={`cfpp-draggable group relative flex cursor-grab gap-2 overflow-hidden rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) active:cursor-grabbing ${
+      className={`cfpp-draggable group relative flex cursor-grab gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) active:cursor-grabbing ${
         overdue ? "bg-overdue-tint" : "bg-surface"
       } ${done ? "opacity-70" : ""} ${item.removed ? "opacity-60" : ""}`}
     >
@@ -62,7 +87,6 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
             <span>{t("personal")}</span>
           )}
           <span className="ms-auto flex shrink-0 gap-1">
-            {item.isNew && !item.movedAt && <InkTag>{t("new")}</InkTag>}
             {item.movedAt && <InkTag tone="accent">{t("moved")}</InkTag>}
             {item.extended && <InkTag tone="sky">{t("extended")}</InkTag>}
             {item.removed && <InkTag>{t("removed")}</InkTag>}
@@ -84,8 +108,25 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
               {overdue ? t("overdue", { when: due.text }) : due.text}
             </time>
           )}
-          <StatusPill status={item.status} compact={item.status === "not_started"} />
-          {item.progress > 0 && item.status !== "submitted" && <span className="font-mono text-muted">{item.progress}%</span>}
+          <StatusMenu status={item.status} disabled={item.removed} onPick={(status) => void send({ status })} />
+          {!done && !item.removed && (
+            <label {...noDrag} className="relative z-10 ms-auto flex cursor-pointer items-center gap-1.5" title={t("progress")}>
+              <span className="sr-only">{t("progress")}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={shownProgress}
+                onChange={(e) => setProgress(Number(e.target.value))}
+                onPointerUp={() => void commitProgress()}
+                onKeyUp={(e) => ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key) && void commitProgress()}
+                onKeyDown={stop}
+                className="h-1 w-20 cursor-pointer accent-(--c-bar)"
+              />
+              <span className="w-8 font-mono text-muted">{shownProgress}%</span>
+            </label>
+          )}
         </div>
         {plannedPct !== null && !done && (
           <div className="mt-2 flex items-center gap-2" title={t("planned", { planned: formatMinutes(item.plannedMinutes, locale) })}>
@@ -114,5 +155,68 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
         )}
       </div>
     </article>
+  );
+}
+
+/** The status pill as a menu button: pick any status without opening the item. */
+function StatusMenu({ status, disabled, onPick }: { status: Status; disabled: boolean; onPick: (s: Status) => void }) {
+  const t = useTranslations("card");
+  const ts = useTranslations("status");
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    // Capture phase: card controls stop propagation, and another card's click must still close this one.
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open]);
+  return (
+    <div
+      ref={(el) => {
+        ref.current = el;
+        return noDragRef(el);
+      }}
+      data-no-drag
+      onKeyDown={(e) => {
+        e.stopPropagation(); // keep the card's 1–5 / Enter shortcuts and the global ones out of the menu
+        if (e.key === "Escape") setOpen(false);
+      }}
+      // Open: above the next cards' controls (z-10), which come later in the DOM.
+      className={`relative ${open ? "z-40" : "z-10"}`}
+    >
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${t("changeStatus")}: ${ts(status)}`}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className="block cursor-pointer rounded-pill outline-none hover:brightness-95 focus-visible:shadow-(--focus-ring) disabled:cursor-default"
+      >
+        <StatusPill status={status} compact={status === "not_started"} />
+      </button>
+      {open && (
+        <ul role="menu" aria-label={t("changeStatus")} className="absolute start-0 top-full z-30 mt-1 grid min-w-40 gap-0.5 rounded-tile border border-line bg-surface p-1 shadow-md">
+          {STATUSES.map((s) => (
+            <li key={s} role="none">
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={s === status}
+                onClick={() => {
+                  setOpen(false);
+                  if (s !== status) onPick(s);
+                }}
+                className="flex w-full items-center gap-2 rounded-[6px] px-1.5 py-1 hover:bg-paper aria-checked:bg-paper"
+              >
+                <StatusPill status={s} />
+                <kbd className="ms-auto font-mono text-[0.625rem] text-subtle">{STATUS_SHORTCUT[s]}</kbd>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
