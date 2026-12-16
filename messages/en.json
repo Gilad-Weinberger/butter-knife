@@ -1,0 +1,530 @@
+{
+  "meta": {
+    "title": "Cheesefork++",
+    "description": "Every Technion assignment, lecture and exam in one calendar"
+  },
+  "common": {
+    "skipToContent": "Skip to main content",
+    "skipToCalendar": "Skip to calendar",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "error": "Something went wrong. Try again.",
+    "notAffiliated": "Not affiliated with the Technion",
+    "undo": "Undo",
+    "close": "Close"
+  },
+  "marketing": {
+    "hero": "Everything due. Everything planned.",
+    "heroSub": "Connect Moodle and CheeseFork once, and every deadline, lecture and exam lands in one calendar.",
+    "cta": "Sign in with Google",
+    "proof1": "Deadlines that update themselves",
+    "proof2": "Drag an assignment onto your week to plan it",
+    "proof3": "See when the whole course is stuck",
+    "start": "Get started",
+    "proofsTitle": "What you get"
+  },
+  "login": {
+    "title": "Sign in",
+    "google": "Continue with Google",
+    "privacyNote": "We never ask for or store your Technion password.",
+    "errors": {
+      "denied": "Sign-in was cancelled.",
+      "expired": "The sign-in link expired. Try again.",
+      "failed": "Sign-in failed. Try again.",
+      "wrongCredentials": "Wrong email or password.",
+      "exists": "Couldn't create the account. If you already have one, sign in.",
+      "rateLimited": "Too many attempts. Try again in a few minutes.",
+      "invalid": "Enter your email and password.",
+      "invalidSignup": "Enter a name, a valid email and a password of at least 8 characters.",
+      "generic": "Something went wrong. Try again."
+    },
+    "or": "or",
+    "tabSignin": "Sign in",
+    "tabSignup": "Sign up",
+    "displayName": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "submitSignin": "Sign in",
+    "submitSignup": "Create account",
+    "pending": "One moment…"
+  },
+  "shell": {
+    "today": "Today",
+    "views": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "agenda": "Agenda"
+    },
+    "semester": "Semester",
+    "pastSemester": "Past semester (read-only)",
+    "account": "Account",
+    "settings": "Settings",
+    "logout": "Sign out",
+    "signIn": "Sign in",
+    "theme": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "appearance": "Appearance",
+    "language": "Language",
+    "openAssignments": "{count, plural, =0 {No open assignments} one {# open assignment} other {# open assignments}}",
+    "emptyTitle": "Nothing here yet",
+    "emptyBody": "Connect Moodle and your assignments will show up here."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back home"
+  },
+  "onboarding": {
+    "languageTitle": "Which language?",
+    "languageSub": "You can change this any time in settings.",
+    "back": "Back",
+    "progress": "Step {current} of {total}",
+    "continue": "Continue",
+    "skip": "Skip",
+    "skipForNow": "Later",
+    "loading": "Loading…",
+    "semesterTitle": "Which semester?",
+    "semesterSub": "Assignments, lectures and exams are shown for the semester you pick.",
+    "currentSemester": "Now",
+    "checkLink": "Check link",
+    "connect": "Connect",
+    "syncing": "Syncing…",
+    "connected": "Connected",
+    "replaceLink": "Replace link",
+    "privacy": "The link is stored encrypted and used only to read your calendar. We never ask for or store your Technion password.",
+    "foundAssignments": "Found {count, plural, =0 {no assignments} one {1 assignment} other {# assignments}} in {courses, plural, one {1 course} other {# courses}}",
+    "foundEvents": "Found {count, plural, =0 {no events} one {1 event} other {# events}} in {courses, plural, one {1 course} other {# courses}}",
+    "emptyCalendar": "The calendar is empty for now. That's fine: new assignments will show up on their own.",
+    "hints": {
+      "notUrl": "That doesn't look like a link. Paste the full address.",
+      "wrongHost": "The link should come from the right site (for example moodle26.technion.ac.il).",
+      "pageNotExport": "That's a page link, not an export link. Click \"Export calendar\" and copy the address shown at the end.",
+      "otherYear": "This link is from another year's Moodle. If that's on purpose, go ahead."
+    },
+    "errors": {
+      "feed_auth_failed": "The link didn't work; it may have expired. Export a new one from Moodle.",
+      "feed_not_ics": "This link doesn't return a calendar file.",
+      "feed_unreachable": "We couldn't reach the calendar. Try again in a minute.",
+      "host_not_allowed": "Only links from the official site can be connected.",
+      "invalid_feed_url": "The link isn't valid.",
+      "rate_limited": "Too many tries. Try again in a few minutes.",
+      "firstSyncFailed": "Connected, but the first sync failed. We'll retry on our own shortly.",
+      "generic": "Something went wrong. Try again."
+    },
+    "moodle": {
+      "title": "Connect Moodle",
+      "sub": "Every assignment, quiz and submission from all your courses, kept up to date.",
+      "label": "Moodle export link",
+      "placeholder": "https://moodle26.technion.ac.il/calendar/export_execute.php?…",
+      "guide": {
+        "s1": "Open Moodle and click the <b>calendar</b> icon in the top bar.",
+        "s2": "<b>Scroll to the very bottom</b> of the calendar and click <b>\"Manage calendars\" (ניהול לוחות-שנה)</b>.",
+        "s3": "Click <b>\"Export calendar\" (יצוא לוח שנה)</b>.",
+        "s4": "Pick ① <b>\"All events\" (כל האירועים)</b>, ② <b>\"Recent and upcoming\" (60 הימים…)</b>, then ③ click <b>\"Get calendar URL\" (השג את כתובת ה-URL)</b>.",
+        "s5": "A long link appears <b>under the button</b>. Copy all of it and paste it below.",
+        "alt1": "Moodle home page: the calendar icon in the top bar",
+        "alt2": "Bottom of the Moodle calendar: the Manage calendars link",
+        "alt3": "Manage calendars page: the Export calendar button",
+        "alt4": "Export form: All events, Recent and upcoming, and the Get calendar URL button",
+        "alt5": "An example export link",
+        "urlExampleLabel": "It looks like this:"
+      }
+    },
+    "cheesefork": {
+      "title": "Connect CheeseFork",
+      "sub": "The lectures, tutorials and exams you picked in CheeseFork, on your calendar.",
+      "step1": "In CheeseFork, open your schedule for the semester.",
+      "step2": "Click \"Export\" and choose \"Calendar link\".",
+      "step3": "Copy the link and paste it here.",
+      "label": "CheeseFork calendar link",
+      "placeholder": "https://files.cheesefork.cf/…"
+    },
+    "coursesTitle": "Are these your courses?",
+    "coursesSub": "We found them in your links. Remove a course, or add one from the catalog.",
+    "doneTitle": "You're all set",
+    "doneSub": "{count, plural, one {1 open assignment is} other {# open assignments are}} waiting on your calendar.",
+    "doneSubEmpty": "New assignments will show up here on their own.",
+    "toCalendar": "Go to my calendar",
+    "coach1": "Drag an assignment onto the calendar to block time for it.",
+    "coach2": "Click an assignment to update its status, progress and notes.",
+    "coach3": "Shift+Enter on an assignment suggests free slots before the deadline.",
+    "guide": {
+      "label": "How to get the link",
+      "stepOf": "Step {current} of {total}",
+      "prev": "Back",
+      "next": "Next",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Whole page",
+      "openExport": "Open Moodle's export page",
+      "openExportHint": "Jumps straight to step 4. Or follow all the steps:"
+    }
+  },
+  "courses": {
+    "none": "No courses yet. Search to add one.",
+    "addLabel": "Add a course",
+    "searchPlaceholder": "Course number or name",
+    "clear": "Clear",
+    "noResults": "No courses found",
+    "notInCatalog": "not in catalog",
+    "source": {
+      "moodle": "from Moodle",
+      "cheesefork": "from CheeseFork",
+      "grpp": "from GR++",
+      "manual": "added by you"
+    }
+  },
+  "status": {
+    "not_started": "Not started",
+    "stuck": "Stuck",
+    "in_progress": "In progress",
+    "final_touches": "Final touches",
+    "submitted": "Submitted"
+  },
+  "sidebar": {
+    "label": "Assignments and tasks",
+    "focusTitle": "Today's focus",
+    "focusEmpty": "Nothing urgent. Enjoy the quiet.",
+    "openCount": "{count, plural, =0 {No open items} one {# open} other {# open}}",
+    "filters": "Filters",
+    "filter": {
+      "all": "All",
+      "dueSoon": "Due soon",
+      "unplanned": "Unplanned",
+      "stuck": "Stuck",
+      "done": "Done"
+    },
+    "search": "Search assignments",
+    "clear": "Clear",
+    "empty": "No open assignments here.",
+    "noMatches": "Nothing matches this filter.",
+    "doneGroup": "Done",
+    "personal": "Personal tasks",
+    "newTask": "+ Task",
+    "taskTitle": "Task title",
+    "taskDue": "Due (optional)",
+    "add": "Add",
+    "cancel": "Cancel",
+    "taskError": "Couldn't add the task.",
+    "loadError": "Couldn't load your assignments.",
+    "retry": "Try again",
+    "setupTitle": "Finish setup",
+    "setup": {
+      "moodle": "Connect Moodle",
+      "cheesefork": "Connect CheeseFork"
+    },
+    "feedBroken": "A calendar connection stopped working.",
+    "feedDegraded": "A calendar connection is having trouble.",
+    "fixFeed": "Fix it"
+  },
+  "card": {
+    "new": "New",
+    "moved": "Moved",
+    "extended": "Extended",
+    "removed": "Removed",
+    "personal": "Personal",
+    "overdue": "Overdue · {when}",
+    "planned": "{planned} planned",
+    "plannedShort": "{pct}% planned",
+    "schedule": "Schedule",
+    "statusLabel": {
+      "not_started": "not started",
+      "stuck": "stuck",
+      "in_progress": "in progress",
+      "final_touches": "final touches",
+      "submitted": "submitted"
+    }
+  },
+  "calendar": {
+    "label": "Calendar",
+    "views": "Calendar view",
+    "view": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "agenda": "Agenda"
+    },
+    "today": "Today",
+    "prev": "Previous",
+    "next": "Next",
+    "weekend": "Weekend",
+    "allDay": "All day",
+    "syncing": "Syncing…",
+    "loadError": "Some calendar items couldn't load.",
+    "afterDeadline": "After the deadline",
+    "scheduled": "Scheduled for {when}",
+    "scheduleFailed": "Couldn't schedule that.",
+    "moved": "Block moved",
+    "moveFailed": "Couldn't move the block.",
+    "undoFailed": "Couldn't undo.",
+    "note": "Note",
+    "markDone": "Mark done",
+    "markNotDone": "Mark not done",
+    "open": "Open",
+    "delete": "Delete",
+    "deleted": "Block deleted",
+    "close": "Close",
+    "saveFailed": "Couldn't save."
+  },
+  "item": {
+    "tabs": "Sections",
+    "tab": {
+      "overview": "Overview",
+      "notes": "My notes",
+      "activity": "Activity"
+    },
+    "source": {
+      "moodle": "Moodle",
+      "grpp": "GR++",
+      "webwork": "WeBWorK",
+      "manual": "Manual",
+      "task": "Personal task"
+    },
+    "change": {
+      "due_at": "Deadline changed",
+      "title": "Title changed",
+      "url": "Link changed",
+      "description": "Description changed",
+      "opens_at": "Opening time changed",
+      "removed": "Removed from Moodle",
+      "other": "Changed"
+    },
+    "close": "Close",
+    "openFull": "Open full page",
+    "openSource": "Open in Moodle",
+    "backToCalendar": "Back to calendar",
+    "notFound": "This item doesn't exist or isn't yours.",
+    "due": "Due",
+    "description": "Description",
+    "blocks": "Planned time",
+    "planIt": "Plan it",
+    "movedTimes": "{count, plural, one {Moved once} other {Moved # times}}",
+    "pulse": "{started} of {total} classmates have started",
+    "noActivity": "No changes yet.",
+    "removedBody": "This assignment was removed from Moodle. Keep it as a personal task to hold on to your notes and plan.",
+    "keepAsTask": "Keep as personal task",
+    "keptAsTask": "Kept as a personal task",
+    "status": "Status",
+    "progress": "Progress",
+    "estimate": "My estimate",
+    "estimatePlaceholder": "e.g. 4",
+    "estimateRange": "Between 0.5 and 100 hours",
+    "hours": "hours",
+    "plannedSoFar": "{planned} h planned so far",
+    "coupledStatus": "Status set to {status}",
+    "coupledProgress": "Progress set to 100%",
+    "suggestProgress": "Set progress to {value}%?",
+    "suggestFinal": "Move to final touches?",
+    "apply": "Apply",
+    "dismiss": "Not now",
+    "conflict": "This changed in another tab. Showing the latest.",
+    "saveFailed": "Couldn't save."
+  },
+  "notes": {
+    "label": "My notes",
+    "toolbar": "Formatting",
+    "placeholder": "Write anything: a plan, links, a checklist…",
+    "bold": "Bold",
+    "italic": "Italic",
+    "heading": "Heading",
+    "bullets": "Bulleted list",
+    "numbers": "Numbered list",
+    "checklist": "Checklist",
+    "code": "Code",
+    "math": "Math",
+    "mathPrompt": "LaTeX formula",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "offline": "Offline: saved on this device",
+    "error": "Couldn't save",
+    "retry": "Try again",
+    "loadError": "Couldn't load your notes.",
+    "conflictTitle": "These notes changed elsewhere",
+    "conflictBody": "Another tab or device saved newer notes.",
+    "keepBoth": "Keep both",
+    "useTheirs": "Use the newer version",
+    "fromThisTab": "From this tab"
+  },
+  "slots": {
+    "title": "Schedule",
+    "hint": "Free {length} slots before the deadline",
+    "none": "No free slots before the deadline. Drag it onto the calendar instead.",
+    "error": "Couldn't find free slots.",
+    "scheduled": "Scheduled for {when}",
+    "failed": "Couldn't schedule that.",
+    "undoFailed": "Couldn't undo."
+  },
+  "home": {
+    "openSidebar": "Show assignments",
+    "mobileNav": "Sections",
+    "tab": {
+      "tasks": "Tasks",
+      "calendar": "Calendar"
+    }
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "newTask": "New task",
+    "open": "Open the selected card",
+    "schedule": "Schedule the selected card",
+    "status": "Set status",
+    "views": "Day / week / month / agenda",
+    "today": "Go to today",
+    "move": "Previous / next period",
+    "sidebar": "Show or hide the sidebar",
+    "undo": "Undo",
+    "fullPage": "Open the full page",
+    "close": "Close",
+    "help": "This list"
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back to calendar",
+    "account": "Account",
+    "language": "Language",
+    "theme": "Theme",
+    "gender": "How should we address you in Hebrew?",
+    "genderOption": {
+      "f": "Feminine",
+      "m": "Masculine",
+      "plural": "Neutral (plural)"
+    },
+    "genderHint": "Only changes Hebrew wording.",
+    "feeds": "Connected calendars",
+    "noFeeds": "No calendars connected yet.",
+    "kind": {
+      "moodle": "Moodle",
+      "cheesefork": "CheeseFork",
+      "ics": "Calendar (ICS)",
+      "grpp": "GR++"
+    },
+    "feedStatus": {
+      "ok": "Working",
+      "degraded": "Having trouble",
+      "broken": "Stopped",
+      "expired": "Expired",
+      "disabled": "Off"
+    },
+    "errorClass": {
+      "auth": "the link expired or was reset",
+      "network": "couldn't reach the server",
+      "upstream": "the server returned an error",
+      "parse": "the file couldn't be read",
+      "host_drift": "the address changed",
+      "other": "unknown error"
+    },
+    "lastSync": "Last synced {when}",
+    "neverSynced": "Not synced yet",
+    "reconnect": "Reconnect",
+    "syncNow": "Sync now",
+    "synced": "Synced",
+    "syncFailed": "Sync failed.",
+    "disconnect": "Disconnect",
+    "confirmDisconnect": "Yes, disconnect",
+    "feedDeleted": "Calendar disconnected",
+    "cancel": "Cancel",
+    "addMoodle": "+ Moodle",
+    "addCheesefork": "+ CheeseFork",
+    "courses": "My courses",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Couldn't save.",
+    "privacy": "Privacy and data",
+    "exportBody": "Download everything we store about you: a ZIP with JSON files and a calendar file.",
+    "export": "Download my data",
+    "deleteTitle": "Delete account",
+    "deleteBody": "Deletes your account, connections, notes and plans right away. This can't be undone.",
+    "deleteStart": "Delete my account…",
+    "deleteWord": "DELETE",
+    "deleteConfirm": "To confirm, type {word}",
+    "deleteFinal": "Delete forever",
+    "deleteFailed": "Couldn't delete the account."
+  },
+  "legal": {
+    "updated": "Last updated: {date}",
+    "privacy": {
+      "title": "Privacy",
+      "updated": "December 2026",
+      "intro": "Cheesefork++ collects only what it needs to put your deadlines and classes in one calendar. This page says what that is, where it lives and how to take it with you or delete it.",
+      "sections": [
+        {
+          "h": "What we store",
+          "p": "Your account: email, display name and, if you sign in with Google, your profile picture.\nYour preferences: language, theme and semester.\nThe calendar export links you connect (Moodle, CheeseFork). They are stored encrypted in a secrets vault and only ever shown masked.\nWhat those links contain: assignments, deadlines, lessons and exams of your courses.\nWhat you add: status, progress, estimates, notes, planned work blocks and personal tasks."
+        },
+        {
+          "h": "What we never store",
+          "p": "Your Technion password. Cheesefork++ never asks for it and never signs in to Moodle as you; it only reads the export link you paste."
+        },
+        {
+          "h": "Who can see what",
+          "p": "Your notes, plans, progress and tasks are visible only to you. Deadlines of a course are shared between the students of that course, because they come from the course itself. A classmate count such as \"12 of 40 have started\" appears only when at least 5 students are counted, and never names anyone."
+        },
+        {
+          "h": "Cookies",
+          "p": "Only what the site needs: a session cookie that keeps you signed in (not readable by page scripts) and one that remembers your language. No advertising or third-party tracking cookies."
+        },
+        {
+          "h": "Where data lives",
+          "p": "In a managed Postgres database (Supabase) with row-level security, behind our own server: your browser never talks to the database directly."
+        },
+        {
+          "h": "Export and deletion",
+          "p": "Settings → Privacy → Download my data gives you a ZIP with everything above, plus a calendar file. Settings → Privacy → Delete account deletes your account, links, notes and plans right away. It can't be undone."
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms",
+      "updated": "December 2026",
+      "intro": "Cheesefork++ is an independent student project. By using it you agree to the following.",
+      "sections": [
+        {
+          "h": "Not official",
+          "p": "Cheesefork++ is not affiliated with or endorsed by the Technion. The official source for every deadline and exam is your course's Moodle page and the Technion's systems. If they disagree with Cheesefork++, they are right."
+        },
+        {
+          "h": "Your responsibility",
+          "p": "Deadlines are copied from feeds and can be late, missing or wrong (for example when a link stops working). You remain responsible for submitting on time."
+        },
+        {
+          "h": "Fair use",
+          "p": "Connect only your own export links. Don't try to access other people's data, overload the service or get around its limits."
+        },
+        {
+          "h": "The service",
+          "p": "Cheesefork++ is provided as is, without warranties. Features may change or stop. We may suspend accounts that abuse the service."
+        },
+        {
+          "h": "Your content",
+          "p": "Your notes and tasks remain yours. You can export or delete them at any time from Settings."
+        }
+      ]
+    },
+    "integrity": {
+      "title": "Academic integrity",
+      "updated": "December 2026",
+      "intro": "Cheesefork++ helps you plan your work, not do it.",
+      "sections": [
+        {
+          "h": "Planning, not solutions",
+          "p": "The app shows deadlines, helps you estimate and schedule time, and keeps your private notes. It does not solve, share or collect homework solutions."
+        },
+        {
+          "h": "Your notes are private",
+          "p": "Notes are visible only to you. Don't paste in material your course doesn't allow you to keep or share."
+        },
+        {
+          "h": "Future shared features",
+          "p": "Planned features such as course tips or study partners will follow each course's collaboration rules: no answers, no solution sharing, and a way to report misuse."
+        },
+        {
+          "h": "When in doubt",
+          "p": "Your course staff's rules always win. If you're not sure whether something is allowed, ask them."
+        }
+      ]
+    }
+  }
+}

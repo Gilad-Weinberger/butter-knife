@@ -1,0 +1,341 @@
+"use client";
+import "@fullcalendar/react/skeleton.css";
+import "@fullcalendar/react/themes/classic/theme.css";
+import FullCalendar, { type CalendarRef, type DatesSetInfo, type EventDropInfo, type EventInput, type EventResizeDoneInfo } from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/react/daygrid";
+import interactionPlugin, { Draggable } from "@fullcalendar/react/interaction";
+import listPlugin from "@fullcalendar/react/list";
+import heLocale from "@fullcalendar/react/locales/he";
+import classicThemePlugin from "@fullcalendar/react/themes/classic";
+import timeGridPlugin from "@fullcalendar/react/timegrid";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { courseVars } from "@/components/ui/course-style";
+import { createBlock, deleteBlock, invalidatePlanning, patchBlock, useCalendar } from "@/lib/api-client/queries";
+import { formatTime } from "@/lib/format";
+import { useGuest } from "@/lib/guest";
+import { toast, toastError } from "@/lib/stores/toast";
+import { useUi, type CalendarViewId } from "@/lib/stores/ui";
+import type { CalendarItem } from "@/shared/contracts/planning";
+import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
+
+const FC_VIEW: Record<CalendarViewId, string> = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth", agenda: "listWeek" };
+const VIEWS: CalendarViewId[] = ["day", "week", "month", "agenda"];
+
+type Pending = { tempId: string; refKind: "assignment" | "task"; refId: string; title: string; start: string; end: string; colorIndex: number | null };
+
+function toEvent(i: CalendarItem): EventInput {
+  if (i.layer === "deadline") {
+    // Deadlines live in the all-day lane, on their local date, with the time in the label.
+    const d = new Date(i.start);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return { id: i.id, title: i.title, start: day, allDay: true, editable: false, extendedProps: { item: i } };
+  }
+  return {
+    id: i.id,
+    title: i.title,
+    start: i.start,
+    end: i.end,
+    allDay: i.allDay,
+    editable: i.layer === "block",
+    durationEditable: i.layer === "block",
+    extendedProps: { item: i },
+  };
+}
+
+export function CalendarView() {
+  const t = useTranslations("calendar");
+  const locale = useLocale();
+  const qc = useQueryClient();
+  const ref = useRef<CalendarRef>(null);
+  const { view, setView, showWeekend, toggleWeekend, openPeek } = useUi();
+  const guest = useGuest(); // public home page: an empty, read-only calendar
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [title, setTitle] = useState("");
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [popover, setPopover] = useState<BlockPopoverState | null>(null);
+  const cal = useCalendar(range?.from ?? null, range?.to ?? null);
+  const items = cal.data?.items ?? [];
+
+  // Friday/Saturday stay hidden unless asked for, or unless something is scheduled there (PRD §6.5).
+  const weekendBusy = items.some((i) => {
+    const day = new Date(i.start).getDay();
+    return (day === 5 || day === 6) && i.layer !== "lesson";
+  });
+  const hiddenDays = showWeekend || weekendBusy || view === "month" ? [] : [5, 6];
+
+  const events: EventInput[] = [
+    ...items.map(toEvent),
+    ...pending.map((p) => ({
+      id: p.tempId,
+      title: p.title,
+      start: p.start,
+      end: p.end,
+      editable: false,
+      extendedProps: {
+        item: { id: p.tempId, layer: "block", title: p.title, start: p.start, end: p.end, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null } satisfies CalendarItem,
+        pending: true,
+      },
+    })),
+  ];
+
+  // External drag from sidebar cards. FullCalendar v7's `drop` reports `draggedEl`
+  // as undefined for delegated Draggables, so the grabbed card is tracked here.
+  const dragEl = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      dragEl.current = (e.target as Element | null)?.closest<HTMLElement>(".cfpp-draggable") ?? null;
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    const draggable = new Draggable(document.body, {
+      itemSelector: ".cfpp-draggable",
+      minDistance: 6,
+      eventData: (el) => ({
+        title: el.dataset.title ?? "",
+        duration: { minutes: Number(el.dataset.minutes ?? 90) },
+        create: false,
+        extendedProps: { mirrorColor: el.dataset.color ? Number(el.dataset.color) : null },
+      }),
+    });
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      draggable.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
+    ref.current?.getApi().changeView(FC_VIEW[view]);
+  }, [view]);
+
+  // T = today; ←/→ = previous/next period, mirrored in RTL (PRD §5.5).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || el?.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      const cal = ref.current?.getApi();
+      if (!cal) return;
+      if (e.key === "t" || e.key === "T") return cal.today();
+      // Arrows only when focus isn't inside a list or widget that uses them.
+      if (el && el !== document.body && !el.closest("#calendar")) return;
+      const rtl = document.documentElement.dir === "rtl";
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.key === "ArrowLeft" === rtl) cal.next();
+      else cal.prev();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const refresh =() => invalidatePlanning(qc);
+
+  const scheduleBlock = async (p: Omit<Pending, "tempId">) => {
+    const tempId = `tmp:${crypto.randomUUID()}`;
+    setPending((xs) => [...xs, { ...p, tempId }]);
+    try {
+      const block = await createBlock({ [p.refKind === "assignment" ? "assignmentId" : "taskId"]: p.refId, startsAt: p.start, endsAt: p.end });
+      toast(t("scheduled", { when: `${formatTime(block.startsAt, locale)}` }), async () => {
+        await deleteBlock(block.id).catch(() => toastError(t("undoFailed")));
+        refresh();
+      });
+      await qc.invalidateQueries({ queryKey: ["calendar"] });
+      refresh();
+    } catch {
+      toastError(t("scheduleFailed"));
+    } finally {
+      setPending((xs) => xs.filter((x) => x.tempId !== tempId));
+    }
+  };
+
+  const onChange = async (info: EventDropInfo | EventResizeDoneInfo) => {
+    const item = info.event.extendedProps.item as CalendarItem;
+    if (item.layer !== "block" || !info.event.start || !info.event.end) return info.revert();
+    const blockId = item.id.replace(/^blk:/, "");
+    const old = { startsAt: item.start, endsAt: item.end };
+    try {
+      await patchBlock(blockId, { startsAt: info.event.start.toISOString(), endsAt: info.event.end.toISOString() });
+      toast(t("moved"), async () => {
+        await patchBlock(blockId, old).catch(() => toastError(t("undoFailed")));
+        refresh();
+      });
+      refresh();
+    } catch {
+      info.revert();
+      toastError(t("moveFailed"));
+    }
+  };
+
+  const api = () => ref.current?.getApi();
+
+  return (
+    <section id="calendar" tabIndex={-1} aria-label={t("label")} className="cfpp-cal flex min-h-0 flex-1 flex-col rounded-card bg-surface p-3 shadow-sm outline-none">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => api()?.today()} className="h-9 rounded-pill bg-paper px-4 text-meta font-semibold hover:bg-line">
+          {t("today")}
+        </button>
+        <div className="flex">
+          <button type="button" onClick={() => api()?.prev()} aria-label={t("prev")} className="grid size-9 place-items-center rounded-pill hover:bg-paper">
+            <ChevronLeft className="rtl-flip size-4" />
+          </button>
+          <button type="button" onClick={() => api()?.next()} aria-label={t("next")} className="grid size-9 place-items-center rounded-pill hover:bg-paper">
+            <ChevronRight className="rtl-flip size-4" />
+          </button>
+        </div>
+        <h2 className="font-display text-title font-black" aria-live="polite">
+          {title}
+        </h2>
+        {cal.isFetching && <span className="text-meta text-muted">{t("syncing")}</span>}
+        <div className="ms-auto flex items-center gap-1 rounded-pill bg-paper p-1" role="group" aria-label={t("views")}>
+          {VIEWS.map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="rounded-pill px-3 py-1 text-meta font-semibold text-muted aria-pressed:bg-ink aria-pressed:text-bg">
+              {t(`view.${v}`)}
+            </button>
+          ))}
+        </div>
+        {view !== "month" && (
+          <button type="button" aria-pressed={showWeekend} onClick={toggleWeekend} className="rounded-pill bg-paper px-3 py-1.5 text-meta font-semibold text-muted aria-pressed:bg-ink aria-pressed:text-bg">
+            {t("weekend")}
+          </button>
+        )}
+      </div>
+
+      {cal.isError && (
+        <p role="alert" className="mb-2 rounded-tile bg-overdue-tint p-2 text-meta text-overdue-ink">
+          {t("loadError")}
+        </p>
+      )}
+
+      <div className="min-h-0 flex-1">
+        <FullCalendar
+          ref={ref}
+          plugins={[classicThemePlugin, timeGridPlugin, dayGridPlugin, listPlugin, interactionPlugin]}
+          initialView={FC_VIEW[view]}
+          headerToolbar={false}
+          locale={locale === "he" ? heLocale : "en-gb"}
+          direction={locale === "he" ? "rtl" : "ltr"}
+          firstDay={0}
+          height="100%"
+          hiddenDays={hiddenDays}
+          nowIndicator
+          allDayText={t("allDay")}
+          slotMinTime="07:00:00"
+          slotMaxTime="24:00:00"
+          scrollTime="08:00:00"
+          slotDuration="00:30:00"
+          snapDuration="00:15:00"
+          eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+          slotHeaderFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
+          dayHeaderFormat={{ weekday: "short", day: "numeric" }}
+          droppable={!guest}
+          editable={!guest}
+          eventOverlap
+          longPressDelay={350}
+          events={events}
+          datesSet={(info: DatesSetInfo) => {
+            setRange({ from: info.start.toISOString(), to: info.end.toISOString() });
+            setTitle(info.view.title);
+          }}
+          drop={(info) => {
+            const el = (info.draggedEl as HTMLElement | undefined) ?? dragEl.current;
+            if (!el) return;
+            const refKind = el.dataset.refKind as "assignment" | "task" | undefined;
+            const refId = el.dataset.refId;
+            if (!refKind || !refId) return;
+            const minutes = Number(el.dataset.minutes ?? 90);
+            const start = info.allDay ? new Date(info.date.getFullYear(), info.date.getMonth(), info.date.getDate(), 18, 0) : info.date;
+            const end = new Date(start.getTime() + minutes * 60_000);
+            void scheduleBlock({ refKind, refId, title: el.dataset.title ?? "", start: start.toISOString(), end: end.toISOString(), colorIndex: el.dataset.color ? Number(el.dataset.color) : null });
+          }}
+          eventDrop={onChange}
+          eventResize={onChange}
+          eventClick={(info) => {
+            info.jsEvent.preventDefault();
+            const item = info.event.extendedProps.item as CalendarItem;
+            if (item.layer === "block" && !item.id.startsWith("tmp:")) {
+              const rect = info.el.getBoundingClientRect();
+              setPopover({ item, x: rect.left + rect.width / 2, y: rect.bottom });
+            } else if (item.refKind && item.refId) {
+              openPeek({ kind: item.refKind, id: item.refId });
+            }
+          }}
+          dayLaneClass={(info) => (info.isToday ? "cfpp-today" : "")}
+          dayHeaderClass={(info) => (info.isToday ? "cfpp-today-header" : "")}
+          eventContent={(arg) => {
+            const item = arg.event.extendedProps.item as CalendarItem | undefined;
+            // The drag preview of a sidebar card has no item yet.
+            if (!item) return <DragPreview title={arg.event.title} colorIndex={(arg.event.extendedProps.mirrorColor as number | null | undefined) ?? null} />;
+            return <EventBody item={item} pending={Boolean(arg.event.extendedProps.pending)} locale={locale} />;
+          }}
+        />
+      </div>
+      {popover && <BlockPopover state={popover} onClose={() => setPopover(null)} onChanged={refresh} />}
+    </section>
+  );
+}
+
+function DragPreview({ title, colorIndex }: { title: string; colorIndex: number | null }) {
+  return (
+    <div style={courseVars(colorIndex)} className="cfpp-ev flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta opacity-90 shadow-lg">
+      <span className="truncate font-semibold" dir="auto">
+        ⏱ {title}
+      </span>
+    </div>
+  );
+}
+
+function EventBody({ item, pending, locale }: { item: CalendarItem; pending: boolean; locale: string }) {
+  const t = useTranslations("calendar");
+  const style = courseVars(item.colorIndex);
+  if (item.layer === "deadline") {
+    return (
+      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint flex items-center gap-1 overflow-hidden rounded-[8px] px-1.5 py-0.5 text-meta ${item.done ? "line-through opacity-60" : ""}`}>
+        <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-(--c-bar)" />
+        <span className="font-mono">{formatTime(item.start, locale)}</span>
+        <span className="truncate font-semibold" dir="auto">
+          {item.title}
+        </span>
+      </div>
+    );
+  }
+  if (item.layer === "block") {
+    return (
+      <div
+        style={style}
+        className={`cfpp-ev cfpp-ev-block flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta shadow-sm ${pending ? "animate-pulse" : ""} ${item.done ? "opacity-60" : ""} ${item.afterDeadline ? "cfpp-after-deadline" : ""}`}
+        title={item.afterDeadline ? t("afterDeadline") : undefined}
+      >
+        <span className="truncate font-semibold" dir="auto">
+          {item.done ? "✓ " : "⏱ "}
+          {item.title}
+        </span>
+        <span className="truncate text-muted">
+          <bdi dir="ltr">{formatTime(item.start, locale)}–{formatTime(item.end, locale)}</bdi>
+          {item.label ? ` · ${item.label}` : ""}
+        </span>
+      </div>
+    );
+  }
+  // Lessons, exams, other events: tinted, not draggable.
+  return (
+    <div
+      style={style}
+      title={[item.title, item.location, item.staff].filter(Boolean).join("\n")}
+      className={`cfpp-ev course-tint flex h-full flex-col overflow-hidden rounded-[10px] px-2 py-1 text-meta ${item.layer === "exam" ? "cfpp-ev-exam" : "opacity-90"}`}
+    >
+      <span className="truncate font-semibold" dir="auto">
+        {item.layer === "exam" ? "📝 " : ""}
+        {item.title}
+      </span>
+      {item.location && <span className="truncate opacity-80">{item.location}</span>}
+      {item.staff && (
+        <span className="flex min-w-0 items-center gap-1 opacity-80">
+          <UserRound aria-hidden className="size-3 shrink-0" />
+          <span className="truncate" dir="auto">
+            {item.staff}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}

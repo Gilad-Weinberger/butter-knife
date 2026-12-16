@@ -1,0 +1,58 @@
+import { z } from "zod";
+import { SEMESTER_CODE_RE } from "../domain/semester";
+
+export const LOCALES = ["he", "en"] as const;
+export type Locale = (typeof LOCALES)[number];
+export const THEMES = ["light", "dark", "system"] as const;
+export type Theme = (typeof THEMES)[number];
+
+export const PrefsSchema = z
+  .object({
+    anonymousByDefault: z.boolean().optional(),
+    workWeekShowWeekend: z.boolean().optional(),
+    dismissedSetupChecklist: z.boolean().optional(),
+    skippedOnboardingSteps: z.array(z.string().max(40)).max(20).optional(),
+    shabbatMode: z.boolean().optional(),
+    quietHours: z.object({ from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
+  })
+  .strict();
+export type Prefs = z.infer<typeof PrefsSchema>;
+
+export const FlagsSchema = z.record(z.string(), z.boolean());
+
+export const MeSchema = z.object({
+  id: z.uuid(),
+  displayName: z.string(),
+  email: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
+  locale: z.enum(LOCALES),
+  theme: z.enum(THEMES),
+  grammaticalGender: z.enum(["m", "f", "plural"]).nullable(),
+  role: z.enum(["user", "verified", "moderator", "admin"]),
+  technionVerified: z.boolean(),
+  currentSemester: z.string().nullable(),
+  prefs: PrefsSchema,
+  onboardedAt: z.string().nullable(),
+  flags: FlagsSchema,
+});
+export type Me = z.infer<typeof MeSchema>;
+
+export const PatchMeBody = z
+  .object({
+    displayName: z.string().trim().min(1).max(120).optional(),
+    locale: z.enum(LOCALES).optional(),
+    theme: z.enum(THEMES).optional(),
+    grammaticalGender: z.enum(["m", "f", "plural"]).nullable().optional(),
+    currentSemester: z.string().regex(SEMESTER_CODE_RE).optional(),
+    prefs: PrefsSchema.optional(),
+    onboarded: z.literal(true).optional(),
+  })
+  .strict();
+export type PatchMe = z.infer<typeof PatchMeBody>;
+
+export const DeleteMeBody = z
+  .object({
+    confirm: z.literal("DELETE"),
+    keepInsightsAnonymous: z.boolean().default(false),
+  })
+  .strict();

@@ -1,0 +1,53 @@
+"use client";
+import { useTranslations } from "next-intl";
+import Image from "next/image";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { useMe } from "@/lib/api-client/queries";
+import { GuestProvider } from "@/lib/guest";
+import { SemesterPicker } from "./SemesterPicker";
+import { UserMenu } from "./UserMenu";
+
+/** The app frame. `guest` is the public home page: same layout, a sign-in button instead of the account controls. */
+export function AppShell({ children, guest = false }: { children: ReactNode; guest?: boolean }) {
+  return (
+    <GuestProvider guest={guest}>
+      <Frame guest={guest}>{children}</Frame>
+    </GuestProvider>
+  );
+}
+
+function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
+  const t = useTranslations();
+  const me = useMe();
+  return (
+    <div className="flex min-h-dvh flex-col gap-3 p-3">
+      <a href="#calendar" className="skip-link">
+        {t("common.skipToCalendar")}
+      </a>
+      <header className="flex min-w-0 items-center gap-2 rounded-tile bg-surface px-3 py-2 shadow-sm sm:gap-3 sm:px-4">
+        {/* Controls at inline-start, logo at inline-end: Hebrew gets the logo on the left, English on the right. */}
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {guest ? (
+            <Link href="/login" className="inline-flex h-9 items-center rounded-pill bg-ink px-4 text-meta font-semibold text-bg transition-opacity duration-(--dur-fast) hover:opacity-90">
+              {t("shell.signIn")}
+            </Link>
+          ) : (
+            <>
+              <UserMenu me={me.data ?? null} />
+              <SemesterPicker current={me.data?.currentSemester ?? null} />
+            </>
+          )}
+        </div>
+        {/* Text last: it lands at the outer edge (very left in Hebrew, very right in English), the image just inside it. */}
+        <span className="ms-auto flex shrink-0 items-center gap-2">
+          <Image src="/logo.png" alt="" width={932} height={230} loading="eager" className="h-6 w-auto sm:h-8" />
+          <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">CheeseFork++</span>
+        </span>
+      </header>
+      <main id="main" className="flex flex-1 gap-3">
+        {children}
+      </main>
+    </div>
+  );
+}

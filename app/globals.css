@@ -1,26 +1,394 @@
 @import "tailwindcss";
 
+/*
+ * Cheesefork++ design tokens (PRD §6.3-6.5, D9): Cerca's principles and palette,
+ * none of its marks. Light is the default; [data-theme="dark"] is set before
+ * paint by lib/theme-script.ts. Course colors come from shared/domain/course-color.ts
+ * as inline CSS variables (--course-bar / --course-tint / --course-ink).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --paper: #eceef2;
+  --off-white: #f4f5f7;
+  --ink: #111827;
+  --muted: rgb(17 24 39 / 0.72);
+  --subtle: rgb(17 24 39 / 0.55);
+  --line: rgb(17 24 39 / 0.1);
+  --line-dash: rgb(17 24 39 / 0.35);
+
+  --sky: #d6e8f7;
+  --sky-from: #e4f0fb;
+  --sky-to: #cfe3f5;
+  --sky-ink: #1f4e79;
+  --accent: #1e40af;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3e9f7;
+  --accent-ink: #1e3a8a;
+  --mint: #8eb849;
+  --pickle: #4f5f32;
+  --lilac: #7b5ea7;
+  --lilac-tint: #e9e1f4;
+  --overdue-tint: #f6dcd3;
+  --overdue-ink: #9a3b22;
+
+  /* Status pills (§6.3) */
+  --status-not-started-ink: #6e665f; /* PRD stone nudged for 4.5:1 */
+  --status-not-started-bg: #ece6de;
+  --status-stuck-ink: #74589d; /* lilac nudged for 4.5:1 on its tint */
+  --status-stuck-bg: var(--lilac-tint);
+  --status-progress-ink: var(--accent-ink);
+  --status-progress-bg: var(--accent-soft);
+  --status-final-ink: var(--pickle);
+  --status-final-bg: #ddebc6;
+  --status-submitted-ink: var(--sky-ink);
+  --status-submitted-bg: var(--sky);
+
+  --shadow-sm: 0 1px 2px rgb(42 30 24 / 0.06), 0 2px 6px rgb(42 30 24 / 0.05);
+  --shadow-md: 0 4px 12px rgb(42 30 24 / 0.08), 0 12px 28px rgb(45 28 22 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(42 30 24 / 0.12), 0 28px 64px rgb(45 28 22 / 0.14);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-spring: 320ms;
+  --dur-slow: 600ms;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --noise: none;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0f1115;
+  --surface: #181b21;
+  --paper: #23272f;
+  --off-white: #f4f5f7;
+  --ink: #e8eaee;
+  --muted: rgb(232 234 238 / 0.72);
+  --subtle: rgb(232 234 238 / 0.55);
+  --line: rgb(255 255 255 / 0.08);
+  --line-dash: rgb(255 255 255 / 0.28);
+
+  --sky: #1d3346;
+  --sky-from: #20384d;
+  --sky-to: #1a2f42;
+  --sky-ink: #a9cdef;
+  --accent: #8fb0f5;
+  --accent-fg: #0f1115;
+  --accent-soft: #1f2a44;
+  --accent-ink: #c3d4f8;
+  --mint: #a3cc5f;
+  --pickle: #c3db93;
+  --lilac: #c4aee6;
+  --lilac-tint: #2f2640;
+  --overdue-tint: #3d2219;
+  --overdue-ink: #f2a68d;
+
+  --status-not-started-ink: #c9c0b7;
+  --status-stuck-ink: #c4aee6;
+  --status-not-started-bg: #35302c;
+  --status-progress-ink: var(--accent-ink);
+  --status-progress-bg: var(--accent-soft);
+  --status-final-bg: #2e3a1f;
+  --status-submitted-bg: #1d3346;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 6px 18px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 18px 48px rgb(0 0 0 / 0.55);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  --noise: none;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-paper: var(--paper);
+  --color-off-white: var(--off-white);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-sky: var(--sky);
+  --color-sky-ink: var(--sky-ink);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-mint: var(--mint);
+  --color-pickle: var(--pickle);
+  --color-lilac: var(--lilac);
+  --color-lilac-tint: var(--lilac-tint);
+  --color-overdue-tint: var(--overdue-tint);
+  --color-overdue-ink: var(--overdue-ink);
+
+  --font-sans: var(--font-inter), var(--font-heebo), system-ui, sans-serif;
+  --font-display: var(--font-rubik), var(--font-heebo), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-pill: 999px;
+  --radius-card: 16px;
+  --radius-tile: 12px;
+  --radius-input: 8px;
+  --radius-frame: 24px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  /* Type scale (§6.4.4) */
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.4rem;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.5rem;
+  --text-display: 2rem;
+  --text-display--line-height: 2.1rem;
+  --text-hero: 3.5rem;
+  --text-hero--line-height: 3.4rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg);
+  background-image: var(--noise);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 6px;
+}
+
+/* An input inside a styled field: the field shows the ring, the input doesn't (one ring, not two). */
+.ring-within:focus-within {
+  box-shadow: var(--focus-ring);
+}
+.ring-within input:focus-visible {
+  box-shadow: none;
+}
+
+/* Onboarding screenshot guide: the "click here" marker. */
+@keyframes guide-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--lilac) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--lilac) 0%, transparent); }
+}
+.guide-mark {
+  border: 2px solid var(--lilac);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--lilac) 12%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide-mark {
+    animation: guide-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Directional icons mirror in RTL. */
+[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Course colors (PRD §6.4.2): set --c-bar/--c-tint/--c-ink inline (components/ui/course-style.ts). */
+.course-tint {
+  background-color: var(--c-tint);
+  color: var(--c-ink);
+}
+[data-theme="dark"] .course-tint {
+  background-color: color-mix(in oklab, var(--c-bar) 24%, var(--surface));
+  color: color-mix(in oklab, var(--c-bar) 35%, white);
+}
+.course-ink {
+  color: var(--c-ink);
+}
+[data-theme="dark"] .course-ink {
+  color: color-mix(in oklab, var(--c-bar) 35%, white);
+}
+
+/* Onboarding "done": the first cards fan out (PRD §6.3 delight moment). */
+.card-fan {
+  transform: rotate(calc(var(--fan) * 6deg)) translateX(calc(var(--fan) * 28px));
+  animation: card-fan-in var(--dur-slow) var(--ease-spring) both;
+  animation-delay: calc((var(--fan) + 1) * 90ms);
+}
+@keyframes card-fan-in {
+  from {
+    transform: translateY(40px) rotate(0deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-fan {
+    animation: none;
+  }
+}
+
+.toast-in {
+  animation: toast-in var(--dur-spring) var(--ease-spring) both;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
+
+.peek-in {
+  animation: peek-in var(--dur-base) ease-out both;
+}
+@keyframes peek-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .peek-in {
+    animation: none;
+  }
+}
+
+/* Notes editor: each block picks its own direction (Hebrew and English mixed). */
+.cfpp-notes > * + * {
+  margin-top: 0.5rem;
+}
+.cfpp-notes p,
+.cfpp-notes h2,
+.cfpp-notes h3,
+.cfpp-notes li {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.cfpp-notes h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: var(--text-title);
+}
+.cfpp-notes ul {
+  list-style: disc;
+  padding-inline-start: 1.25rem;
+}
+.cfpp-notes ol {
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+}
+.cfpp-notes ul[data-type="taskList"] {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.cfpp-notes ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.5rem;
+}
+.cfpp-notes code {
+  font-family: var(--font-mono);
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 0 0.25rem;
+}
+.cfpp-notes a,
+.prose-cfpp a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose-cfpp p + p {
+  margin-top: 0.5rem;
+}
+.cfpp-notes p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--subtle);
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+}
+
+/* FullCalendar v7 classic theme, mapped onto the Cerca tokens (both themes). */
+.cfpp-cal {
+  --fc-classic-button: var(--ink);
+  --fc-classic-button-border: var(--ink);
+  --fc-classic-button-strong: var(--ink);
+  --fc-classic-button-strong-border: var(--ink);
+  --fc-classic-button-outline: var(--line);
+  --fc-classic-button-foreground: var(--bg);
+  --fc-classic-primary: var(--ink);
+  --fc-classic-primary-foreground: var(--bg);
+  --fc-classic-event: transparent;
+  --fc-classic-event-contrast: var(--ink);
+  --fc-classic-background-event: var(--mint);
+  --fc-classic-background-event-opacity: 15%;
+  --fc-classic-background-event-foreground-opacity: 50%;
+  --fc-classic-highlight: color-mix(in oklab, var(--accent) 25%, transparent);
+  --fc-classic-today: color-mix(in oklab, var(--accent) 14%, transparent);
+  --fc-classic-now: var(--overdue-ink);
+  --fc-classic-small-dot-width: 8px;
+  --fc-classic-large-dot-width: 10px;
+  --fc-classic-background: var(--surface);
+  --fc-classic-faint: color-mix(in oklab, var(--ink) 3%, transparent);
+  --fc-classic-muted: color-mix(in oklab, var(--ink) 6%, transparent);
+  --fc-classic-strong: color-mix(in oklab, var(--ink) 12%, transparent);
+  --fc-classic-foreground: var(--ink);
+  --fc-classic-faint-foreground: var(--subtle);
+  --fc-classic-muted-foreground: var(--muted);
+  --fc-classic-border: var(--line);
+  --fc-classic-strong-border: color-mix(in oklab, var(--ink) 20%, transparent);
+  font-size: var(--text-meta);
+}
+.cfpp-cal .cfpp-today {
+  background-color: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.cfpp-cal .cfpp-today-header {
+  font-weight: 800;
+}
+.cfpp-ev-exam {
+  box-shadow: inset 0 0 0 2px var(--c-bar);
+  font-weight: 700;
+}
+.cfpp-after-deadline {
+  outline: 2px dashed var(--overdue-ink);
+  outline-offset: -2px;
 }
