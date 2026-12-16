@@ -310,7 +310,7 @@
     "hours": "hours",
     "plannedSoFar": "{planned} h planned so far",
     "coupledStatus": "Status set to {status}",
-    "coupledProgress": "Progress set to 100%",
+    "coupledProgress": "Progress set to {progress}%",
     "suggestProgress": "Set progress to {value}%?",
     "suggestFinal": "Move to final touches?",
     "apply": "Apply",

@@ -65,12 +65,26 @@ export function clampProgress(value: number): number {
   return Math.min(100, Math.max(0, Math.round(value)));
 }
 
+/** Progress from which the slider sets Final touches. */
+export const FINAL_TOUCHES_FROM = 90;
+
+/**
+ * The status a progress value implies on its own: 0 → Not started, 1–89 → In progress,
+ * 90–99 → Final touches, 100 → Submitted. Stuck is kept below 90.
+ */
+function statusForProgress(progress: number, current: Status): Status {
+  if (progress === 0) return "not_started";
+  if (progress === 100) return "submitted";
+  if (progress >= FINAL_TOUCHES_FROM) return "final_touches";
+  return current === "stuck" ? "stuck" : "in_progress";
+}
+
 /**
  * Applies a user's patch to the current state, following the coupling rules:
- * - progress above 0 while Not started → In progress
- * - status Submitted → progress 100
- * - status Final touches with progress below 75 → suggest 90
- * - progress 100 → suggest Final touches (never auto-Submitted)
+ * - progress alone sets the status: 0 → Not started, 1–89 → In progress
+ *   (Stuck is kept), 90–99 → Final touches, 100 → Submitted
+ * - status Submitted → progress 100; status Not started → progress 0
+ * - status Final touches with progress below 90 → suggest 90
  */
 export function applyCoupling(current: StateValues, patch: StatePatch): CouplingResult {
   let status = patch.status ?? current.status;
@@ -78,28 +92,24 @@ export function applyCoupling(current: StateValues, patch: StatePatch): Coupling
   const coupled: CouplingResult["coupled"] = [];
   const suggestions: Suggestion[] = [];
 
-  if (patch.progress !== undefined && patch.status === undefined && progress > 0 && status === "not_started") {
-    status = "in_progress";
-    coupled.push("status");
+  if (patch.progress !== undefined && patch.status === undefined) {
+    const next = statusForProgress(progress, status);
+    if (next !== status) {
+      status = next;
+      coupled.push("status");
+    }
   }
 
-  if (patch.status === "submitted" && patch.progress === undefined && progress !== 100) {
-    progress = 100;
-    coupled.push("progress");
+  if (patch.progress === undefined && patch.status !== undefined) {
+    const target = patch.status === "submitted" ? 100 : patch.status === "not_started" ? 0 : null;
+    if (target !== null && progress !== target) {
+      progress = target;
+      coupled.push("progress");
+    }
   }
 
-  if (patch.status === "final_touches" && progress < 75) {
-    suggestions.push({ field: "progress", value: 90 });
-  }
-
-  if (
-    patch.progress !== undefined &&
-    progress === 100 &&
-    patch.status === undefined &&
-    status !== "final_touches" &&
-    status !== "submitted"
-  ) {
-    suggestions.push({ field: "status", value: "final_touches" });
+  if (patch.status === "final_touches" && progress < FINAL_TOUCHES_FROM) {
+    suggestions.push({ field: "progress", value: FINAL_TOUCHES_FROM });
   }
 
   return { status, progress, coupled, suggestions };

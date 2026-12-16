@@ -454,3 +454,12 @@ body {
   scrollbar-color: color-mix(in oklab, var(--ink) 20%, transparent) transparent;
   scrollbar-gutter: stable;
 }
+
+/* Calendar: scrolls (wheel, touch, keyboard) with no visible scrollbar. */
+.cfpp-cal,
+.cfpp-cal * {
+  scrollbar-width: none;
+}
+.cfpp-cal ::-webkit-scrollbar {
+  display: none;
+}

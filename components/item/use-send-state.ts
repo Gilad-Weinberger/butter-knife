@@ -18,7 +18,7 @@ export function useSendState(kind: ItemKind, id: string, version: number) {
     try {
       const res = await patch.mutateAsync({ patch: body, version });
       if (res.coupled.includes("status")) announce(t("coupledStatus", { status: ts(res.status) }));
-      if (res.coupled.includes("progress")) announce(t("coupledProgress"));
+      if (res.coupled.includes("progress")) announce(t("coupledProgress", { progress: res.progress }));
       return res;
     } catch (e) {
       toastError(e instanceof ApiError && e.code === "version_conflict" ? t("conflict") : t("saveFailed"));

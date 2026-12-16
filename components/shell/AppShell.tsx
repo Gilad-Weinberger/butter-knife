@@ -20,8 +20,9 @@ export function AppShell({ children, guest = false }: { children: ReactNode; gue
 function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
   const t = useTranslations();
   const me = useMe();
+  // Locked to the viewport: the page never scrolls, its panes (sidebar, calendar, main) do.
   return (
-    <div className="flex min-h-dvh flex-col gap-3 p-3">
+    <div className="flex h-dvh w-full flex-col gap-3 overflow-hidden p-3">
       <a href="#calendar" className="skip-link">
         {t("common.skipToCalendar")}
       </a>
@@ -45,7 +46,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
           <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">CheeseFork++</span>
         </span>
       </header>
-      <main id="main" className="flex flex-1 gap-3">
+      <main id="main" className="flex min-h-0 flex-1 gap-3 overflow-y-auto">
         {children}
       </main>
     </div>

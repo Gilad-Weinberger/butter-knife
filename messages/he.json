@@ -310,7 +310,7 @@
     "hours": "שעות",
     "plannedSoFar": "{planned} שעות מתוכננות עד עכשיו",
     "coupledStatus": "הסטטוס עודכן ל{status}",
-    "coupledProgress": "ההתקדמות עודכנה ל־100%",
+    "coupledProgress": "ההתקדמות עודכנה ל־{progress}%",
     "suggestProgress": "לעדכן התקדמות ל־{value}%?",
     "suggestFinal": "לעבור לליטושים אחרונים?",
     "apply": "עדכון",
