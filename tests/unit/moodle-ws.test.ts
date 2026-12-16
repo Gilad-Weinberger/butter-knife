@@ -17,7 +17,7 @@ const { AppError } = await import("@/server/http/errors");
 const ROOT = "https://moodle26.technion.ac.il";
 // Fake values, built in code so secret scanners don't mistake them for real keys.
 const PASSPORT = "ab".repeat(16);
-const TOKEN = "0123456789abcdef".repeat(2);
+const TOKEN = "cd".repeat(16); // 32 hex characters, near-zero entropy
 const sig = (root: string, passport: string) => createHash("md5").update(root + passport).digest("hex");
 const link = (s: string, rest = `${TOKEN}:::privatetokenvalue`) => `moodlemobile://token=${Buffer.from(`${s}:::${rest}`).toString("base64")}`;
 
@@ -71,7 +71,7 @@ describe("web-service guard rails", () => {
   it("stores the token as a parseable endpoint and masks it", () => {
     const secret = ws.wsSecret(ROOT, TOKEN);
     expect(ws.parseWsSecret(secret)).toEqual({ wwwroot: new URL(ROOT), token: TOKEN });
-    expect(ws.maskWs(new URL(ROOT), TOKEN)).toBe("moodle26 · ••••cdef");
+    expect(ws.maskWs(new URL(ROOT), TOKEN)).toBe("moodle26 · ••••cdcd");
   });
 
   it("encodes nested params Moodle's way", () => {
