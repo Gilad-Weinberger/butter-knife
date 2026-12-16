@@ -3,7 +3,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
 const KEYS: Array<[string, string]> = [
-  ["N", "newTask"],
   ["Enter", "open"],
   ["Shift+Enter", "schedule"],
   ["1–5", "status"],

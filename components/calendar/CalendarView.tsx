@@ -13,10 +13,10 @@ import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { courseVars } from "@/components/ui/course-style";
-import { createBlock, deleteBlock, invalidatePlanning, patchBlock, useCalendar } from "@/lib/api-client/queries";
+import { createBlock, deleteBlock, invalidatePlanning, patchBlock, qk, useCalendar } from "@/lib/api-client/queries";
 import { formatTime } from "@/lib/format";
 import { useGuest } from "@/lib/guest";
-import { toast, toastError } from "@/lib/stores/toast";
+import { announce, toastError } from "@/lib/stores/toast";
 import { useUi, type CalendarViewId } from "@/lib/stores/ui";
 import type { CalendarItem } from "@/shared/contracts/planning";
 import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
@@ -24,6 +24,7 @@ import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
 const FC_VIEW: Record<CalendarViewId, string> = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth", agenda: "listWeek" };
 const VIEWS: CalendarViewId[] = ["day", "week", "month", "agenda"];
 
+type CalendarData = { items: CalendarItem[] };
 type Pending = { tempId: string; refKind: "assignment" | "task"; refId: string; title: string; start: string; end: string; colorIndex: number | null };
 
 function toEvent(i: CalendarItem): EventInput {
@@ -86,7 +87,8 @@ export function CalendarView() {
   const dragEl = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
-      dragEl.current = (e.target as Element | null)?.closest<HTMLElement>(".cfpp-draggable") ?? null;
+      const target = e.target as Element | null;
+      dragEl.current = target?.closest("[data-no-drag]") ? null : (target?.closest<HTMLElement>(".cfpp-draggable") ?? null);
     };
     document.addEventListener("pointerdown", onDown, true);
     const draggable = new Draggable(document.body, {
@@ -128,18 +130,32 @@ export function CalendarView() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const refresh =() => invalidatePlanning(qc);
+  const refresh = () => invalidatePlanning(qc);
+
+  // Optimistic edits of every cached calendar range, so the grid never waits on the network
+  // (re-rendering from a stale cache would snap a moved block back until the refetch).
+  const editCache = (fn: (items: CalendarItem[]) => CalendarItem[]) => {
+    void qc.cancelQueries({ queryKey: qk.calendar });
+    qc.setQueriesData<CalendarData>({ queryKey: qk.calendar }, (d) => (d ? { ...d, items: fn(d.items) } : d));
+  };
+  const moveInCache = (id: string, start: string, end: string) => editCache((xs) => xs.map((i) => (i.id === id ? { ...i, start, end } : i)));
+  const removeFromCache = (id: string) => editCache((xs) => xs.filter((i) => i.id !== id));
 
   const scheduleBlock = async (p: Omit<Pending, "tempId">) => {
     const tempId = `tmp:${crypto.randomUUID()}`;
     setPending((xs) => [...xs, { ...p, tempId }]);
     try {
       const block = await createBlock({ [p.refKind === "assignment" ? "assignmentId" : "taskId"]: p.refId, startsAt: p.start, endsAt: p.end });
-      toast(t("scheduled", { when: `${formatTime(block.startsAt, locale)}` }), async () => {
+      const id = `blk:${block.id}`;
+      editCache((xs) => [
+        ...xs.filter((i) => i.id !== id),
+        { id, layer: "block", title: p.title, start: block.startsAt, end: block.endsAt, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null },
+      ]);
+      announce(t("scheduled", { when: `${formatTime(block.startsAt, locale)}` }), async () => {
+        removeFromCache(id);
         await deleteBlock(block.id).catch(() => toastError(t("undoFailed")));
         refresh();
       });
-      await qc.invalidateQueries({ queryKey: ["calendar"] });
       refresh();
     } catch {
       toastError(t("scheduleFailed"));
@@ -148,22 +164,27 @@ export function CalendarView() {
     }
   };
 
-  const onChange = async (info: EventDropInfo | EventResizeDoneInfo) => {
+  const onChange = (info: EventDropInfo | EventResizeDoneInfo) => {
     const item = info.event.extendedProps.item as CalendarItem;
     if (item.layer !== "block" || !info.event.start || !info.event.end) return info.revert();
     const blockId = item.id.replace(/^blk:/, "");
     const old = { startsAt: item.start, endsAt: item.end };
-    try {
-      await patchBlock(blockId, { startsAt: info.event.start.toISOString(), endsAt: info.event.end.toISOString() });
-      toast(t("moved"), async () => {
-        await patchBlock(blockId, old).catch(() => toastError(t("undoFailed")));
+    const next = { startsAt: info.event.start.toISOString(), endsAt: info.event.end.toISOString() };
+    moveInCache(item.id, next.startsAt, next.endsAt);
+    patchBlock(blockId, next).then(
+      () => {
+        announce(t("moved"), async () => {
+          moveInCache(item.id, old.startsAt, old.endsAt);
+          await patchBlock(blockId, old).catch(() => toastError(t("undoFailed")));
+          refresh();
+        });
         refresh();
-      });
-      refresh();
-    } catch {
-      info.revert();
-      toastError(t("moveFailed"));
-    }
+      },
+      () => {
+        moveInCache(item.id, old.startsAt, old.endsAt);
+        toastError(t("moveFailed"));
+      },
+    );
   };
 
   const api = () => ref.current?.getApi();
@@ -230,6 +251,7 @@ export function CalendarView() {
           droppable={!guest}
           editable={!guest}
           eventOverlap
+          eventResizableFromStart
           longPressDelay={350}
           events={events}
           datesSet={(info: DatesSetInfo) => {
@@ -328,7 +350,8 @@ function EventBody({ item, pending, locale }: { item: CalendarItem; pending: boo
         {item.title}
       </span>
       {item.location && <span className="truncate opacity-80">{item.location}</span>}
-      {item.staff && (
+      {/* Hour-long (or shorter) lessons have no room for the staff line: it stays in the tooltip. */}
+      {item.staff && new Date(item.end).getTime() - new Date(item.start).getTime() > 60 * 60_000 && (
         <span className="flex min-w-0 items-center gap-1 opacity-80">
           <UserRound aria-hidden className="size-3 shrink-0" />
           <span className="truncate" dir="auto">

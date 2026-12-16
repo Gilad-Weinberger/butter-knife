@@ -9,7 +9,7 @@ import { Toaster } from "@/components/ui/Toaster";
 import { api, ApiError } from "@/lib/api-client/fetcher";
 import { useActiveSemester, useDeleteFeed, useEnrollments, useFeeds, useMe, usePatchMe, usePutEnrollments, useRefreshFeed } from "@/lib/api-client/queries";
 import { formatDateTime } from "@/lib/format";
-import { toast, toastError } from "@/lib/stores/toast";
+import { announce, toast, toastError } from "@/lib/stores/toast";
 import { applyTheme } from "@/lib/theme";
 
 const ERROR_CLASSES: string[] = ["auth", "network", "upstream", "parse", "host_drift"];
@@ -140,7 +140,7 @@ function Feeds() {
                     <button
                       type="button"
                       disabled={refresh.isPending}
-                      onClick={() => refresh.mutate(f.id, { onSuccess: () => toast(t("synced")), onError: () => toastError(t("syncFailed")) })}
+                      onClick={() => refresh.mutate(f.id, { onSuccess: () => announce(t("synced")), onError: () => toastError(t("syncFailed")) })}
                       className="flex items-center gap-1.5 rounded-pill bg-surface px-4 py-1.5 text-meta font-semibold"
                     >
                       <RefreshCw className={`size-4 ${refresh.isPending ? "animate-spin" : ""}`} aria-hidden /> {t("syncNow")}
@@ -202,7 +202,7 @@ function Courses() {
                 onClick={() =>
                   put.mutate(
                     { semester, courses: current.filter((d) => d.on).map((d) => ({ courseId: d.course.id })) },
-                    { onSuccess: () => (setDraft(null), toast(t("saved"))), onError: () => toastError(t("saveFailed")) },
+                    { onSuccess: () => (setDraft(null), announce(t("saved"))), onError: () => toastError(t("saveFailed")) },
                   )
                 }
               >

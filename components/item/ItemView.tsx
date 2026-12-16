@@ -7,7 +7,7 @@ import { courseVars } from "@/components/ui/course-style";
 import { InkTag } from "@/components/ui/InkTag";
 import { useItem, useKeepAsTask, type ItemKind } from "@/lib/api-client/queries";
 import { describeDue, formatDateTime } from "@/lib/format";
-import { toast } from "@/lib/stores/toast";
+import { announce } from "@/lib/stores/toast";
 import type { ItemDetail } from "@/shared/contracts/planning";
 import { ItemControls } from "./ItemControls";
 import { NotesEditor } from "./NotesEditor";
@@ -128,7 +128,7 @@ function Overview({ item }: { item: ItemDetail }) {
             disabled={keep.isPending}
             onClick={async () => {
               await keep.mutateAsync(item.id);
-              toast(t("keptAsTask"));
+              announce(t("keptAsTask"));
             }}
             className="mt-2 rounded-pill bg-ink px-3 py-1 font-semibold text-bg"
           >

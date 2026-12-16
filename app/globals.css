@@ -263,18 +263,73 @@ body {
   }
 }
 
+/* Toast: a solid surface pill in the app theme, an accent edge with a soft glow, a draining undo line. */
+.toast-card {
+  --tg: var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--tg) 35%, var(--line));
+  box-shadow:
+    var(--shadow-lg),
+    0 0 22px -8px color-mix(in srgb, var(--tg) 60%, transparent);
+}
+.toast-card[data-tone="error"] {
+  --tg: var(--overdue-ink);
+  background: var(--overdue-tint);
+  color: var(--overdue-ink);
+}
+.toast-dot {
+  background: var(--tg);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--tg) 55%, transparent);
+}
+.toast-undo {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  transition:
+    background-color var(--dur-fast),
+    color var(--dur-fast);
+}
+.toast-undo:hover,
+.toast-undo:focus-visible {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.toast-timer {
+  position: absolute;
+  inset-inline: 16px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--tg);
+  opacity: 0.7;
+  transform-origin: left;
+  animation: toast-drain linear forwards;
+}
+[dir="rtl"] .toast-timer {
+  transform-origin: right;
+}
+@keyframes toast-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 .toast-in {
   animation: toast-in var(--dur-spring) var(--ease-spring) both;
 }
 @keyframes toast-in {
   from {
-    transform: translateY(16px);
+    transform: translateY(16px) scale(0.96);
     opacity: 0;
+    filter: blur(6px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .toast-in {
     animation: none;
+  }
+  .toast-timer {
+    display: none;
   }
 }
 
@@ -391,4 +446,11 @@ body {
 .cfpp-after-deadline {
   outline: 2px dashed var(--overdue-ink);
   outline-offset: -2px;
+}
+
+/* Sidebar: an always-visible thin scrollbar that doesn't shift content. */
+.cfpp-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--ink) 20%, transparent) transparent;
+  scrollbar-gutter: stable;
 }

@@ -1,10 +1,13 @@
 "use client";
-import { X } from "lucide-react";
+import { CircleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
-import { useToasts } from "@/lib/stores/toast";
+import { UNDO_MS, useToasts } from "@/lib/stores/toast";
 
-/** Bottom toasts with Undo (6 s) and ⌘Z / Ctrl+Z. Also the polite live region for announcements. */
+/**
+ * Toasts for major actions (deletes, errors) with Undo (3 s) and ⌘Z / Ctrl+Z.
+ * Also the polite live region: quiet announcements are read out but never drawn.
+ */
 export function Toaster() {
   const t = useTranslations("common");
   const { toasts, dismiss, undoLast } = useToasts();
@@ -22,30 +25,48 @@ export function Toaster() {
   }, [undoLast]);
 
   return (
-    <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
-      {toasts.map((x) => (
-        <div
-          key={x.id}
-          className={`toast-in pointer-events-auto flex min-h-11 items-center gap-3 rounded-pill px-4 py-2 shadow-lg ${x.tone === "error" ? "bg-overdue-tint text-overdue-ink" : "bg-ink text-off-white"}`}
-        >
-          <span className="text-body">{x.message}</span>
-          {x.undo && (
+    <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex flex-col items-center gap-2 px-4">
+      {toasts.map((x) =>
+        x.quiet ? (
+          <span key={x.id} className="sr-only">
+            {x.message}
+          </span>
+        ) : (
+          <div
+            key={x.id}
+            data-tone={x.tone ?? "default"}
+            className="toast-card toast-in pointer-events-auto relative flex min-h-11 items-center gap-3 overflow-hidden rounded-pill py-2 ps-4 pe-2"
+          >
+            {x.tone === "error" ? (
+              <CircleAlert aria-hidden className="size-4 shrink-0 text-overdue-ink" />
+            ) : (
+              <span aria-hidden className="toast-dot size-1.5 shrink-0 rounded-full" />
+            )}
+            <span className="text-body">{x.message}</span>
+            {x.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  void x.undo?.();
+                  dismiss(x.id);
+                }}
+                className="toast-undo rounded-pill px-3 py-1 text-meta font-semibold"
+              >
+                {t("undo")}
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                void x.undo?.();
-                dismiss(x.id);
-              }}
-              className="rounded-pill bg-accent px-3 py-1 text-meta font-bold text-accent-fg"
+              onClick={() => dismiss(x.id)}
+              aria-label={t("close")}
+              className="grid size-7 place-items-center rounded-full opacity-60 transition-opacity hover:opacity-100"
             >
-              {t("undo")}
+              <X className="size-4" />
             </button>
-          )}
-          <button type="button" onClick={() => dismiss(x.id)} aria-label={t("close")} className="opacity-70 hover:opacity-100">
-            <X className="size-4" />
-          </button>
-        </div>
-      ))}
+            {x.undo && <span aria-hidden className="toast-timer" style={{ animationDuration: `${UNDO_MS}ms` }} />}
+          </div>
+        ),
+      )}
     </div>
   );
 }

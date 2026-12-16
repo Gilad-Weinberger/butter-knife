@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { createBlock, deleteBlock, invalidatePlanning, qk, useSuggestedSlots, type ItemKind } from "@/lib/api-client/queries";
 import { formatDate, formatMinutes, formatTime } from "@/lib/format";
-import { toast, toastError } from "@/lib/stores/toast";
+import { announce, toastError } from "@/lib/stores/toast";
 
 /** The 3 nearest free slots before the deadline; one click schedules a work block (PRD §5.3 Flow B). */
 export function SuggestedSlots({ kind, id, onScheduled, autoFocus = false }: { kind: ItemKind; id: string; onScheduled?: () => void; autoFocus?: boolean }) {
@@ -16,7 +16,7 @@ export function SuggestedSlots({ kind, id, onScheduled, autoFocus = false }: { k
   const pick = async (startsAt: string, endsAt: string) => {
     try {
       const block = await createBlock({ [kind === "assignment" ? "assignmentId" : "taskId"]: id, startsAt, endsAt });
-      toast(t("scheduled", { when: `${formatDate(startsAt, locale)} ${formatTime(startsAt, locale)}` }), async () => {
+      announce(t("scheduled", { when: `${formatDate(startsAt, locale)} ${formatTime(startsAt, locale)}` }), async () => {
         await deleteBlock(block.id).catch(() => toastError(t("undoFailed")));
         invalidatePlanning(qc);
       });

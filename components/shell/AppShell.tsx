@@ -25,7 +25,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
       <a href="#calendar" className="skip-link">
         {t("common.skipToCalendar")}
       </a>
-      <header className="flex min-w-0 items-center gap-2 rounded-tile bg-surface px-3 py-2 shadow-sm sm:gap-3 sm:px-4">
+      <header className="flex min-w-0 lg:relative lg:z-40 items-center gap-2 rounded-tile bg-surface px-3 py-2 shadow-sm sm:gap-3 sm:px-4">
         {/* Controls at inline-start, logo at inline-end: Hebrew gets the logo on the left, English on the right. */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {guest ? (

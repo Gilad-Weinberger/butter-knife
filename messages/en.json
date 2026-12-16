@@ -203,12 +203,6 @@
     "noMatches": "Nothing matches this filter.",
     "doneGroup": "Done",
     "personal": "Personal tasks",
-    "newTask": "+ Task",
-    "taskTitle": "Task title",
-    "taskDue": "Due (optional)",
-    "add": "Add",
-    "cancel": "Cancel",
-    "taskError": "Couldn't add the task.",
     "loadError": "Couldn't load your assignments.",
     "retry": "Try again",
     "setupTitle": "Finish setup",
@@ -221,7 +215,6 @@
     "fixFeed": "Fix it"
   },
   "card": {
-    "new": "New",
     "moved": "Moved",
     "extended": "Extended",
     "removed": "Removed",
@@ -236,7 +229,9 @@
       "in_progress": "in progress",
       "final_touches": "final touches",
       "submitted": "submitted"
-    }
+    },
+    "changeStatus": "Change status",
+    "progress": "Progress"
   },
   "calendar": {
     "label": "Calendar",
@@ -367,7 +362,6 @@
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
-    "newTask": "New task",
     "open": "Open the selected card",
     "schedule": "Schedule the selected card",
     "status": "Set status",
