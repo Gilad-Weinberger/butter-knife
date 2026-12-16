@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractCourseNumber, normalizeCourseNumber, sapToDisplay, displayToSap } from "@/shared/domain/course-number";
-import { fromSap, moodleHostFor, parseSemesterCode, pickCurrentSemester, sapSemester, semesterNames } from "@/shared/domain/semester";
+import { fromSap, moodleHostFor, parseSemesterCode, pickCurrentSemester, preferredSemester, sapSemester, semesterNames } from "@/shared/domain/semester";
 
 describe("semester codes (C1, C9, C10)", () => {
   it("parses CheeseFork codes", () => {
@@ -30,6 +30,15 @@ describe("semester codes (C1, C9, C10)", () => {
     expect(pickCurrentSemester(list, "2026-09-15")?.code).toBe("202601");
     expect(pickCurrentSemester(list, "2027-05-01")?.code).toBe("202601");
     expect(pickCurrentSemester([], "2027-05-01")).toBeNull();
+  });
+
+  it("drops a profile choice that has ended once a newer semester is current", () => {
+    const spring = { code: "202502", endsOn: "2026-08-29" };
+    expect(preferredSemester(spring, "202601", "2026-11-01")).toBe("202601");
+    expect(preferredSemester(spring, "202502", "2026-11-01")).toBe("202502");
+    expect(preferredSemester(spring, "202601", "2026-05-01")).toBe("202502");
+    expect(preferredSemester(null, "202601", "2026-11-01")).toBe("202601");
+    expect(preferredSemester({ code: "202601", endsOn: "2027-03-23" }, "202502", "2026-11-01")).toBe("202601");
   });
 });
 

@@ -87,3 +87,13 @@ export function pickCurrentSemester<T extends SemesterRange>(semesters: readonly
 export function isPastSemester(s: SemesterRange, today: string): boolean {
   return s.endsOn < today;
 }
+
+/**
+ * The semester to show: the profile's choice, unless that semester has ended and a
+ * newer current one exists (the app has no semester picker to switch back by hand).
+ */
+export function preferredSemester(chosen: { code: string; endsOn: string } | null, current: string | null, today: string): string | null {
+  if (!chosen) return current;
+  if (current && chosen.endsOn < today && current > chosen.code) return current;
+  return chosen.code;
+}

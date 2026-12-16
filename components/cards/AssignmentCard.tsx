@@ -10,6 +10,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
+import { itemIcon } from "@/shared/domain/item-icon";
 import { STATUSES, STATUS_SHORTCUT, type Status } from "@/shared/domain/status";
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
@@ -100,6 +101,9 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           className={`cfpp-card-open mt-0.5 line-clamp-2 block w-full cursor-grab text-start font-semibold outline-none after:absolute after:inset-0 after:content-[''] active:cursor-grabbing ${done ? "line-through decoration-1" : ""}`}
           dir="auto"
         >
+          <span aria-hidden className="me-1.5 inline-block not-italic no-underline">
+            {itemIcon(item.id, item.course?.number)}
+          </span>
           {item.title}
         </button>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">

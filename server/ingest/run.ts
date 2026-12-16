@@ -260,3 +260,34 @@ export async function runIngest(limit = 40): Promise<IngestRunSummary> {
   }
   return summary;
 }
+
+/**
+ * Refresh on open: polls this user's feeds that are due, after the response that
+ * listed their items (best effort, via next/server `after`). The cron tick does the
+ * same for everyone; this only makes an open app fresher. Each feed is claimed with a
+ * conditional lease update, so it never races the cron tick or another tab, and its
+ * own next_poll_at keeps polls at its normal interval.
+ */
+export async function refreshDueFeedsForUser(userId: string): Promise<number> {
+  const db = adminDb();
+  if (await getConfig<boolean>("ingest_paused", false)) return 0;
+  const now = new Date().toISOString();
+  const { data: due } = await db
+    .from("feeds")
+    .select("id")
+    .eq("user_id", userId)
+    .in("status", ["ok", "degraded"])
+    .lte("next_poll_at", now)
+    .or(`lease_until.is.null,lease_until.lt.${now}`);
+  if (!due?.length) return 0;
+  const lease = new Date(Date.now() + 2 * 60_000).toISOString();
+  const { data: claimed } = await db
+    .from("feeds")
+    .update({ lease_until: lease })
+    .in("id", due.map((f) => f.id))
+    .lte("next_poll_at", now)
+    .or(`lease_until.is.null,lease_until.lt.${now}`)
+    .select("*");
+  const outcomes = await runLimited(claimed ?? [], MAX_PER_HOST, (f) => processFeed(f));
+  return outcomes.length;
+}

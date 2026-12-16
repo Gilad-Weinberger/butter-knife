@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useMe } from "@/lib/api-client/queries";
 import { GuestProvider } from "@/lib/guest";
-import { SemesterPicker } from "./SemesterPicker";
 import { UserMenu } from "./UserMenu";
 
 /** The app frame. `guest` is the public home page: same layout, a sign-in button instead of the account controls. */
@@ -34,17 +33,14 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
               {t("shell.signIn")}
             </Link>
           ) : (
-            <>
-              <UserMenu me={me.data ?? null} />
-              <SemesterPicker current={me.data?.currentSemester ?? null} />
-            </>
+            <UserMenu me={me.data ?? null} />
           )}
         </div>
         {/* Text last: it lands at the outer edge (very left in Hebrew, very right in English), the image just inside it. */}
-        <span className="ms-auto flex shrink-0 items-center gap-2">
+        <Link href={guest ? "/" : "/app"} className="ms-auto flex shrink-0 items-center gap-2 rounded-input outline-none focus-visible:shadow-(--focus-ring)">
           <Image src="/logo.png" alt="" width={932} height={230} loading="eager" className="h-6 w-auto sm:h-8" />
           <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">CheeseFork++</span>
-        </span>
+        </Link>
       </header>
       <main id="main" className="flex min-h-0 flex-1 gap-3 overflow-y-auto">
         {children}

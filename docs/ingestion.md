@@ -18,7 +18,7 @@ cron (/api/cron/ingest, Bearer CRON_SECRET)
   → one ingest_runs row per run
 ```
 
-`app_config.ingest_paused = true` stops everything. Creating a feed and "Sync now" call `processFeed(feed, { force: true })` directly.
+`app_config.ingest_paused = true` stops everything. Creating a feed and "Sync now" call `processFeed(feed, { force: true })` directly. Production ticks come from pg_cron every 5 min (ADR-0003); on top of that, loading the sidebar (`GET /api/v1/assignments`) polls the user's own due feeds after the response (`refreshDueFeedsForUser`).
 
 ## Fetching safely (`fetcher.ts`, `feed-url.ts`)
 

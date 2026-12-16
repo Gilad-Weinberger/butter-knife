@@ -9,16 +9,17 @@ import heLocale from "@fullcalendar/react/locales/he";
 import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { courseVars } from "@/components/ui/course-style";
-import { createBlock, deleteBlock, invalidatePlanning, patchBlock, qk, useCalendar } from "@/lib/api-client/queries";
+import { createBlock, deleteBlock, invalidatePlanning, patchBlock, qk, useCalendar, useItems } from "@/lib/api-client/queries";
 import { formatTime } from "@/lib/format";
 import { useGuest } from "@/lib/guest";
 import { announce, toastError } from "@/lib/stores/toast";
 import { useUi, type CalendarViewId } from "@/lib/stores/ui";
 import type { CalendarItem } from "@/shared/contracts/planning";
+import { itemIcon } from "@/shared/domain/item-icon";
 import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
 
 const FC_VIEW: Record<CalendarViewId, string> = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth", agenda: "listWeek" };
@@ -59,6 +60,9 @@ export function CalendarView() {
   const [popover, setPopover] = useState<BlockPopoverState | null>(null);
   const cal = useCalendar(range?.from ?? null, range?.to ?? null);
   const items = cal.data?.items ?? [];
+  // Deadline chips show the item's icon; the course number for it comes from the sidebar's items.
+  const sidebarItems = useItems();
+  const icons = new Map((sidebarItems.data?.items ?? []).map((i) => [i.id, itemIcon(i.id, i.course?.number)]));
 
   // Friday/Saturday stay hidden unless asked for, or unless something is scheduled there (PRD §6.5).
   const weekendBusy = items.some((i) => {
@@ -281,13 +285,15 @@ export function CalendarView() {
               openPeek({ kind: item.refKind, id: item.refId });
             }
           }}
+          eventClass="cfpp-fc-ev"
+          eventInnerClass="cfpp-fc-ev-inner"
           dayLaneClass={(info) => (info.isToday ? "cfpp-today" : "")}
           dayHeaderClass={(info) => (info.isToday ? "cfpp-today-header" : "")}
           eventContent={(arg) => {
             const item = arg.event.extendedProps.item as CalendarItem | undefined;
             // The drag preview of a sidebar card has no item yet.
             if (!item) return <DragPreview title={arg.event.title} colorIndex={(arg.event.extendedProps.mirrorColor as number | null | undefined) ?? null} />;
-            return <EventBody item={item} pending={Boolean(arg.event.extendedProps.pending)} locale={locale} />;
+            return <EventBody item={item} pending={Boolean(arg.event.extendedProps.pending)} locale={locale} icon={item.refId ? (icons.get(item.refId) ?? null) : null} />;
           }}
         />
       </div>
@@ -306,13 +312,19 @@ function DragPreview({ title, colorIndex }: { title: string; colorIndex: number 
   );
 }
 
-function EventBody({ item, pending, locale }: { item: CalendarItem; pending: boolean; locale: string }) {
+function EventBody({ item, pending, locale, icon }: { item: CalendarItem; pending: boolean; locale: string; icon: string | null }) {
   const t = useTranslations("calendar");
   const style = courseVars(item.colorIndex);
   if (item.layer === "deadline") {
     return (
       <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint flex items-center gap-1 overflow-hidden rounded-[8px] px-1.5 py-0.5 text-meta ${item.done ? "line-through opacity-60" : ""}`}>
-        <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-(--c-bar)" />
+        {icon ? (
+          <span aria-hidden className="shrink-0 leading-none">
+            {icon}
+          </span>
+        ) : (
+          <span aria-hidden className="size-1.5 shrink-0 rounded-pill bg-(--c-bar)" />
+        )}
         <span className="font-mono">{formatTime(item.start, locale)}</span>
         <span className="truncate font-semibold" dir="auto">
           {item.title}
@@ -349,7 +361,14 @@ function EventBody({ item, pending, locale }: { item: CalendarItem; pending: boo
         {item.layer === "exam" ? "📝 " : ""}
         {item.title}
       </span>
-      {item.location && <span className="truncate opacity-80">{item.location}</span>}
+      {item.location && (
+        <span className="flex min-w-0 items-center gap-1 opacity-80">
+          <MapPin aria-hidden className="size-3 shrink-0" />
+          <span className="truncate" dir="auto">
+            {item.location}
+          </span>
+        </span>
+      )}
       {/* Hour-long (or shorter) lessons have no room for the staff line: it stays in the tooltip. */}
       {item.staff && new Date(item.end).getTime() - new Date(item.start).getTime() > 60 * 60_000 && (
         <span className="flex min-w-0 items-center gap-1 opacity-80">

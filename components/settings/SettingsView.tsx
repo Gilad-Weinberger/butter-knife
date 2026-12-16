@@ -1,8 +1,8 @@
 "use client";
-import { ArrowLeft, Download, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarSync, Download, RefreshCw, Shield, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { CourseListEditor, type DraftCourse } from "@/components/onboarding/CourseListEditor";
 import { Button } from "@/components/ui/Button";
 import { Toaster } from "@/components/ui/Toaster";
@@ -14,21 +14,73 @@ import { applyTheme } from "@/lib/theme";
 
 const ERROR_CLASSES: string[] = ["auth", "network", "upstream", "parse", "host_drift"];
 
-/** Settings: account, calendars (feeds), courses, privacy (PRD §5.6). */
+const SECTIONS = [
+  { id: "account", icon: UserRound },
+  { id: "feeds", icon: CalendarSync },
+  { id: "courses", icon: BookOpen },
+  { id: "privacy", icon: Shield },
+] as const satisfies ReadonlyArray<{ id: string; icon: LucideIcon }>;
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const readHash = () => window.location.hash.slice(1);
+
+/** The section in the URL hash (so /app/settings#feeds deep-links), else Account. */
+function useActiveSection(): SectionId {
+  const hash = useSyncExternalStore(subscribeHash, readHash, () => "");
+  return SECTIONS.find((s) => s.id === hash)?.id ?? "account";
+}
+
+/** Settings (PRD §5.6): one section at a time, picked from a floating rail on the inline-start edge. */
 export function SettingsView() {
   const t = useTranslations("settings");
+  const active = useActiveSection();
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-4 self-start pb-10">
-      <Link href="/app" className="inline-flex w-fit items-center gap-1.5 rounded-pill px-3 py-1.5 text-meta font-semibold text-muted hover:bg-surface">
-        <ArrowLeft className="rtl-flip size-4" aria-hidden /> {t("back")}
-      </Link>
-      <h1 className="font-display text-display font-black">{t("title")}</h1>
-      <Account />
-      <Feeds />
-      <Courses />
-      <Privacy />
+    <div className="w-full self-start pb-24 sm:pb-10 sm:ps-20">
+      <div className="mx-auto grid w-full max-w-2xl gap-4">
+        <Link href="/app" className="inline-flex w-fit items-center gap-1.5 rounded-pill px-3 py-1.5 text-meta font-semibold text-muted hover:bg-surface">
+          <ArrowLeft className="rtl-flip size-4" aria-hidden /> {t("back")}
+        </Link>
+        <h1 className="font-display text-display font-black">{t("title")}</h1>
+        {active === "account" && <Account />}
+        {active === "feeds" && <Feeds />}
+        {active === "courses" && <Courses />}
+        {active === "privacy" && <Privacy />}
+      </div>
+      <SettingsRail active={active} />
       <Toaster />
     </div>
+  );
+}
+
+/**
+ * A thin floating rail, fixed to the inline-start edge: the right edge in Hebrew, as the owner asked.
+ * Icons only; the label slides out on hover or keyboard focus. On phones it is a bottom bar.
+ */
+function SettingsRail({ active }: { active: SectionId }) {
+  const t = useTranslations("settings");
+  return (
+    <nav
+      aria-label={t("sections")}
+      className="fixed inset-x-3 bottom-3 z-30 flex justify-around gap-1 rounded-card bg-surface p-1.5 shadow-md sm:inset-x-auto sm:start-3 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:flex-col sm:justify-start"
+    >
+      {SECTIONS.map(({ id, icon: Icon }) => (
+        <a
+          key={id}
+          href={`#${id}`}
+          aria-current={active === id ? "page" : undefined}
+          className="group/rail relative grid size-11 place-items-center rounded-tile text-muted outline-none hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring) aria-[current=page]:bg-ink aria-[current=page]:text-bg"
+        >
+          <Icon className="size-5" aria-hidden />
+          <span className="sr-only sm:not-sr-only sm:pointer-events-none sm:absolute sm:top-1/2 sm:start-full sm:ms-2 sm:-translate-y-1/2 sm:rounded-pill sm:bg-ink sm:px-3 sm:py-1 sm:text-meta sm:font-semibold sm:whitespace-nowrap sm:text-bg sm:opacity-0 sm:shadow-md sm:transition-opacity sm:duration-(--dur-fast) sm:group-hover/rail:opacity-100 sm:group-focus-visible/rail:opacity-100">
+            {t(id)}
+          </span>
+        </a>
+      ))}
+    </nav>
   );
 }
 
