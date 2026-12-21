@@ -22,6 +22,35 @@ export interface MoodleCalendarEvent {
   instance?: number | null;
   timesort?: number | null;
   timestart?: number | null;
+  /** Action events: the activity's own page (…/mod/assign/view.php?id=…). */
+  url?: string | null;
+}
+
+/** An activity page on the student's own Moodle site, or null (other hosts, other pages). */
+export function moodleActivityUrl(raw: string | null | undefined, wwwroot: string | URL): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    const root = new URL(wwwroot);
+    if (u.origin !== root.origin || !/^\/mod\/[a-z0-9_]+\/view\.php$/.test(u.pathname)) return null;
+    return u.toString().slice(0, 1000);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A Moodle event with no link of its own: its day in the Moodle calendar, where the event's block
+ * links to the activity (the same link Technion++ opens and follows).
+ */
+export function moodleDayUrl(origin: string, dueAt: string, eventId: string): string {
+  const time = Math.floor(new Date(dueAt).getTime() / 1000);
+  return /^\d+$/.test(eventId) ? `${origin}/calendar/view.php?view=day&course=1&time=${time}#event_${eventId}` : `${origin}/calendar/view.php?view=day&time=${time}`;
+}
+
+/** True for a link to the activity itself, which a calendar link must not replace. */
+export function isMoodleActivityUrl(url: string | null): boolean {
+  return !!url && /\/mod\/[a-z0-9_]+\/view\.php\?/.test(url);
 }
 
 export interface QuizCheck {

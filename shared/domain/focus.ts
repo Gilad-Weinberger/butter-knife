@@ -2,7 +2,7 @@
  * Today's focus ranking and the suggested work-session length
  * (PRD §6.2 sidebar structure, §5.3 Flow B step 2).
  */
-import type { Status } from "./status";
+import { isOpen, type Status } from "./status";
 import { HOUR } from "./time";
 
 export const FOCUS_LIMIT = 3;
@@ -25,11 +25,11 @@ export function remainingHours(c: Pick<FocusCandidate, "estimateHours" | "progre
 
 /**
  * Up to 3 open items. Overdue items come first (earliest first); the rest are
- * ranked by remaining work ÷ hours left, with a boost for Stuck. Submitted items
- * and items without a due date never appear.
+ * ranked by remaining work ÷ hours left, with a boost for Stuck. Submitted and ignored
+ * items, and items without a due date, never appear.
  */
 export function rankFocus(items: readonly FocusCandidate[], now: Date, limit = FOCUS_LIMIT): string[] {
-  const open = items.filter((i) => i.status !== "submitted" && i.dueAt !== null);
+  const open = items.filter((i) => isOpen(i.status) && i.dueAt !== null);
   const overdue = open
     .filter((i) => (i.dueAt as Date).getTime() < now.getTime())
     .sort((a, b) => (a.dueAt as Date).getTime() - (b.dueAt as Date).getTime());

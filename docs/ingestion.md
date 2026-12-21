@@ -90,6 +90,7 @@ The finish route takes no Idempotency-Key, so its body and reply are never store
   - it never overrides a state the student changed after (`manual_over_auto`, set by `patchState`);
   - it reverts only states it set itself;
   - it writes no `assignment_versions`, because those are shared course-wide.
+- Links: the Moodle calendar export has none, so a Moodle item first links to its day in the Moodle calendar (`/calendar/view.php?view=day&course=1&time=…#event_{id}`, the page Technion++ reads the activity link from). The poll then stores each activity's own page (`/mod/{module}/view.php?id=…`, same Moodle origin only) from the action events' `url` (so only events still to do get one). A calendar link never replaces an activity link.
 - The poll runs every 10 minutes while something open is due within 24 h, otherwise every 30.
 - `invalidtoken` → `auth` → the feed goes `broken`, and Settings offers Reconnect.
 

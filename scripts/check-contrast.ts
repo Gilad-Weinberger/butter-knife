@@ -63,6 +63,7 @@ const TEXT_PAIRS: Array<[string, string, number]> = [
   ["status-progress-ink", "status-progress-bg", 4.5],
   ["status-final-ink", "status-final-bg", 4.5],
   ["status-submitted-ink", "status-submitted-bg", 4.5],
+  ["status-ignored-ink", "status-ignored-bg", 4.5],
   ["accent-ink", "accent-soft", 4.5],
   ["accent-fg", "accent", 4.5],
   ["overdue-ink", "surface", 4.5],

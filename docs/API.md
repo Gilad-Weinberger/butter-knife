@@ -1288,6 +1288,11 @@ Body:
             "type": "string",
             "maxLength": 200
           },
+          "launchUrl": {
+            "type": "string",
+            "maxLength": 1000,
+            "format": "uri"
+          },
           "sets": {
             "maxItems": 200,
             "type": "array",
@@ -1969,7 +1974,8 @@ Response `data`:
               "stuck",
               "in_progress",
               "final_touches",
-              "submitted"
+              "submitted",
+              "ignored"
             ]
           },
           "progress": {
@@ -2186,7 +2192,8 @@ Response `data`:
                   "stuck",
                   "in_progress",
                   "final_touches",
-                  "submitted"
+                  "submitted",
+                  "ignored"
                 ]
               },
               {
@@ -2356,7 +2363,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -2582,7 +2590,8 @@ Body:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -2621,7 +2630,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -2930,7 +2940,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3176,7 +3187,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3417,7 +3429,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3613,7 +3626,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3839,7 +3853,8 @@ Body:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3878,7 +3893,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {

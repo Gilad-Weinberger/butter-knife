@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { classifySubmissions, type MoodleCalendarEvent } from "@/shared/domain/moodle-status";
+import { classifySubmissions, moodleActivityUrl, type MoodleCalendarEvent } from "@/shared/domain/moodle-status";
 import { FeedFetchError, postMoodleWs } from "./fetcher";
 
 /**
@@ -145,6 +145,8 @@ export interface StatusPoll {
   /** Due times (seconds) of what is still pending, for the next interval. */
   pendingDue: number[];
   untrusted: boolean;
+  /** Event id → the activity's page, for the events Moodle still lists as to do. */
+  links: Array<{ eventId: string; url: string }>;
 }
 
 /** One status poll: which of the student's Moodle events are submitted. Nothing here is stored. */
@@ -190,5 +192,9 @@ export async function pollSubmissions(ctx: WsContext, window: { from: Date; to: 
     const e = action.get(Number(id));
     return e?.timesort ?? e?.timestart ?? 0;
   });
-  return { submitted, pending: c.pending, pendingDue, untrusted: c.untrusted };
+  const links = [...action.values()].flatMap((e) => {
+    const url = moodleActivityUrl(e.url, ctx.wwwroot);
+    return url ? [{ eventId: String(e.id), url }] : [];
+  });
+  return { submitted, pending: c.pending, pendingDue, untrusted: c.untrusted, links };
 }

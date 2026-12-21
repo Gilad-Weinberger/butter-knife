@@ -5,8 +5,8 @@ import { renderTemplate } from "@/dev/fixture-server/render";
 import { parseCheeseForkEvents, splitSummary } from "@/server/ingest/cheesefork";
 import { checkFeedUrl, maskFeedUrl } from "@/server/ingest/feed-url";
 import { isBlockedAddress } from "@/server/ingest/fetcher";
-import { IcsParseError, looksLikeHtml, parseIcs, unescapeText, unfold } from "@/server/ingest/ics";
-import { descriptionToHtml, parseMoodleEvents, titleStem } from "@/server/ingest/moodle";
+import { type IcsEvent, IcsParseError, looksLikeHtml, parseIcs, unescapeText, unfold } from "@/server/ingest/ics";
+import { descriptionToHtml, moodleEventUrl, parseMoodleEvents, titleDeadline, titleStem } from "@/server/ingest/moodle";
 import { backoffMinutes, jitter } from "@/server/ingest/run";
 
 const FIX = path.resolve(__dirname, "../fixtures/ics");
@@ -56,6 +56,60 @@ describe("ics basics", () => {
   });
 });
 
+describe("moodle deadlines written in titles", () => {
+  const ev = (uid: string, summary: string, start: string): IcsEvent => ({
+    uid: `${uid}@moodle26.technion.ac.il`,
+    summary,
+    description: null,
+    location: null,
+    categories: ["114071 פיסיקה 1מ"],
+    url: null,
+    start: new Date(start),
+    end: new Date(start),
+    allDay: false,
+    recurrenceStart: new Date(start),
+    isRecurring: false,
+    raw: {},
+  });
+  const OPENS = "2026-12-17T11:00:00.000Z";
+
+  it("reads a Hebrew 'opens' prefix", () => {
+    expect(titleStem("נפתח ב תרגיל בית 8 - תנע קווי (עד 31/12)")).toEqual({ stem: "תרגיל בית 8 - תנע קווי (עד 31/12)", kind: "opens" });
+    expect(titleStem("נפתח: Quiz 2").kind).toBe("opens");
+    expect(titleStem("תרגיל בית 8 נפתח").kind).toBe("opens");
+    expect(titleStem("נפתחים בהצלחה").kind).toBe("due");
+  });
+
+  it("parses the deadline, rolling the year forward when needed", () => {
+    expect(titleDeadline("HW 8 (עד 31/12)", new Date(OPENS))?.toISOString()).toBe("2026-12-31T21:59:00.000Z");
+    expect(titleDeadline("HW 9 עד ה-5.1", new Date(OPENS))?.toISOString()).toBe("2027-01-05T21:59:00.000Z");
+    expect(titleDeadline("HW 9 until 5/1/27", new Date(OPENS))?.toISOString()).toBe("2027-01-05T21:59:00.000Z");
+    expect(titleDeadline("HW (עד 31/2)", new Date(OPENS))).toBeNull();
+    expect(titleDeadline("HW 8", new Date(OPENS))).toBeNull();
+    expect(titleDeadline("עדכון 3/4", new Date(OPENS))).toBeNull();
+  });
+
+  it("turns an unpaired 'opens' event with a dated title into an item", () => {
+    const { items } = parseMoodleEvents([
+      ev("1", "נפתח ב תרגיל בית 8 - תנע קווי ומרכז מסה (עד 31/12)", OPENS),
+      ev("2", "נפתח ב תרגיל בית 9", OPENS),
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      external_id: "1",
+      title: "תרגיל בית 8 - תנע קווי ומרכז מסה (עד 31/12)",
+      opens_at: OPENS,
+      due_at: "2026-12-31T21:59:00.000Z",
+    });
+  });
+
+  it("still pairs a prefixed 'opens' event with its due twin", () => {
+    const { items } = parseMoodleEvents([ev("1", "נפתח ב Quiz 4", OPENS), ev("2", "Quiz 4 closes", "2026-12-20T18:00:00.000Z")]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ external_id: "2", title: "Quiz 4", opens_at: OPENS, due_at: "2026-12-20T18:00:00.000Z" });
+  });
+});
+
 describe("moodle mapping", () => {
   const events = parseIcs(load("moodle-noa.ics.tmpl"), WINDOW);
   const { items, skippedNoCourse, courses } = parseMoodleEvents(events);
@@ -67,6 +121,13 @@ describe("moodle mapping", () => {
     expect(byId["900103"]!.title).toBe("Quiz 3");
     expect(byId["900103"]!.opens_at).toBe("2026-12-17T06:00:00.000Z");
     expect(byId["900103"]!.due_at).toBe("2026-12-18T18:00:00.000Z");
+  });
+
+  it("links each item to its event on the Moodle calendar", () => {
+    const due = Math.floor(Date.parse(byId["900103"]!.due_at) / 1000);
+    expect(byId["900103"]!.url).toBe(`https://moodle26.technion.ac.il/calendar/view.php?view=day&time=${due}#event_900103`);
+    expect(moodleEventUrl("cf-990114-lecture-10", new Date())).toBeNull();
+    expect(moodleEventUrl("12@evil.example.com", new Date())).toBeNull();
   });
 
   it("strips English and Hebrew suffixes and quotes from titles", () => {

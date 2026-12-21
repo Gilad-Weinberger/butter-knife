@@ -14,7 +14,7 @@ import type {
 import { rankFocus, suggestedSessionMinutes } from "@/shared/domain/focus";
 import { checkNotesDoc } from "@/shared/domain/notes";
 import { findFreeSlots } from "@/shared/domain/slots";
-import { applyCoupling, type Status } from "@/shared/domain/status";
+import { applyCoupling, IGNORED, statusForProgress, type Status } from "@/shared/domain/status";
 import type { Session } from "../auth/session";
 import type { Database, Json } from "../db/database.types";
 import { AppError, fromDbError, notFound } from "../http/errors";
@@ -360,10 +360,16 @@ async function writeState(
 
 export async function patchState(session: Session, ref: Ref, patch: PatchState, ifMatch: number | null): Promise<StateResult> {
   const assignment = await assertVisible(session, ref);
-  if (assignment && isProgressSynced(assignment) && (patch.status !== undefined || patch.progress !== undefined)) {
+  const current = await loadState(session, ref);
+  const synced = Boolean(assignment && isProgressSynced(assignment));
+  // A synced WebWork set may still be ignored or restored; anything else comes from WebWork.
+  const ignoring = patch.status === IGNORED && patch.progress === undefined;
+  const restoring = current?.status === IGNORED && patch.status !== undefined && patch.status !== IGNORED && patch.progress === undefined;
+  if (synced && (patch.status !== undefined || patch.progress !== undefined) && !ignoring && !restoring) {
     throw new AppError("validation_failed", "Progress of a WebWork set comes from WebWork");
   }
-  const current = await loadState(session, ref);
+  // Restoring a synced set: back to the status its WebWork progress implies, progress untouched.
+  if (synced && restoring && current) patch = { ...patch, status: statusForProgress(current.progress, "in_progress") };
   const currentVersion = current?.version ?? 0;
   if (ifMatch !== null && ifMatch !== currentVersion) throw new AppError("version_conflict");
 

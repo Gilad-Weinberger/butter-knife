@@ -1,13 +1,17 @@
 "use client";
+import { EyeOff } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import type { Status } from "@/shared/domain/status";
 
-const ICON: Record<Status, string> = {
+const ICON: Record<Status, ReactNode> = {
   not_started: "○",
   stuck: "⚠",
   in_progress: "◐",
   final_touches: "✦",
   submitted: "✓",
+  // Hidden from the calendar and the counts: an eye, struck through.
+  ignored: <EyeOff className="inline size-3 align-[-0.125em]" />,
 };
 
 export const STATUS_VARS: Record<Status, string> = {
@@ -16,6 +20,7 @@ export const STATUS_VARS: Record<Status, string> = {
   in_progress: "bg-(--status-progress-bg) text-(--status-progress-ink)",
   final_touches: "bg-(--status-final-bg) text-(--status-final-ink)",
   submitted: "bg-(--status-submitted-bg) text-(--status-submitted-ink)",
+  ignored: "bg-(--status-ignored-bg) text-(--status-ignored-ink)",
 };
 
 /** Status is always a dot/icon plus a label, never color alone (PRD §6.3, §6.7). */

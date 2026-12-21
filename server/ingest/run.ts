@@ -13,7 +13,7 @@ import { IcsParseError, parseIcs } from "./ics";
 import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "./grpp";
 import { parseMoodleEvents, type AssignmentItem } from "./moodle";
 import { parseWsSecret, pollSubmissions } from "./moodle-ws";
-import { statusIntervalMinutes } from "@/shared/domain/moodle-status";
+import { isMoodleActivityUrl, moodleDayUrl, statusIntervalMinutes } from "@/shared/domain/moodle-status";
 
 type FeedRow = Database["public"]["Tables"]["feeds"]["Row"];
 
@@ -100,6 +100,47 @@ async function applyAssignments(
   return (data as Record<string, unknown>) ?? {};
 }
 
+/**
+ * Moodle's calendar export has no links. Each item links to its day in the Moodle calendar,
+ * unless the status poll already stored the activity's own page (kept, never replaced).
+ */
+async function addMoodleLinks(feed: FeedRow, items: AssignmentItem[]): Promise<void> {
+  const origin = isDev() && /^localhost(:\d+)?$/.test(feed.host) ? `http://${feed.host}` : `https://${feed.host}`;
+  for (const i of items) i.url ??= moodleDayUrl(origin, i.due_at, i.external_id);
+  if (!feed.semester || items.length === 0) return;
+  const { data: known } = await adminDb()
+    .from("assignments")
+    .select("external_id, url")
+    .eq("semester", feed.semester)
+    .in("source", ["moodle", "webwork"])
+    .in("external_id", items.map((i) => i.external_id))
+    .like("url", "%/mod/%");
+  const activity = new Map((known ?? []).filter((a) => a.external_id && isMoodleActivityUrl(a.url)).map((a) => [a.external_id!, a.url!]));
+  for (const i of items) i.url = activity.get(i.external_id) ?? i.url;
+}
+
+/** Stores the activity pages the status poll found (not a tracked change: the link only gets better). */
+async function applyMoodleLinks(semester: string | null, links: ReadonlyArray<{ eventId: string; url: string }>): Promise<number> {
+  if (!semester || links.length === 0) return 0;
+  const db = adminDb();
+  const { data: rows } = await db
+    .from("assignments")
+    .select("id, external_id, url")
+    .eq("semester", semester)
+    .in("source", ["moodle", "webwork"])
+    .in("external_id", links.map((l) => l.eventId));
+  const want = new Map(links.map((l) => [l.eventId, l.url]));
+  let updated = 0;
+  for (const r of rows ?? []) {
+    const url = r.external_id ? want.get(r.external_id) : undefined;
+    if (!url || r.url === url) continue;
+    const { error } = await db.from("assignments").update({ url }).eq("id", r.id);
+    if (error) logger.warn("ingest.moodle_link_failed", { code: error.code });
+    else updated++;
+  }
+  return updated;
+}
+
 /** Parses a feed body and writes it. Returns the number of items applied. */
 async function applyBody(feed: FeedRow, text: string): Promise<{ items: number; stats: Record<string, unknown> }> {
   const db = adminDb();
@@ -108,6 +149,7 @@ async function applyBody(feed: FeedRow, text: string): Promise<{ items: number; 
   const events = parseIcs(text, window);
   if (feed.kind === "moodle") {
     const parsed = parseMoodleEvents(events);
+    await addMoodleLinks(feed, parsed.items);
     const data = await applyAssignments(feed, parsed.items, parsed.courses, "moodle");
     return { items: parsed.items.length, stats: { ...data, skippedNoCourse: parsed.skippedNoCourse } };
   }
@@ -272,6 +314,7 @@ async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.ch
       if (error) throw new Error(`ingest_apply_moodle_status: ${error.code} ${error.message}`);
       stats = (data as Record<string, unknown>) ?? {};
     }
+    stats.links = await applyMoodleLinks(feed.semester, poll.links);
     await markOk(feed, {}, statusIntervalMinutes(poll.pendingDue, Math.floor(Date.now() / 1000)));
     log.info("ingest.status_ok", stats);
     return { feedId: feed.id, result: "ok", items: poll.submitted.length, stats };

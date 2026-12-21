@@ -9,6 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { extractCourseNumber } from "@/shared/domain/course-number";
+import { dateOnlyDeadline, toJerusalemDate } from "@/shared/domain/time";
 import type { IcsEvent } from "./ics";
 
 export interface AssignmentItem {
@@ -36,12 +37,43 @@ export interface MoodleParseResult {
 const OPENS_RE = /\s*[(\-–:]?\s*(opens|is open|נפתח|נפתחת|פתיחה|תאריך פתיחה|מתחיל|זמין)\s*\)?\s*$/i;
 const DUE_RE =
   /\s*[(\-–:]?\s*(is due|due|closes|should be completed|deadline|נסגר|נסגרת|סגירה|להגשה|תאריך הגשה|מועד הגשה|יש להגיש|הגשה)\s*\)?\s*$/i;
+// Some Hebrew Moodle versions put "opens" in front: "נפתח ב תרגיל בית 8".
+const OPENS_PREFIX_RE = /^\s*(?:נפתח|נפתחת|נפתחה|פתיחה)(?:\s+(?:ב|ל))?\s*[:\-–]?\s+/;
 const QUOTES_RE = /^["'“”«»]+|["'“”«»]+$/g;
 
 export function titleStem(summary: string): { stem: string; kind: "opens" | "due" } {
   const s = summary.trim();
+  if (OPENS_PREFIX_RE.test(s)) {
+    const rest = s.replace(OPENS_PREFIX_RE, "");
+    return { stem: rest.replace(OPENS_RE, "").replace(QUOTES_RE, "").trim() || rest, kind: "opens" };
+  }
   if (OPENS_RE.test(s)) return { stem: s.replace(OPENS_RE, "").replace(QUOTES_RE, "").trim(), kind: "opens" };
   return { stem: s.replace(DUE_RE, "").replace(QUOTES_RE, "").trim() || s, kind: "due" };
+}
+
+// "(עד 31/12)", "עד ה-5.1.27", "until 31/12": a deadline written into the title.
+const TITLE_DEADLINE_RE = /(?:^|[\s(\[\-–])(?:עד|until|due)\s*(?:ה|ל)?-?\s*(\d{1,2})[./](\d{1,2})(?:[./](\d{2}|\d{4}))?(?!\d)/i;
+
+/**
+ * A deadline written in an event title, as 23:59 Jerusalem that day. Without a
+ * year it is the first such date on or after `opensAt`. Null when there is none.
+ */
+export function titleDeadline(title: string, opensAt: Date): Date | null {
+  const m = TITLE_DEADLINE_RE.exec(title);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  if (month < 1 || month > 12 || day < 1) return null;
+  const opensYear = Number(toJerusalemDate(opensAt).slice(0, 4));
+  const explicit = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : null;
+  const at = (year: number) => {
+    if (day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return null;
+    return dateOnlyDeadline(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  };
+  if (explicit) return at(explicit);
+  const same = at(opensYear);
+  if (same && same.getTime() >= opensAt.getTime()) return same;
+  return at(opensYear + 1);
 }
 
 function externalId(uid: string): string {
@@ -117,12 +149,47 @@ export function parseMoodleEvents(events: readonly IcsEvent[]): MoodleParseResul
       title: (t.stem || t.ev.summary).slice(0, 300),
       description_html: descriptionToHtml(t.ev.description),
       description_hash: hashText(t.ev.description),
-      url: safeUrl(t.ev.url),
+      url: safeUrl(t.ev.url) ?? moodleEventUrl(t.ev.uid, t.ev.start),
       opens_at: opensAt,
       due_at: t.ev.start.toISOString(),
     });
   }
+
+  // An "opens" event with no due twin, whose title states the deadline
+  // ("נפתח ב תרגיל בית 8 (עד 31/12)"): the item opens at the event and is due then.
+  const dueKeys = new Set(tagged.filter((t) => t.kind === "due").map((t) => `${t.number}|${t.stem}`));
+  for (const t of tagged) {
+    if (t.kind !== "opens" || dueKeys.has(`${t.number}|${t.stem}`)) continue;
+    const due = titleDeadline(t.stem, t.ev.start);
+    if (!due) continue;
+    const id = externalId(t.ev.uid);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    items.push({
+      course_number: t.number,
+      course_name: courses.get(t.number) ?? t.number,
+      source: /webwork/i.test(t.ev.summary) || /webwork/i.test(t.ev.description ?? "") ? "webwork" : "moodle",
+      external_id: id,
+      title: t.stem.slice(0, 300),
+      description_html: descriptionToHtml(t.ev.description),
+      description_hash: hashText(t.ev.description),
+      url: safeUrl(t.ev.url) ?? moodleEventUrl(t.ev.uid, t.ev.start),
+      opens_at: t.ev.start.toISOString(),
+      due_at: due.toISOString(),
+    });
+  }
   return { items, skippedNoCourse, courses };
+}
+
+/**
+ * Moodle's export has no URL, but the UID ("123456@moodle26.technion.ac.il") names the event and
+ * its site: link to that site's calendar day view on the event's day, where the event's own
+ * "go to activity" link is. Null for UIDs from anywhere but a Technion Moodle.
+ */
+export function moodleEventUrl(uid: string, at: Date): string | null {
+  const m = /^(\d+)@(moodle\d*\.technion\.ac\.il)$/i.exec(uid.trim());
+  if (!m) return null;
+  return `https://${m[2]!.toLowerCase()}/calendar/view.php?view=day&time=${Math.floor(at.getTime() / 1000)}#event_${m[1]}`;
 }
 
 function safeUrl(url: string | null): string | null {

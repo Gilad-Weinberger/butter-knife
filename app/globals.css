@@ -45,6 +45,8 @@
   --status-final-bg: #ddebc6;
   --status-submitted-ink: var(--sky-ink);
   --status-submitted-bg: var(--sky);
+  --status-ignored-ink: #5c5c5c; /* cool grey: set apart from the warm "not started" */
+  --status-ignored-bg: #e8e8e8;
 
   --shadow-sm: 0 1px 2px rgb(42 30 24 / 0.06), 0 2px 6px rgb(42 30 24 / 0.05);
   --shadow-md: 0 4px 12px rgb(42 30 24 / 0.08), 0 12px 28px rgb(45 28 22 / 0.08);
@@ -95,6 +97,8 @@
   --status-progress-bg: var(--accent-soft);
   --status-final-bg: #2e3a1f;
   --status-submitted-bg: #1d3346;
+  --status-ignored-ink: #b5b5b5;
+  --status-ignored-bg: #2a2a2a;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 6px 18px rgb(0 0 0 / 0.45);
@@ -243,46 +247,6 @@ body {
 }
 [data-theme="dark"] .course-ink {
   color: color-mix(in oklab, var(--c-bar) 35%, white);
-}
-
-/* Progress slider: a thin track filled up to --pct in --range-fill, the same on every color and
-   browser (the native one draws a heavy dark track for light accent colors). */
-.cfpp-range {
-  --range-fill: var(--ink);
-  appearance: none;
-  height: 0.25rem;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--range-fill) var(--pct, 0%), var(--line) var(--pct, 0%));
-  cursor: pointer;
-}
-.cfpp-range:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.cfpp-range::-webkit-slider-thumb {
-  appearance: none;
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  border-radius: 999px;
-  background: var(--range-fill);
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.cfpp-range::-moz-range-thumb {
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--range-fill);
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.cfpp-range:focus-visible {
-  outline: none;
-}
-.cfpp-range:focus-visible::-webkit-slider-thumb {
-  box-shadow: var(--focus-ring);
-}
-.cfpp-range:focus-visible::-moz-range-thumb {
-  box-shadow: var(--focus-ring);
 }
 
 /* Onboarding "done": the first cards fan out (PRD §6.3 delight moment). */
@@ -488,6 +452,11 @@ body {
 }
 .cfpp-cal .cfpp-fc-ev-inner {
   padding: 0;
+}
+/* The all-day label sits at the top of its row, like the hour labels below it,
+   not centered in a lane that grows with each deadline. */
+.cfpp-cal .cfpp-allday-header {
+  align-items: flex-start;
 }
 .cfpp-cal .cfpp-fc-ev:focus-visible {
   outline: 2px solid var(--ink);

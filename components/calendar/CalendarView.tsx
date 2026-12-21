@@ -24,7 +24,6 @@ import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
 
 const FC_VIEW: Record<CalendarViewId, string> = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth", agenda: "listWeek" };
 const VIEWS: CalendarViewId[] = ["day", "week", "month", "agenda"];
-
 type CalendarData = { items: CalendarItem[] };
 type Pending = { tempId: string; refKind: "assignment" | "task"; refId: string; title: string; start: string; end: string; colorIndex: number | null };
 
@@ -287,6 +286,7 @@ export function CalendarView() {
           }}
           eventClass="cfpp-fc-ev"
           eventInnerClass="cfpp-fc-ev-inner"
+          allDayHeaderClass="cfpp-allday-header"
           dayLaneClass={(info) => (info.isToday ? "cfpp-today" : "")}
           dayHeaderClass={(info) => (info.isToday ? "cfpp-today-header" : "")}
           eventContent={(arg) => {
@@ -317,7 +317,7 @@ function EventBody({ item, pending, locale, icon }: { item: CalendarItem; pendin
   const style = courseVars(item.colorIndex);
   if (item.layer === "deadline") {
     return (
-      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint flex items-center gap-1 overflow-hidden rounded-[8px] px-1.5 py-0.5 text-meta ${item.done ? "line-through opacity-60" : ""}`}>
+      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 py-0.5 text-meta ${item.done ? "line-through opacity-60" : ""}`}>
         {icon ? (
           <span aria-hidden className="shrink-0 leading-none">
             {icon}

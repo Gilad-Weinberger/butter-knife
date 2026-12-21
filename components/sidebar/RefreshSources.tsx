@@ -47,7 +47,7 @@ export function RefreshSources() {
       disabled={busy}
       aria-label={t("refreshSources")}
       title={t("refreshSources")}
-      className="grid size-8 shrink-0 place-items-center rounded-pill text-muted hover:bg-surface hover:text-ink focus-visible:shadow-(--focus-ring) disabled:cursor-progress"
+      className="grid size-8 shrink-0 place-items-center rounded-pill text-muted hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring) disabled:cursor-progress"
     >
       <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} aria-hidden />
     </button>

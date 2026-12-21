@@ -170,7 +170,7 @@ async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCo
     }
     if (!sets) continue;
     withSets++;
-    const course = byCourse.get(tool.courseNumber) ?? { courseNumber: tool.courseNumber, courseName: tool.courseName, sets: [] };
+    const course = byCourse.get(tool.courseNumber) ?? { courseNumber: tool.courseNumber, courseName: tool.courseName, launchUrl: tool.launchUrl, sets: [] };
     for (const s of sets) if (!course.sets.some((x) => x.name === s.name)) course.sets.push(s);
     byCourse.set(tool.courseNumber, course);
   }

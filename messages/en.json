@@ -222,7 +222,7 @@
     "doneSubEmpty": "New assignments will show up here on their own.",
     "toCalendar": "Go to my calendar",
     "coach1": "Drag an assignment onto the calendar to block time for it.",
-    "coach2": "Click an assignment to update its status, progress and notes.",
+    "coach2": "Click an assignment to update its status and plan it.",
     "coach3": "Shift+Enter on an assignment suggests free slots before the deadline.",
     "guide": {
       "label": "How to get the link",
@@ -366,20 +366,20 @@
     "stuck": "Stuck",
     "in_progress": "In progress",
     "final_touches": "Final touches",
-    "submitted": "Submitted"
+    "submitted": "Submitted",
+    "ignored": "Ignored"
   },
   "sidebar": {
     "label": "Assignments and tasks",
-    "focusTitle": "Today's focus",
-    "focusEmpty": "Nothing urgent. Enjoy the quiet.",
     "openCount": "{count, plural, =0 {No open items} one {# open} other {# open}}",
     "filters": "Filters",
     "filter": {
       "all": "All",
-      "dueSoon": "Due soon",
+      "overdue": "Overdue",
+      "week": "Next 7 days",
       "unplanned": "Unplanned",
       "stuck": "Stuck",
-      "done": "Done"
+      "ignored": "Ignored"
     },
     "search": "Search assignments",
     "clear": "Clear",
@@ -399,11 +399,23 @@
     "fixFeed": "Fix it",
     "refreshSources": "Refresh WeBWorK and grades.cs",
     "refreshFailed": "Refresh failed. Try again in a moment.",
-    "refreshRateLimited": "Too many refreshes. Try again in a few minutes."
+    "refreshRateLimited": "Too many refreshes. Try again in a few minutes.",
+    "filterCount": "{label}: {count, plural, =0 {none} one {# item} other {# items}}",
+    "filtersOffWhileSearching": "Filters are off while you search",
+    "noSearchMatches": "Nothing matches your search.",
+    "showAll": "Show all",
+    "showAllDone": "Show all ({count})",
+    "showLessDone": "Show fewer",
+    "title": "Assignments",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "resize": "Resize sidebar",
+    "resizeHint": "Drag to resize, drag all the way in to collapse, double-click to reset",
+    "ignoredGroup": "Ignored",
+    "ignoredHint": "Not relevant to you. Hidden from the calendar and the counts."
   },
   "card": {
     "moved": "Moved",
-    "extended": "Extended",
     "removed": "Removed",
     "personal": "Personal",
     "overdue": "Overdue · {when}",
@@ -415,7 +427,8 @@
       "stuck": "stuck",
       "in_progress": "in progress",
       "final_touches": "final touches",
-      "submitted": "submitted"
+      "submitted": "submitted",
+      "ignored": "ignored"
     },
     "changeStatus": "Change status",
     "source": {
@@ -424,7 +437,9 @@
       "webwork": "WeBWork"
     },
     "syncedFromWebwork": "Synced from WeBWorK",
-    "successRate": "Score: {pct}%"
+    "successRate": "Score: {pct}%",
+    "ignore": "Ignore",
+    "restore": "Restore"
   },
   "calendar": {
     "label": "Calendar",
@@ -458,12 +473,6 @@
     "saveFailed": "Couldn't save."
   },
   "item": {
-    "tabs": "Sections",
-    "tab": {
-      "overview": "Overview",
-      "notes": "My notes",
-      "activity": "Activity"
-    },
     "source": {
       "moodle": "Moodle",
       "grpp": "grades.cs",
@@ -482,7 +491,8 @@
     },
     "close": "Close",
     "openFull": "Open full page",
-    "openSource": "Open in Moodle",
+    "openSource": "Open in {site}",
+    "openLink": "Open link",
     "backToCalendar": "Back to calendar",
     "notFound": "This item doesn't exist or isn't yours.",
     "due": "Due",
@@ -491,27 +501,26 @@
     "planIt": "Plan it",
     "movedTimes": "{count, plural, one {Moved once} other {Moved # times}}",
     "pulse": "{started} of {total} classmates have started",
-    "noActivity": "No changes yet.",
-    "removedBody": "This assignment was removed from Moodle. Keep it as a personal task to hold on to your notes and plan.",
+    "removedBody": "This assignment was removed from Moodle. Keep it as a personal task to hold on to your plan.",
     "keepAsTask": "Keep as personal task",
     "keptAsTask": "Kept as a personal task",
     "status": "Status",
-    "progress": "Progress",
     "estimate": "My estimate",
     "estimatePlaceholder": "e.g. 4",
     "estimateRange": "Between 0.5 and 100 hours",
     "hours": "hours",
     "plannedSoFar": "{planned} h planned so far",
     "coupledStatus": "Status set to {status}",
-    "coupledProgress": "Progress set to {progress}%",
-    "suggestProgress": "Set progress to {value}%?",
-    "suggestFinal": "Move to final touches?",
-    "apply": "Apply",
-    "dismiss": "Not now",
     "conflict": "This changed in another tab. Showing the latest.",
     "saveFailed": "Couldn't save.",
-    "syncedFromWebwork": "Progress and status are synced from WeBWorK",
-    "successRate": "Your score: {pct}%"
+    "syncedFromWebwork": "Status is synced from WeBWorK",
+    "successRate": "Your score: {pct}%",
+    "ignore": "Ignore",
+    "restore": "Restore",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "history": "{count, plural, one {History (1 change)} other {History (# changes)}}",
+    "ignoredHint": "Ignored: hidden from your calendar and focus."
   },
   "notes": {
     "label": "My notes",
@@ -540,7 +549,7 @@
   },
   "slots": {
     "title": "Schedule",
-    "hint": "Free {length} slots before the deadline",
+    "hint": "Free {minutes}-min slots before the deadline",
     "none": "No free slots before the deadline. Drag it onto the calendar instead.",
     "error": "Couldn't find free slots.",
     "scheduled": "Scheduled for {when}",
@@ -564,6 +573,7 @@
     "today": "Go to today",
     "move": "Previous / next period",
     "sidebar": "Show or hide the sidebar",
+    "search": "Search assignments",
     "undo": "Undo",
     "fullPage": "Open the full page",
     "close": "Close",
@@ -590,7 +600,8 @@
       "cheesefork": "CheeseFork",
       "ics": "Calendar (ICS)",
       "grpp": "grades.cs",
-      "moodle_ws": "Moodle (submitted tracking)"
+      "moodle_ws": "Moodle (submitted tracking)",
+      "extension": "WebWork (via the extension)"
     },
     "feedStatus": {
       "ok": "Working",

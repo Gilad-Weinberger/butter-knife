@@ -33,6 +33,8 @@ export interface WebworkSetOut {
 export interface WebworkCourseOut {
   courseNumber: string;
   courseName: string;
+  /** The Moodle LTI launch the sets were read from: the app links each set there. */
+  launchUrl?: string;
   sets: WebworkSetOut[];
 }
 
