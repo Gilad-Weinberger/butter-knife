@@ -428,7 +428,8 @@
       "stuck": "תקוע",
       "in_progress": "בעבודה",
       "final_touches": "ליטושים אחרונים",
-      "submitted": "הוגש"
+      "submitted": "הוגש",
+      "ignored": "לא רלוונטי"
     },
     "changeStatus": "שינוי סטטוס",
     "source": {
@@ -548,7 +549,7 @@
   },
   "slots": {
     "title": "תזמון",
-    "hint": "חלונות פנויים של {length} לפני הדדליין",
+    "hint": "חלונות פנויים של {minutes} דק׳ לפני הדדליין",
     "none": "אין חלון פנוי לפני הדדליין. אפשר לגרור את הכרטיס ליומן.",
     "error": "לא הצלחנו למצוא חלונות פנויים.",
     "scheduled": "נקבע ל־{when}",
@@ -599,7 +600,8 @@
       "cheesefork": "CheeseFork",
       "ics": "יומן (ICS)",
       "grpp": "grades.cs",
-      "moodle_ws": "Moodle (מעקב הגשות)"
+      "moodle_ws": "Moodle (מעקב הגשות)",
+      "extension": "WebWork (דרך התוסף)"
     },
     "feedStatus": {
       "ok": "תקין",

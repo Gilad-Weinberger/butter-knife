@@ -3,7 +3,7 @@ import { CalendarPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { createBlock, deleteBlock, invalidatePlanning, qk, useSuggestedSlots, type ItemKind } from "@/lib/api-client/queries";
-import { formatDate, formatMinutes, formatTime } from "@/lib/format";
+import { formatDate, formatTime } from "@/lib/format";
 import { announce, toastError } from "@/lib/stores/toast";
 
 /** The 3 nearest free slots before the deadline; one click schedules a work block (PRD §5.3 Flow B). */
@@ -33,7 +33,7 @@ export function SuggestedSlots({ kind, id, onScheduled, autoFocus = false }: { k
   if (slots.data.slots.length === 0) return <p className="rounded-tile bg-paper p-3 text-meta text-muted">{t("none")}</p>;
   return (
     <div>
-      <p className="text-meta text-muted">{t("hint", { length: formatMinutes(slots.data.minutes, locale) })}</p>
+      <p className="text-meta text-muted">{t("hint", { minutes: slots.data.minutes })}</p>
       <ul className="mt-2 grid gap-1.5">
         {slots.data.slots.map((s, n) => (
           <li key={s.startsAt}>

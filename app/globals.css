@@ -453,6 +453,11 @@ body {
 .cfpp-cal .cfpp-fc-ev-inner {
   padding: 0;
 }
+/* The all-day label sits at the top of its row, like the hour labels below it,
+   not centered in a lane that grows with each deadline. */
+.cfpp-cal .cfpp-allday-header {
+  align-items: flex-start;
+}
 .cfpp-cal .cfpp-fc-ev:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 1px;

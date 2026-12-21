@@ -428,7 +428,8 @@
       "stuck": "stuck",
       "in_progress": "in progress",
       "final_touches": "final touches",
-      "submitted": "submitted"
+      "submitted": "submitted",
+      "ignored": "ignored"
     },
     "changeStatus": "Change status",
     "source": {
@@ -548,7 +549,7 @@
   },
   "slots": {
     "title": "Schedule",
-    "hint": "Free {length} slots before the deadline",
+    "hint": "Free {minutes}-min slots before the deadline",
     "none": "No free slots before the deadline. Drag it onto the calendar instead.",
     "error": "Couldn't find free slots.",
     "scheduled": "Scheduled for {when}",
@@ -599,7 +600,8 @@
       "cheesefork": "CheeseFork",
       "ics": "Calendar (ICS)",
       "grpp": "grades.cs",
-      "moodle_ws": "Moodle (submitted tracking)"
+      "moodle_ws": "Moodle (submitted tracking)",
+      "extension": "WebWork (via the extension)"
     },
     "feedStatus": {
       "ok": "Working",
