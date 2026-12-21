@@ -36,6 +36,8 @@ describe("GR++ mapping", () => {
     const r = parseGrppEvents(events());
     expect(grppPending(r)).toEqual(["990114:HW3"]);
     expect(grppPending({ items: [], submitted: [] })).toEqual([]);
+    // No markers at all (the real export): it says nothing about submission, so nothing is pending.
+    expect(grppPending({ items: r.items, submitted: [] })).toEqual([]);
   });
 
   it("puts date-only homework at 23:59 Jerusalem", () => {

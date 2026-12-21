@@ -63,7 +63,10 @@ export function ItemControls({ item }: { item: ItemDetail }) {
             <div id={`progress-${item.id}`} role="progressbar" aria-label={t("progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progress} dir="ltr" className="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-line">
               <div className="h-full rounded-pill bg-ink" style={{ inlineSize: `${item.progress}%` }} />
             </div>
-            <p className="mt-1.5 text-meta text-muted">{t("syncedFromWebwork")}</p>
+            <p className="mt-1.5 text-meta text-muted">
+              {t("syncedFromWebwork")}
+              {item.successRate !== null && <> · {t("successRate", { pct: item.successRate })}</>}
+            </p>
           </>
         ) : (
           <input

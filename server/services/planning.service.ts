@@ -28,7 +28,7 @@ type Ref = { kind: "assignment" | "task"; id: string };
 
 const RECENT_MS = 72 * 3600_000;
 const REMOVED_VISIBLE_MS = 14 * 86_400_000;
-const STATE_COLUMNS = "id, assignment_id, task_id, status, progress, version, notes_version, archived_at";
+const STATE_COLUMNS = "id, assignment_id, task_id, status, progress, success_rate, version, notes_version, archived_at";
 
 const recent = (iso: string | null, now: number) => (iso ? now - new Date(iso).getTime() < RECENT_MS : false);
 const minutesBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000);
@@ -87,7 +87,7 @@ export async function listItems(session: Session, semesterParam?: string): Promi
 
   const overrides = new Map((overridesRes.data ?? []).map((o) => [o.assignment_id, o.due_at]));
   const estimates = new Map((estimatesRes.data ?? []).map((e) => [e.assignment_id, Number(e.hours)]));
-  const states = new Map<string, Pick<StateRow, "status" | "progress" | "version">>();
+  const states = new Map<string, Pick<StateRow, "status" | "progress" | "success_rate" | "version">>();
   for (const s of statesRes.data ?? []) states.set((s.assignment_id ?? s.task_id) as string, s);
   const planned = new Map<string, number>();
   for (const b of blocksRes.data ?? []) {
@@ -115,6 +115,7 @@ export async function listItems(session: Session, semesterParam?: string): Promi
       status: (st?.status ?? "not_started") as Status,
       progress: st?.progress ?? 0,
       progressSynced: isProgressSynced(a),
+      successRate: st?.success_rate ?? null,
       version: st?.version ?? 0,
       isNew: recent(a.first_seen_at, now),
       movedAt: recent(a.due_changed_at, now) ? a.due_changed_at : null,
@@ -161,6 +162,7 @@ function taskItem(
     status: (st?.status ?? "not_started") as Status,
     progress: st?.progress ?? 0,
     progressSynced: false,
+    successRate: null,
     version: st?.version ?? 0,
     isNew: recent(t.created_at, now),
     movedAt: null,
@@ -292,6 +294,7 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
     status: (state?.status ?? "not_started") as Status,
     progress: state?.progress ?? 0,
     progressSynced: isProgressSynced(a),
+    successRate: state?.success_rate ?? null,
     version: state?.version ?? 0,
     isNew: recent(a.first_seen_at, now),
     movedAt: recent(a.due_changed_at, now) ? a.due_changed_at : null,

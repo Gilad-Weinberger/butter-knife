@@ -418,13 +418,13 @@
       "submitted": "הוגש"
     },
     "changeStatus": "שינוי סטטוס",
-    "progress": "התקדמות",
     "source": {
       "moodle": "Moodle",
       "grpp": "grades.cs",
-      "webwork": "WeBWorK"
+      "webwork": "WeBWork"
     },
-    "syncedFromWebwork": "מסונכרן מ-WeBWorK"
+    "syncedFromWebwork": "מסונכרן מ-WeBWorK",
+    "successRate": "ציון: {pct}%"
   },
   "calendar": {
     "label": "יומן",
@@ -510,7 +510,8 @@
     "dismiss": "לא עכשיו",
     "conflict": "הפריט השתנה בלשונית אחרת. מוצגת הגרסה העדכנית.",
     "saveFailed": "לא הצלחנו לשמור.",
-    "syncedFromWebwork": "ההתקדמות והסטטוס מסונכרנים מ-WeBWorK"
+    "syncedFromWebwork": "ההתקדמות והסטטוס מסונכרנים מ-WeBWorK",
+    "successRate": "הציון שלך: {pct}%"
   },
   "notes": {
     "label": "ההערות שלי",

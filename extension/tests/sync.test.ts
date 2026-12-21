@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MIN_GAP_MS, RUNNING_TTL_MS, buildImportBody, parseConfig, readData, readTools, shouldRun } from "../lib/sync";
 
-const set = { name: "HW1", opensLocal: null, dueLocal: "2026-12-22T23:59", progress: 60 };
+const set = { name: "HW1", opensLocal: null, dueLocal: "2026-12-22T23:59", progress: 60, successRate: 45 };
 
 describe("parseConfig", () => {
   const allowed = new Set(["http://localhost:3000"]);

@@ -1,19 +1,18 @@
 "use client";
-import { CalendarPlus, GripVertical } from "lucide-react";
+import { CalendarPlus, ChevronDown, GripVertical, Target } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSendState } from "@/components/item/use-send-state";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { courseVars } from "@/components/ui/course-style";
 import { InkTag } from "@/components/ui/InkTag";
-import { StatusPill } from "@/components/ui/StatusPill";
+import { STATUS_VARS, StatusPill } from "@/components/ui/StatusPill";
 import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
 import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
 import { STATUSES, STATUS_SHORTCUT, type Status } from "@/shared/domain/status";
 
-const stop = (e: SyntheticEvent) => e.stopPropagation();
 /**
  * Controls inside a card must not start FullCalendar's delegated drag. Its listener sits on
  * document.body, which a native event reaches before React's root listener, so the stop has
@@ -28,7 +27,6 @@ const noDragRef = (el: HTMLElement | null) => {
     for (const t of DRAG_EVENTS) el.removeEventListener(t, halt);
   };
 };
-const noDrag = { "data-no-drag": true, ref: noDragRef } as const;
 
 /**
  * A sidebar card (PRD §6.2). Draggable onto the calendar (FullCalendar reads the
@@ -40,13 +38,6 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const openPeek = useUi((s) => s.openPeek);
   const openSchedule = useUi((s) => s.openSchedule);
   const { send } = useSendState(item.kind, item.id, item.version);
-  const [progress, setProgress] = useState<number | null>(null);
-  const shownProgress = progress ?? item.progress;
-  const commitProgress = async () => {
-    if (progress === null || progress === item.progress) return setProgress(null);
-    await send({ progress });
-    setProgress(null);
-  };
   const due = describeDue(item.dueAt, locale);
   const overdue = due.tone === "overdue" && item.status !== "submitted";
   const done = item.status === "submitted";
@@ -91,7 +82,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
             <span>{t("personal")}</span>
           )}
           <span className="ms-auto flex shrink-0 gap-1">
-            {glyph && <InkTag caseless={item.source === "grpp"}>{t(`source.${item.source as "moodle" | "grpp" | "webwork"}`)}</InkTag>}
+            {glyph && <InkTag caseless>{t(`source.${item.source as "moodle" | "grpp" | "webwork"}`)}</InkTag>}
             {item.movedAt && <InkTag tone="accent">{t("moved")}</InkTag>}
             {item.extended && <InkTag tone="sky">{t("extended")}</InkTag>}
             {item.removed && <InkTag>{t("removed")}</InkTag>}
@@ -116,38 +107,14 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
               {overdue ? t("overdue", { when: due.text }) : due.text}
             </time>
           )}
-          <StatusMenu status={item.status} disabled={item.removed || synced} onPick={(status) => void send({ status })} />
-          {!done && !item.removed && synced && (
-            <span className="relative z-10 ms-auto flex items-center gap-1.5" title={t("syncedFromWebwork")}>
-              <span className="sr-only">{`${t("progress")}: ${item.progress}%, ${t("syncedFromWebwork")}`}</span>
-              <span aria-hidden dir="ltr" className="h-1 w-20 overflow-hidden rounded-pill bg-line">
-                <span className="block h-full rounded-pill bg-(--c-bar)" style={{ inlineSize: `${item.progress}%` }} />
-              </span>
-              <span aria-hidden className="w-8 font-mono text-muted">
-                {item.progress}%
-              </span>
+          {synced && item.successRate !== null && (
+            <span className="ms-auto inline-flex items-center gap-0.5 font-mono text-muted" title={t("successRate", { pct: item.successRate })}>
+              <Target aria-hidden className="size-3" />
+              <span className="sr-only">{t("successRate", { pct: item.successRate })}</span>
+              <span aria-hidden>{item.successRate}%</span>
             </span>
           )}
-          {!done && !item.removed && !synced && (
-            <label {...noDrag} className="relative z-10 ms-auto flex cursor-pointer items-center gap-2" title={t("progress")}>
-              <span className="sr-only">{t("progress")}</span>
-              <input
-                type="range"
-                dir="ltr"
-                min={0}
-                max={100}
-                step={5}
-                value={shownProgress}
-                onChange={(e) => setProgress(Number(e.target.value))}
-                onPointerUp={() => void commitProgress()}
-                onKeyUp={(e) => ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key) && void commitProgress()}
-                onKeyDown={stop}
-                style={{ "--pct": `${shownProgress}%`, "--range-fill": "var(--c-bar)" } as React.CSSProperties}
-                className="cfpp-range w-20"
-              />
-              <span className="w-8 font-mono text-muted">{shownProgress}%</span>
-            </label>
-          )}
+          <StatusMenu status={item.status} disabled={item.removed || synced} title={synced ? t("syncedFromWebwork") : undefined} onPick={(status) => void send({ status })} />
         </div>
         {plannedPct !== null && !done && (
           <div className="mt-2 flex items-center gap-2" title={t("planned", { planned: formatMinutes(item.plannedMinutes, locale) })}>
@@ -179,8 +146,8 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   );
 }
 
-/** The status pill as a menu button: pick any status without opening the item. */
-function StatusMenu({ status, disabled, onPick }: { status: Status; disabled: boolean; onPick: (s: Status) => void }) {
+/** The status select: pick any status without opening the item. */
+function StatusMenu({ status, disabled, title, onPick }: { status: Status; disabled: boolean; title?: string; onPick: (s: Status) => void }) {
   const t = useTranslations("card");
   const ts = useTranslations("status");
   const [open, setOpen] = useState(false);
@@ -204,21 +171,23 @@ function StatusMenu({ status, disabled, onPick }: { status: Status; disabled: bo
         if (e.key === "Escape") setOpen(false);
       }}
       // Open: above the next cards' controls (z-10), which come later in the DOM.
-      className={`relative ${open ? "z-40" : "z-10"}`}
+      className={`relative ms-auto ${open ? "z-40" : "z-10"}`}
     >
       <button
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${t("changeStatus")}: ${ts(status)}`}
+        title={title}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        className="block cursor-pointer rounded-pill outline-none hover:brightness-95 focus-visible:shadow-(--focus-ring) disabled:cursor-default"
+        className={`flex cursor-pointer items-center gap-0.5 rounded-pill pe-1.5 outline-none hover:brightness-95 focus-visible:shadow-(--focus-ring) disabled:cursor-default ${STATUS_VARS[status]}`}
       >
-        <StatusPill status={status} compact={status === "not_started"} />
+        <StatusPill status={status} />
+        {!disabled && <ChevronDown aria-hidden className="size-3.5 shrink-0" />}
       </button>
       {open && (
-        <ul role="menu" aria-label={t("changeStatus")} className="absolute start-0 top-full z-30 mt-1 grid min-w-40 gap-0.5 rounded-tile border border-line bg-surface p-1 shadow-md">
+        <ul role="menu" aria-label={t("changeStatus")} className="absolute end-0 top-full z-30 mt-1 grid min-w-40 gap-0.5 rounded-tile border border-line bg-surface p-1 shadow-md">
           {STATUSES.map((s) => (
             <li key={s} role="none">
               <button

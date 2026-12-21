@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
-import { autoForm, gradesUrl, hostAllowed, normSetName, parseGrades, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
+import { autoForm, hostAllowed, parseSetPage, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
 import {
   GRPP_HOME,
   isExpired,
@@ -111,7 +111,7 @@ async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
     if (!hostAllowed(landed, opts) || !res.ok) return null;
     const html = (await res.text()).slice(0, MAX_PAGE_CHARS);
     const fragment = setListFragment(html);
-    if (fragment) return withProgress(parseSets(fragment), html, landed);
+    if (fragment) return withProgress(parseSets(fragment, landed));
     const form = autoForm(html, landed);
     if (!form) return null;
     url = form.action;
@@ -125,22 +125,36 @@ async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
   return null;
 }
 
+/** At most this many set pages per course in one walk. */
+const MAX_SET_PAGES = 30;
+
 /**
- * Each set's score from the course's Grades page, fetched with the same session. Any failure
- * leaves progress null: the sets and their dates still go through.
+ * Each set's progress and success rate from its own page, fetched one at a time with the same
+ * session. Any failure leaves both null for that set: its dates still go through. The set page
+ * links are dropped before the sets leave the worker.
  */
-async function withProgress(sets: WebworkSetOut[], html: string, landed: URL): Promise<WebworkSetOut[]> {
+async function withProgress(sets: WebworkSetOut[]): Promise<WebworkSetOut[]> {
   const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
-  const url = gradesUrl(html, landed);
-  if (!url || !hostAllowed(url, opts) || sets.length === 0) return sets;
-  try {
-    const res = await fetch(url, { credentials: "include", redirect: "follow" });
-    if (!res.ok || !hostAllowed(new URL(res.url || url.toString()), opts)) return sets;
-    const grades = parseGrades((await res.text()).slice(0, MAX_PAGE_CHARS));
-    return sets.map((s) => ({ ...s, progress: grades.get(normSetName(s.name)) ?? null }));
-  } catch {
-    return sets;
+  const out: WebworkSetOut[] = [];
+  let fetched = 0;
+  for (const { url, ...set } of sets) {
+    if (!url || fetched >= MAX_SET_PAGES) {
+      out.push(set);
+      continue;
+    }
+    fetched++;
+    try {
+      const u = new URL(url);
+      if (!hostAllowed(u, opts)) throw new Error("host");
+      const res = await fetch(u, { credentials: "include", redirect: "follow" });
+      if (!res.ok || !hostAllowed(new URL(res.url || u.toString()), opts)) throw new Error("status");
+      const read = parseSetPage((await res.text()).slice(0, MAX_PAGE_CHARS));
+      out.push(read ? { ...set, ...read } : set);
+    } catch {
+      out.push(set);
+    }
   }
+  return out;
 }
 
 /** All tools, one at a time (gentle on Moodle and WebWork); sets merged per course. */

@@ -130,10 +130,15 @@ export async function importWebwork(userId: string, body: WebworkImport): Promis
     const { data: courses } = await db.from("courses").select("id").eq("semester", body.semester).in("number", numbers);
     await enroll(userId, (courses ?? []).map((c) => c.id), "moodle");
   }
-  // WebWork's own score for each set: the student's status and progress follow it
+  // WebWork's own numbers for each set: progress (problems attempted) drives the student's status;
+  // the success rate (their score) is shown next to it
   // (after enrolling: the function only touches courses the student is enrolled in).
   const progress = body.courses.flatMap((c) =>
-    c.sets.flatMap((s) => (typeof s.progress === "number" ? [{ course_number: c.courseNumber, external_id: webworkExternalId(s.name), progress: s.progress }] : [])),
+    c.sets.flatMap((s) =>
+      typeof s.progress === "number"
+        ? [{ course_number: c.courseNumber, external_id: webworkExternalId(s.name), progress: s.progress, success_rate: s.successRate ?? null }]
+        : [],
+    ),
   );
   let progressStats: unknown = null;
   if (progress.length) {

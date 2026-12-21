@@ -128,8 +128,11 @@ export function parseGrppEvents(events: readonly IcsEvent[], banList: readonly s
 /**
  * The homework in this poll that has no submitted marker. Only these may be un-submitted
  * (ingest_apply_grpp_status), so an empty or broken feed body never reverts anything.
+ * A calendar with no markers at all says nothing about submission (the real GR++ export has
+ * none), so it reverts nothing either.
  */
 export function grppPending(parsed: Pick<GrppParseResult, "items" | "submitted">): string[] {
+  if (parsed.submitted.length === 0) return [];
   const submitted = new Set(parsed.submitted);
   return parsed.items.map((i) => i.external_id).filter((id) => !submitted.has(id));
 }

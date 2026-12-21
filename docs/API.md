@@ -1325,6 +1325,18 @@ Body:
                       "type": "null"
                     }
                   ]
+                },
+                "successRate": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -1968,6 +1980,18 @@ Response `data`:
           "progressSynced": {
             "type": "boolean"
           },
+          "successRate": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2011,6 +2035,7 @@ Response `data`:
           "status",
           "progress",
           "progressSynced",
+          "successRate",
           "version",
           "isNew",
           "movedAt",
@@ -2342,6 +2367,18 @@ Response `data`:
     "progressSynced": {
       "type": "boolean"
     },
+    "successRate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -2508,6 +2545,7 @@ Response `data`:
     "status",
     "progress",
     "progressSynced",
+    "successRate",
     "version",
     "isNew",
     "movedAt",
@@ -2903,6 +2941,18 @@ Response `data`:
     "progressSynced": {
       "type": "boolean"
     },
+    "successRate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -2946,6 +2996,7 @@ Response `data`:
     "status",
     "progress",
     "progressSynced",
+    "successRate",
     "version",
     "isNew",
     "movedAt",
@@ -3136,6 +3187,18 @@ Response `data`:
     "progressSynced": {
       "type": "boolean"
     },
+    "successRate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -3179,6 +3242,7 @@ Response `data`:
     "status",
     "progress",
     "progressSynced",
+    "successRate",
     "version",
     "isNew",
     "movedAt",
@@ -3364,6 +3428,18 @@ Response `data`:
     "progressSynced": {
       "type": "boolean"
     },
+    "successRate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -3407,6 +3483,7 @@ Response `data`:
     "status",
     "progress",
     "progressSynced",
+    "successRate",
     "version",
     "isNew",
     "movedAt",
@@ -3546,6 +3623,18 @@ Response `data`:
     },
     "progressSynced": {
       "type": "boolean"
+    },
+    "successRate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "version": {
       "type": "integer",
@@ -3713,6 +3802,7 @@ Response `data`:
     "status",
     "progress",
     "progressSynced",
+    "successRate",
     "version",
     "isNew",
     "movedAt",

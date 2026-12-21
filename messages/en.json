@@ -418,13 +418,13 @@
       "submitted": "submitted"
     },
     "changeStatus": "Change status",
-    "progress": "Progress",
     "source": {
       "moodle": "Moodle",
       "grpp": "grades.cs",
-      "webwork": "WeBWorK"
+      "webwork": "WeBWork"
     },
-    "syncedFromWebwork": "Synced from WeBWorK"
+    "syncedFromWebwork": "Synced from WeBWorK",
+    "successRate": "Score: {pct}%"
   },
   "calendar": {
     "label": "Calendar",
@@ -510,7 +510,8 @@
     "dismiss": "Not now",
     "conflict": "This changed in another tab. Showing the latest.",
     "saveFailed": "Couldn't save.",
-    "syncedFromWebwork": "Progress and status are synced from WeBWorK"
+    "syncedFromWebwork": "Progress and status are synced from WeBWorK",
+    "successRate": "Your score: {pct}%"
   },
   "notes": {
     "label": "My notes",

@@ -29,6 +29,8 @@ export const ItemSchema = z.object({
   progress: z.number().int(),
   /** A WebWork set synced by the extension: status and progress come from WebWork, read-only. */
   progressSynced: z.boolean(),
+  /** WebWork only: the student's score on the set, 0-100 (null when unknown). */
+  successRate: z.number().int().nullable(),
   version: z.number().int(),
   isNew: z.boolean(),
   movedAt: z.string().nullable(),

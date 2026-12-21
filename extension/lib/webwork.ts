@@ -2,9 +2,12 @@
  * WebWork through the student's own browser (pure, unit-tested; the service worker has no DOM).
  *
  * Moodle's /mod/lti/launch.php?id=… answers with a form that posts the signed LTI launch to
- * WebWork; WebWork then shows the course's set list (`#set-list-container`, dates like
- * `22.12.2026 @ 23:59`). Until a real page confirms the layout, set parsing is deliberately
- * lenient: each link in the container is a set, and the dates after it are its open/due times.
+ * WebWork; WebWork 2.21 then shows the course's set list (`#set-list-container`): one
+ * `<li data-set-status="open|not-open|past-due|…">` per set, with a link to the set's page and
+ * a line such as "Open. Due 24.12.2026 @ 23:59." Each set's page has a problem table (attempts,
+ * attempts left, weight, status %) that gives the student's progress and success rate.
+ * Pages without the `<li>` markup fall back to a lenient read: each link is a set, and the
+ * dates after it are its open/due times.
  */
 import { FIXTURE_ORIGIN } from "./config";
 
@@ -19,8 +22,12 @@ export interface WebworkSetOut {
   /** Israel wall-clock time, "2026-12-22T23:59". */
   opensLocal: string | null;
   dueLocal: string;
-  /** The score on WebWork's Grades page, 0-100, or null when it couldn't be read. */
+  /** Share of the set's problems (by weight) the student has attempted, 0-100, or null when unread. */
   progress: number | null;
+  /** The student's score on the set (weighted average of the problems' status %), 0-100, or null. */
+  successRate: number | null;
+  /** The set's own page, read for progress and success rate. Never sent to the app. */
+  url?: string;
 }
 
 export interface WebworkCourseOut {
@@ -106,7 +113,7 @@ export function setListFragment(html: string): string | null {
 }
 
 const DATE_RE = /(\d{1,2})[./](\d{1,2})[./](\d{4})\s*(?:@|at|ב-?|,)?\s*(\d{1,2}):(\d{2})\s*(am|pm)?/gi;
-const OPEN_WORD = /open|נפתח|פתיחה/i;
+const OPEN_WORD = /open|נפתח|ייפתח|יפתח|פתיחה/i;
 const DUE_WORD = /due|close|נסגר|הגשה|סגירה/i;
 
 function toLocal(d: string, m: string, y: string, h: string, mi: string, ampm?: string): string | null {
@@ -119,8 +126,53 @@ function toLocal(d: string, m: string, y: string, h: string, mi: string, ampm?: 
   return `${y}-${p(month)}-${p(day)}T${p(hour)}:${mi}`;
 }
 
-/** The sets in a set-list fragment: each link is a set; the dates after it are its open/due times. */
-export function parseSets(fragment: string): WebworkSetOut[] {
+/** The sets in a set-list fragment. `base` resolves each set's page link. */
+export function parseSets(fragment: string, base?: URL): WebworkSetOut[] {
+  if (/data-set-status\s*=/i.test(fragment)) return parseSetItems(fragment, base);
+  return parseSetsLenient(fragment);
+}
+
+/**
+ * WebWork 2.21's list: one `<li data-set-status>` per set. A set that hasn't opened yet shows
+ * only its open time, so it is left out until it opens (its due date is unknown, and the app
+ * hides unopened sets anyway). A closed set shows no date ("Answers available") and is left out too.
+ */
+function parseSetItems(fragment: string, base?: URL): WebworkSetOut[] {
+  const sets: WebworkSetOut[] = [];
+  const seen = new Set<string>();
+  const items = [...fragment.matchAll(/<li\b([^>]*\bdata-set-status\s*=\s*["']([^"']*)["'][^>]*)>([\s\S]*?)<\/li>\s*(?=<li\b[^>]*data-set-status|<\/ol>|<\/ul>|$)/gi)];
+  for (const m of items) {
+    const status = (m[2] ?? "").toLowerCase();
+    const body = m[3] ?? "";
+    if (status === "not-open") continue;
+    const a = /<a\b([^>]*)>([\s\S]*?)<\/a>/i.exec(body);
+    if (!a) continue;
+    const name = stripTags(a[2] ?? "").slice(0, 200);
+    if (!name || seen.has(name)) continue;
+    const text = stripTags(body.slice((a.index ?? 0) + a[0].length));
+    const dates = [...text.matchAll(DATE_RE)].map((d) => ({ at: d.index ?? 0, local: toLocal(d[1]!, d[2]!, d[3]!, d[4]!, d[5]!, d[6]) })).filter((d) => d.local);
+    if (dates.length === 0) continue;
+    const labelBefore = (at: number) => text.slice(Math.max(0, at - 40), at);
+    const due = dates.find((d) => DUE_WORD.test(labelBefore(d.at))) ?? dates[dates.length - 1]!;
+    const open = dates.find((d) => d !== due && OPEN_WORD.test(labelBefore(d.at)));
+    seen.add(name);
+    sets.push({ name, opensLocal: open?.local ?? null, dueLocal: due.local!, progress: null, successRate: null, url: setUrl(a[1] ?? "", base) });
+  }
+  return sets;
+}
+
+function setUrl(attrs: string, base?: URL): string | undefined {
+  const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+  if (!href || !base) return undefined;
+  try {
+    return new URL(decode(href), base).toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** Older or unknown layouts: each link is a set; the dates after it are its open/due times. */
+function parseSetsLenient(fragment: string): WebworkSetOut[] {
   const sets: WebworkSetOut[] = [];
   const seen = new Set<string>();
   const anchors = [...fragment.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)];
@@ -135,66 +187,42 @@ export function parseSets(fragment: string): WebworkSetOut[] {
     const due = dates.find((d) => DUE_WORD.test(labelBefore(d.at))) ?? dates[dates.length - 1]!;
     const open = dates.find((d) => d !== due && OPEN_WORD.test(labelBefore(d.at))) ?? (dates.length > 1 && dates[0] !== due ? dates[0] : undefined);
     seen.add(name);
-    sets.push({ name, opensLocal: open?.local ?? null, dueLocal: due.local!, progress: null });
+    sets.push({ name, opensLocal: open?.local ?? null, dueLocal: due.local!, progress: null, successRate: null });
   });
   return sets;
 }
 
-/** A set name as both WebWork pages show it: case, underscores and spacing don't matter. */
-export function normSetName(s: string): string {
-  return s.toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
-}
-
-const COURSE_PATH_RE = /^(\/webwork2\/[^/]+\/)/;
-const KEEP_PARAMS = ["user", "key", "effectiveUser"];
-
-/**
- * The course's Grades page: WebWork's own nav link when the page has one (it carries any
- * session params), else /webwork2/<course>/grades/ next to the set list. Null off a course.
- */
-export function gradesUrl(html: string, landed: URL): URL | null {
-  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)) {
-    let u: URL;
-    try {
-      u = new URL(decode(m[1]!), landed);
-    } catch {
-      continue;
-    }
-    if (/\/webwork2\/[^/]+\/grades\/?$/.test(u.pathname)) return u;
-  }
-  const course = COURSE_PATH_RE.exec(landed.pathname)?.[1];
-  if (!course) return null;
-  const u = new URL(`${course}grades/`, landed.origin);
-  for (const k of KEEP_PARAMS) {
-    const v = landed.searchParams.get(k);
-    if (v !== null) u.searchParams.set(k, v);
-  }
-  return u;
-}
-
 const clampPct = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+const INT_RE = /^\d+$/;
 const NUM_RE = /^\d+(?:\.\d+)?$/;
 const PCT_RE = /^(\d+(?:\.\d+)?)\s*%$/;
 
 /**
- * The score of each set on WebWork's Grades page, by normalized set name. Lenient until a
- * real page confirms the layout: per table row, the first cell is the set; a "NN%" cell is
- * its score, else the first two numbers after it are score and out-of.
+ * A set's page (`table.problem_set_table`): one row per problem with attempts made, attempts
+ * left, weight and status ("100%"). Progress is the weight of attempted problems, success rate
+ * the weighted average status, both out of the set's total weight. Null without the table.
  */
-export function parseGrades(html: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
-    const cells = [...row[1]!.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1] ?? ""));
-    const name = cells[0] ? normSetName(cells[0]) : "";
-    if (!name || out.has(name)) continue;
-    const rest = cells.slice(1);
-    const pct = rest.map((c) => PCT_RE.exec(c)).find(Boolean);
-    if (pct) {
-      out.set(name, clampPct(Number(pct[1])));
-      continue;
-    }
-    const nums = rest.filter((c) => NUM_RE.test(c)).map(Number);
-    if (nums.length >= 2 && nums[1]! > 0) out.set(name, clampPct((nums[0]! / nums[1]!) * 100));
+export function parseSetPage(html: string): { progress: number; successRate: number } | null {
+  const i = html.search(/class\s*=\s*["'][^"']*\bproblem_set_table\b/i);
+  if (i < 0) return null;
+  const table = html.slice(i, html.indexOf("</table>", i) + 8 || undefined);
+  const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/i.exec(table)?.[1] ?? table;
+  let total = 0;
+  let attempted = 0;
+  let score = 0;
+  for (const row of body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells = [...row[1]!.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((c) => stripTags(c[1] ?? ""));
+    if (cells.length < 3) continue;
+    const attempts = INT_RE.test(cells[1] ?? "") ? Number(cells[1]) : null;
+    const status = [...cells].reverse().map((c) => PCT_RE.exec(c)).find(Boolean);
+    // Weight: the number cell just before the status; 1 when the table has none.
+    const weightCell = cells.length >= 5 ? cells[cells.length - 2] : undefined;
+    const weight = weightCell && NUM_RE.test(weightCell) ? Number(weightCell) : 1;
+    if (attempts === null || weight <= 0) continue;
+    total += weight;
+    if (attempts > 0) attempted += weight;
+    if (status) score += weight * Math.min(100, Number(status[1]));
   }
-  return out;
+  if (total === 0) return null;
+  return { progress: clampPct((attempted / total) * 100), successRate: clampPct(score / total) };
 }
