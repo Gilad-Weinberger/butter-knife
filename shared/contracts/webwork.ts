@@ -35,6 +35,8 @@ export const WebworkSetSchema = z.object({
   name: z.string().trim().min(1).max(200),
   opensLocal: LocalDateTime.nullable(),
   dueLocal: LocalDateTime,
+  /** The set's score on WebWork's Grades page (0-100), or null when it couldn't be read. Absent from extensions before 0.4.0. */
+  progress: z.number().int().min(0).max(100).nullable().optional(),
 });
 export type WebworkSet = z.infer<typeof WebworkSetSchema>;
 

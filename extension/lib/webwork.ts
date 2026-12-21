@@ -19,6 +19,8 @@ export interface WebworkSetOut {
   /** Israel wall-clock time, "2026-12-22T23:59". */
   opensLocal: string | null;
   dueLocal: string;
+  /** The score on WebWork's Grades page, 0-100, or null when it couldn't be read. */
+  progress: number | null;
 }
 
 export interface WebworkCourseOut {
@@ -133,7 +135,66 @@ export function parseSets(fragment: string): WebworkSetOut[] {
     const due = dates.find((d) => DUE_WORD.test(labelBefore(d.at))) ?? dates[dates.length - 1]!;
     const open = dates.find((d) => d !== due && OPEN_WORD.test(labelBefore(d.at))) ?? (dates.length > 1 && dates[0] !== due ? dates[0] : undefined);
     seen.add(name);
-    sets.push({ name, opensLocal: open?.local ?? null, dueLocal: due.local! });
+    sets.push({ name, opensLocal: open?.local ?? null, dueLocal: due.local!, progress: null });
   });
   return sets;
+}
+
+/** A set name as both WebWork pages show it: case, underscores and spacing don't matter. */
+export function normSetName(s: string): string {
+  return s.toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
+}
+
+const COURSE_PATH_RE = /^(\/webwork2\/[^/]+\/)/;
+const KEEP_PARAMS = ["user", "key", "effectiveUser"];
+
+/**
+ * The course's Grades page: WebWork's own nav link when the page has one (it carries any
+ * session params), else /webwork2/<course>/grades/ next to the set list. Null off a course.
+ */
+export function gradesUrl(html: string, landed: URL): URL | null {
+  for (const m of html.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)) {
+    let u: URL;
+    try {
+      u = new URL(decode(m[1]!), landed);
+    } catch {
+      continue;
+    }
+    if (/\/webwork2\/[^/]+\/grades\/?$/.test(u.pathname)) return u;
+  }
+  const course = COURSE_PATH_RE.exec(landed.pathname)?.[1];
+  if (!course) return null;
+  const u = new URL(`${course}grades/`, landed.origin);
+  for (const k of KEEP_PARAMS) {
+    const v = landed.searchParams.get(k);
+    if (v !== null) u.searchParams.set(k, v);
+  }
+  return u;
+}
+
+const clampPct = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
+const NUM_RE = /^\d+(?:\.\d+)?$/;
+const PCT_RE = /^(\d+(?:\.\d+)?)\s*%$/;
+
+/**
+ * The score of each set on WebWork's Grades page, by normalized set name. Lenient until a
+ * real page confirms the layout: per table row, the first cell is the set; a "NN%" cell is
+ * its score, else the first two numbers after it are score and out-of.
+ */
+export function parseGrades(html: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+    const cells = [...row[1]!.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => stripTags(c[1] ?? ""));
+    const name = cells[0] ? normSetName(cells[0]) : "";
+    if (!name || out.has(name)) continue;
+    const rest = cells.slice(1);
+    const pct = rest.map((c) => PCT_RE.exec(c)).find(Boolean);
+    if (pct) {
+      out.set(name, clampPct(Number(pct[1])));
+      continue;
+    }
+    const nums = rest.filter((c) => NUM_RE.test(c)).map(Number);
+    if (nums.length >= 2 && nums[1]! > 0) out.set(name, clampPct((nums[0]! / nums[1]!) * 100));
+  }
+  return out;
 }

@@ -6,22 +6,9 @@
  * The captured Moodle link is returned to the caller once. It is never stored or logged here.
  */
 
-/** The ID of the unpacked (local) build, pinned by the manifest key in extension/lib/config.ts. */
-export const LOCAL_EXTENSION_ID = "ilidipjekbndnjeodfdabdailikhdlhf";
+import { EXTENSION_IDS } from "@/shared/extension-ids";
 
-/**
- * Every extension ID this app talks to: NEXT_PUBLIC_CFPP_EXTENSION_ID (comma separated, e.g. the
- * Chrome Web Store ID) plus the local build's, so a developer's unpacked copy keeps working.
- */
-export const EXTENSION_IDS: readonly string[] = [
-  ...new Set([
-    ...(process.env.NEXT_PUBLIC_CFPP_EXTENSION_ID ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => /^[a-p]{32}$/.test(s)),
-    LOCAL_EXTENSION_ID,
-  ]),
-];
+export { EXTENSION_IDS, LOCAL_EXTENSION_ID } from "@/shared/extension-ids";
 
 /** The Chrome Web Store listing, once it exists. Until then the install guide explains loading it unpacked. */
 export const EXTENSION_STORE_URL = process.env.NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL || null;
@@ -160,4 +147,14 @@ export function captureGrppLink(signal?: AbortSignal): Promise<CaptureOutcome> {
  */
 export function fetchWebworkSets(tools: ReadonlyArray<{ launchUrl: string; courseNumber: string; courseName: string }>, signal?: AbortSignal): Promise<CaptureOutcome> {
   return runAttempt({ type: "webwork.start", tools }, signal);
+}
+
+/**
+ * Tells the extension which semester to sync, so its 30-minute background WebWork sync
+ * works with no app tab open. Extensions before 0.4.0 answer bad_request: ignored.
+ */
+export async function sendSyncConfig(semester: string): Promise<void> {
+  if (!activeId) await detectExtension();
+  if (!activeId) return;
+  await call(activeId, { type: "config.set", semester }).catch(() => undefined);
 }

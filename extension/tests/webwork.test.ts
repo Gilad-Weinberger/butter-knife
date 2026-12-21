@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoForm, hostAllowed, parseSets, parseTools, setListFragment } from "../lib/webwork";
+import { autoForm, gradesUrl, hostAllowed, normSetName, parseGrades, parseSets, parseTools, setListFragment } from "../lib/webwork";
 
 const strict = { allowFixture: false };
 
@@ -64,12 +64,54 @@ describe("parseSets", () => {
     const fragment = setListFragment(page);
     expect(fragment).toMatch(/^<div id="set-list-container"/);
     expect(parseSets(fragment!)).toEqual([
-      { name: "HW1 & intro", opensLocal: null, dueLocal: "2026-12-01T23:59" },
-      { name: "HW2", opensLocal: "2026-12-10T08:00", dueLocal: "2026-12-22T23:59" },
-      { name: "HW3", opensLocal: "2026-12-25T10:00", dueLocal: "2027-01-03T23:59" },
+      { name: "HW1 & intro", opensLocal: null, dueLocal: "2026-12-01T23:59", progress: null },
+      { name: "HW2", opensLocal: "2026-12-10T08:00", dueLocal: "2026-12-22T23:59", progress: null },
+      { name: "HW3", opensLocal: "2026-12-25T10:00", dueLocal: "2027-01-03T23:59", progress: null },
     ]);
   });
   it("returns nothing for a page without a set list", () => {
     expect(setListFragment("<html><p>Not WebWork</p></html>")).toBeNull();
+  });
+});
+
+describe("normSetName", () => {
+  it("ignores case, underscores and spacing", () => {
+    expect(normSetName("  HW_01   Limits ")).toBe("hw 01 limits");
+    expect(normSetName("hw 01 limits")).toBe(normSetName("HW_01_Limits"));
+  });
+});
+
+describe("gradesUrl", () => {
+  const landed = new URL("https://webwork.technion.ac.il/webwork2/math104031/?user=s1&key=abc&x=1");
+  it("prefers WebWork's own Grades link", () => {
+    const html = `<nav><a href="/webwork2/math104031/HW1/">HW1</a><a href="/webwork2/math104031/grades/?user=s1&amp;key=abc">Grades</a></nav>`;
+    expect(gradesUrl(html, landed)?.toString()).toBe("https://webwork.technion.ac.il/webwork2/math104031/grades/?user=s1&key=abc");
+  });
+  it("falls back to the course's grades path, keeping the session params", () => {
+    expect(gradesUrl("<p>no links</p>", landed)?.toString()).toBe("https://webwork.technion.ac.il/webwork2/math104031/grades/?user=s1&key=abc");
+  });
+  it("is null off a WebWork course", () => {
+    expect(gradesUrl("", new URL("https://moodle26.technion.ac.il/mod/lti/launch.php?id=1"))).toBeNull();
+  });
+});
+
+describe("parseGrades", () => {
+  it("reads a percent cell, else score / out of", () => {
+    const html = `<table class="grade-table">
+      <tr><th>Set</th><th>Percent</th><th>Score</th><th>Out Of</th></tr>
+      <tr><td><a href="/webwork2/c/HW1/">HW_1</a></td><td>100%</td><td>10</td><td>10</td></tr>
+      <tr><td>HW2</td><td> 59.6 % </td><td>6</td><td>10</td></tr>
+      <tr><td>HW3</td><td>3.5</td><td>7</td></tr>
+      <tr><td>HW4</td><td>0</td><td>0</td></tr>
+      <tr><td>Totals</td><td>no numbers</td></tr>
+    </table>`;
+    expect([...parseGrades(html)]).toEqual([
+      ["hw 1", 100],
+      ["hw2", 60],
+      ["hw3", 50],
+    ]);
+  });
+  it("is empty for a page without a table", () => {
+    expect(parseGrades("<p>Not graded</p>").size).toBe(0);
   });
 });

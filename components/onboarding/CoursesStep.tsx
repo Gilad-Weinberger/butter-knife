@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { itemsQuery, useActiveSemester, useEnrollments, usePutEnrollments } from "@/lib/api-client/queries";
-import { CourseListEditor, type DraftCourse } from "./CourseListEditor";
+import { CourseListEditor, draftToPut, toDraft, type DraftCourse } from "./CourseListEditor";
 import { OnboardingFrame } from "./OnboardingFrame";
 
 export function CoursesStep() {
@@ -24,7 +24,7 @@ export function CoursesStep() {
   }, [qc]);
 
   const current: DraftCourse[] =
-    draft ?? (enrollments.data ?? []).map((e) => ({ course: e.course, colorIndex: e.colorIndex, source: e.source, on: !e.hidden }));
+    draft ?? (enrollments.data ?? []).map(toDraft);
 
   const save = async () => {
     if (!semester) return;
@@ -32,7 +32,7 @@ export function CoursesStep() {
     try {
       await put.mutateAsync({
         semester,
-        courses: current.filter((d) => d.on).map((d) => ({ courseId: d.course.id, hidden: false })),
+        courses: draftToPut(current),
       });
       // Saving marks the items stale: refetch now (without hidden courses), not when "done" mounts.
       void qc.prefetchQuery(itemsQuery);

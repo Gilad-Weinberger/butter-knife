@@ -19,7 +19,7 @@ import { useGuest } from "@/lib/guest";
 import { announce, toastError } from "@/lib/stores/toast";
 import { useUi, type CalendarViewId } from "@/lib/stores/ui";
 import type { CalendarItem } from "@/shared/contracts/planning";
-import { itemIcon } from "@/shared/domain/item-icon";
+import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
 import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
 
 const FC_VIEW: Record<CalendarViewId, string> = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth", agenda: "listWeek" };
@@ -62,7 +62,7 @@ export function CalendarView() {
   const items = cal.data?.items ?? [];
   // Deadline chips show the item's icon; the course number for it comes from the sidebar's items.
   const sidebarItems = useItems();
-  const icons = new Map((sidebarItems.data?.items ?? []).map((i) => [i.id, itemIcon(i.id, i.course?.number)]));
+  const icons = new Map((sidebarItems.data?.items ?? []).map((i) => [i.id, sourceIcon(i.source) ?? itemIcon(i.id, i.course?.number)]));
 
   // Friday/Saturday stay hidden unless asked for, or unless something is scheduled there (PRD §6.5).
   const weekendBusy = items.some((i) => {

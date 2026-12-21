@@ -113,7 +113,7 @@ The logger also redacts `MoodleSession*` and `sesskey`.
 The student's GR++ calendar, `https://grades.cs.technion.ac.il/cal/{uid}/{calendar password}`, is a feed like Moodle's: the link lives only in Vault and shows as `grades · uid ••123 · ••••`. Onboarding builds it from the user ID and calendar password (or takes the pasted link). Code: `server/ingest/grpp.ts`.
 
 - The homework id comes from the UID (`HW3` → external id `{course}:HW3`). The course number comes from CATEGORIES, SUMMARY, DESCRIPTION or the UID.
-- A UID with `.PHW` marks a homework as submitted. It isn't an assignment. The markers are counted (`submittedMarkers`) but not applied yet: that needs `ingest_apply_grpp_status`, a migration waiting for approval.
+- A UID with `.PHW` marks a homework as submitted. It isn't an assignment. Each poll applies the markers with `ingest_apply_grpp_status`: the student's state becomes Submitted / 100 % (`status_source = auto_grpp`). When a marker disappears, a Submitted this sync set goes back to Final touches / 90 %. Only homework present in the poll can be reverted, so an empty feed never un-submits. A state the student changed by hand (`manual_over_auto`) is left alone. The sidebar's refresh button polls GR++ right away (`POST /api/v1/feeds/:id/refresh`).
 - Date-only events are due at 23:59 Asia/Jerusalem. Titles matching `app_config.grpp_ban_list` are dropped.
 - `icspasswordexpired` in the body sets the feed `expired`.
 - Polled every 60 minutes.
@@ -128,9 +128,17 @@ WebWork has no calendar export, and it is reached only through Moodle's LTI laun
 
 1. `GET /api/v1/webwork/tools`: with the student's Moodle token (`moodle_ws`), the server lists the LTI activities in their courses (`mod_lti_get_ltis_by_courses`; WebWork-named ones first, at most 12) as `…/mod/lti/launch.php?id=…` links with course numbers. The server never opens them.
 2. The extension opens each one with the student's own signed-in browser (cookies), follows the launch form to WebWork, and reads `#set-list-container`: each link is a set, the dates after it (`22.12.2026 @ 23:59`) its open/due times. Only Technion hosts are visited, one activity at a time. Activities without a set list are not WebWork and are skipped.
-3. `POST /api/v1/webwork/import`: the page sends the sets (Israel wall-clock times). They become `source = webwork` assignments (external id `ww:{set name}`) on the student's `extension` feed, created on first use and never polled by the server.
+3. The extension also opens the course's Grades page (WebWork's own nav link, else `/webwork2/{course}/grades/`) and reads each set's score: a `NN%` cell, else score / out of. Sets are matched by name (case, underscores and spacing ignored); a set it can't read gets `progress: null`.
+4. `POST /api/v1/webwork/import`: the sets (Israel wall-clock times, with their score). They become `source = webwork` assignments (external id `ww:{set name}`) on the student's `extension` feed, created on first use and never polled by the server. `ingest_apply_webwork_progress` then sets the student's progress from the score, and status from it the way the slider does (0 not started, 1-89 in progress, 90-99 final touches, 100 submitted; `status_source = auto_extension`). These sets are read-only in the app: the API rejects status and progress changes (`progressSynced`). Sets before their open time are hidden from the sidebar and calendar until they open.
 
-It runs in the extension onboarding step right after Moodle connects, and again quietly when the app opens, at most every 6 hours (`WebworkAutoSync`). The set-list parser follows the PRD's description of the page. Check it against a real WebWork page.
+When it runs:
+
+- In the extension onboarding step, right after Moodle connects.
+- Quietly when the app opens, at most every 10 minutes (`WebworkAutoSync`).
+- From the sidebar's refresh button, which also polls GR++.
+- Every 30 minutes from the extension's own alarm (`ww-sync`), even with no app tab open. The app hands the extension its semester (`config.set`). The extension then calls the same two routes with the student's app session: `/api/v1/webwork/import` accepts the extension's origin (`allowExtension`, still with the `X-CFPP` header). No walk runs within 10 minutes of the last one, whoever started it.
+
+The set-list and Grades parsers follow the PRD's description of the pages. Check them against a real WebWork page.
 
 ## Local development
 

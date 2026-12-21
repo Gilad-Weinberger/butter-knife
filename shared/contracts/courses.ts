@@ -18,12 +18,21 @@ export const CourseSearchQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
+/** Sources a course's assignments can come from, and so the ones a student can mute per course. */
+export const FEED_SOURCES = ["moodle", "webwork", "grpp"] as const;
+export const FeedSourceSchema = z.enum(FEED_SOURCES);
+export type FeedSource = z.infer<typeof FeedSourceSchema>;
+
 export const EnrollmentSchema = z.object({
   course: CourseSchema,
   source: z.enum(["moodle", "cheesefork", "grpp", "manual"]),
   colorIndex: z.number().int(),
   colorOverride: z.number().int().nullable(),
   hidden: z.boolean(),
+  /** Sources the course has assignments from (this semester). */
+  sources: z.array(FeedSourceSchema),
+  /** Sources whose assignments this student does not want for this course. */
+  mutedSources: z.array(FeedSourceSchema),
 });
 export type Enrollment = z.infer<typeof EnrollmentSchema>;
 
@@ -39,6 +48,8 @@ export const PutEnrollmentsBody = z
           courseId: z.uuid(),
           hidden: z.boolean().optional(),
           colorOverride: z.number().int().min(0).max(11).nullable().optional(),
+          /** Omitted: keep the current choice. */
+          mutedSources: z.array(FeedSourceSchema).max(FEED_SOURCES.length).optional(),
         }),
       )
       .max(30),

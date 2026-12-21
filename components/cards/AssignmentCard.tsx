@@ -10,7 +10,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
-import { itemIcon } from "@/shared/domain/item-icon";
+import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
 import { STATUSES, STATUS_SHORTCUT, type Status } from "@/shared/domain/status";
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
@@ -54,6 +54,9 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const courseName = item.course ? (locale === "en" && item.course.nameEn ? item.course.nameEn : item.course.nameHe) : null;
   const estimateMin = item.estimateHours ? item.estimateHours * 60 : null;
   const plannedPct = estimateMin ? Math.min(100, Math.round((item.plannedMinutes / estimateMin) * 100)) : null;
+  const glyph = sourceIcon(item.source);
+  // WebWork sets synced by the extension: progress and status come from WebWork only.
+  const synced = item.progressSynced;
 
   return (
     <article
@@ -66,13 +69,13 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
         if (e.key === "Enter" && e.shiftKey) {
           e.preventDefault();
           openSchedule(ref);
-        } else if (/^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        } else if (!synced && /^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
           const status = STATUSES.find((s) => STATUS_SHORTCUT[s] === Number(e.key));
           if (status && status !== item.status) void send({ status });
         }
       }}
       style={courseVars(item.course?.colorIndex)}
-      className={`cfpp-draggable group relative flex cursor-grab gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) active:cursor-grabbing ${
+      className={`cfpp-draggable group relative flex min-w-0 cursor-grab gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) active:cursor-grabbing ${
         overdue ? "bg-overdue-tint" : "bg-surface"
       } ${done ? "opacity-70" : ""} ${item.removed ? "opacity-60" : ""}`}
     >
@@ -88,6 +91,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
             <span>{t("personal")}</span>
           )}
           <span className="ms-auto flex shrink-0 gap-1">
+            {glyph && <InkTag caseless={item.source === "grpp"}>{t(`source.${item.source as "moodle" | "grpp" | "webwork"}`)}</InkTag>}
             {item.movedAt && <InkTag tone="accent">{t("moved")}</InkTag>}
             {item.extended && <InkTag tone="sky">{t("extended")}</InkTag>}
             {item.removed && <InkTag>{t("removed")}</InkTag>}
@@ -102,7 +106,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           dir="auto"
         >
           <span aria-hidden className="me-1.5 inline-block not-italic no-underline">
-            {itemIcon(item.id, item.course?.number)}
+            {glyph ?? itemIcon(item.id, item.course?.number)}
           </span>
           {item.title}
         </button>
@@ -112,12 +116,24 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
               {overdue ? t("overdue", { when: due.text }) : due.text}
             </time>
           )}
-          <StatusMenu status={item.status} disabled={item.removed} onPick={(status) => void send({ status })} />
-          {!done && !item.removed && (
-            <label {...noDrag} className="relative z-10 ms-auto flex cursor-pointer items-center gap-1.5" title={t("progress")}>
+          <StatusMenu status={item.status} disabled={item.removed || synced} onPick={(status) => void send({ status })} />
+          {!done && !item.removed && synced && (
+            <span className="relative z-10 ms-auto flex items-center gap-1.5" title={t("syncedFromWebwork")}>
+              <span className="sr-only">{`${t("progress")}: ${item.progress}%, ${t("syncedFromWebwork")}`}</span>
+              <span aria-hidden dir="ltr" className="h-1 w-20 overflow-hidden rounded-pill bg-line">
+                <span className="block h-full rounded-pill bg-(--c-bar)" style={{ inlineSize: `${item.progress}%` }} />
+              </span>
+              <span aria-hidden className="w-8 font-mono text-muted">
+                {item.progress}%
+              </span>
+            </span>
+          )}
+          {!done && !item.removed && !synced && (
+            <label {...noDrag} className="relative z-10 ms-auto flex cursor-pointer items-center gap-2" title={t("progress")}>
               <span className="sr-only">{t("progress")}</span>
               <input
                 type="range"
+                dir="ltr"
                 min={0}
                 max={100}
                 step={5}
@@ -126,7 +142,8 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
                 onPointerUp={() => void commitProgress()}
                 onKeyUp={(e) => ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key) && void commitProgress()}
                 onKeyDown={stop}
-                className="h-1 w-20 cursor-pointer accent-(--c-bar)"
+                style={{ "--pct": `${shownProgress}%`, "--range-fill": "var(--c-bar)" } as React.CSSProperties}
+                className="cfpp-range w-20"
               />
               <span className="w-8 font-mono text-muted">{shownProgress}%</span>
             </label>

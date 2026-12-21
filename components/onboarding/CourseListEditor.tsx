@@ -1,17 +1,32 @@
 "use client";
-import { BarChart3, CalendarDays, GraduationCap, Plus, Search, UserPlus, X, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarDays, Check, GraduationCap, Plus, Search, UserPlus, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useDeferredValue, useId, useState } from "react";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { useCourseSearch } from "@/lib/api-client/queries";
-import type { Course } from "@/shared/contracts/courses";
+import type { Course, Enrollment, FeedSource } from "@/shared/contracts/courses";
 
 export interface DraftCourse {
   course: Course;
   colorIndex: number;
   source: string;
   on: boolean;
+  /** Sources the course has assignments from, and the ones turned off for it. */
+  sources: FeedSource[];
+  muted: FeedSource[];
 }
+
+export const toDraft = (e: Enrollment): DraftCourse => ({
+  course: e.course,
+  colorIndex: e.colorIndex,
+  source: e.source,
+  on: !e.hidden,
+  sources: e.sources,
+  muted: e.mutedSources,
+});
+
+/** The PUT body entries for the courses that are on. */
+export const draftToPut = (draft: DraftCourse[]) => draft.filter((d) => d.on).map((d) => ({ courseId: d.course.id, mutedSources: d.muted }));
 
 /** Where a course came from: one icon and tint each, so the source reads at a glance. */
 const SOURCES: Record<string, { icon: LucideIcon; className: string }> = {
@@ -84,7 +99,7 @@ export function CourseListEditor({
                 type="button"
                 disabled={have.has(c.id)}
                 onClick={() => {
-                  onChange([...draft, { course: c, colorIndex: c.colorIndex, source: "manual", on: true }]);
+                  onChange([...draft, { course: c, colorIndex: c.colorIndex, source: "manual", on: true, sources: [], muted: [] }]);
                   setQ("");
                 }}
                 className="flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-paper disabled:opacity-50"
@@ -106,8 +121,11 @@ export function CourseListEditor({
       ) : (
         <ul className="mt-4 grid gap-2 sm:grid-cols-2">
           {draft.map((d) => (
-            <li key={d.course.id}>
-              <label className="flex h-full cursor-pointer flex-col gap-2 rounded-tile bg-paper p-3 has-[:checked]:bg-surface has-[:checked]:shadow-sm has-[:focus-visible]:shadow-(--focus-ring)">
+            <li
+              key={d.course.id}
+              className={`flex h-full flex-col gap-2 rounded-tile p-3 has-[:focus-visible]:shadow-(--focus-ring) ${d.on ? "bg-surface shadow-sm" : "bg-paper"}`}
+            >
+              <label className="flex cursor-pointer flex-col gap-2">
                 <span className="flex items-center justify-between gap-2">
                   <input
                     type="checkbox"
@@ -130,10 +148,57 @@ export function CourseListEditor({
                   </span>
                 </span>
               </label>
+              {d.on && d.sources.length > 0 && (
+                <SourcePicker
+                  course={name(d.course)}
+                  sources={d.sources}
+                  muted={d.muted}
+                  onChange={(muted) => onChange(draft.map((x) => (x.course.id === d.course.id ? { ...x, muted } : x)))}
+                />
+              )}
             </li>
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Per course: which sources' assignments to show. Pressed = shown. */
+function SourcePicker({
+  course,
+  sources,
+  muted,
+  onChange,
+}: {
+  course: string;
+  sources: FeedSource[];
+  muted: FeedSource[];
+  onChange: (muted: FeedSource[]) => void;
+}) {
+  const t = useTranslations("courses");
+  const allOff = sources.every((s) => muted.includes(s));
+  return (
+    <div className="mt-auto border-t border-line pt-2">
+      <div role="group" aria-label={t("assignmentsFromLabel", { course })} className="flex flex-wrap items-center gap-1.5">
+        <span className="text-meta text-muted">{t("assignmentsFrom")}</span>
+        {sources.map((s) => {
+          const on = !muted.includes(s);
+          return (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? [...muted, s] : muted.filter((m) => m !== s))}
+              className="inline-flex items-center gap-1 rounded-pill border border-line px-2 py-0.5 text-meta font-semibold text-muted outline-none focus-visible:shadow-(--focus-ring) aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-bg"
+            >
+              {on ? <Check className="size-3" aria-hidden /> : <X className="size-3" aria-hidden />}
+              <bdi>{t(`feedSource.${s}`)}</bdi>
+            </button>
+          );
+        })}
+      </div>
+      {allOff && <p className="mt-1 text-meta text-muted">{t("allSourcesOff")}</p>}
     </div>
   );
 }

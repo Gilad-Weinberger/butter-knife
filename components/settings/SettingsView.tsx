@@ -3,7 +3,7 @@ import { ArrowLeft, BookOpen, CalendarSync, CircleCheck, Download, RefreshCw, Sh
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { CourseListEditor, type DraftCourse } from "@/components/onboarding/CourseListEditor";
+import { CourseListEditor, draftToPut, toDraft, type DraftCourse } from "@/components/onboarding/CourseListEditor";
 import { MoodleAutoConnect } from "@/components/onboarding/MoodleAutoConnect";
 import { MoodleStatusConnect, MoodleStatusDone } from "@/components/onboarding/MoodleStatusConnect";
 import { useExtension } from "@/lib/extension/use-extension";
@@ -333,7 +333,7 @@ function Courses() {
   const enrollments = useEnrollments(semester);
   const put = usePutEnrollments();
   const [draft, setDraft] = useState<DraftCourse[] | null>(null);
-  const current = draft ?? (enrollments.data ?? []).map((e) => ({ course: e.course, colorIndex: e.colorIndex, source: e.source, on: !e.hidden }));
+  const current = draft ?? (enrollments.data ?? []).map(toDraft);
   return (
     <Section id="courses" title={t("courses")}>
       {!semester || enrollments.isPending ? (
@@ -350,7 +350,7 @@ function Courses() {
                 disabled={put.isPending}
                 onClick={() =>
                   put.mutate(
-                    { semester, courses: current.filter((d) => d.on).map((d) => ({ courseId: d.course.id })) },
+                    { semester, courses: draftToPut(current) },
                     { onSuccess: () => (setDraft(null), announce(t("saved"))), onError: () => toastError(t("saveFailed")) },
                   )
                 }

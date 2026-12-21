@@ -7,6 +7,8 @@
  *   GET  /calendar/export_execute.php               the student's calendar (moodle-noa)
  *   GET  /mod/lti/launch.php?id=4101                 the LTI launch form for course 990031's WebWork
  *   POST /webwork2/math990031/                       a fake WebWork set list (dates relative to today)
+ *   GET  /webwork2/math990031/grades/                its Grades page: תרגיל 1 10/10, תרגיל 2 60 %, תרגיל 3 none
+ *   GET  /webwork2/__grade?pct=80                    (dev) changes תרגיל 2's score, to watch a sync pick it up
  *
  * Event ids match the UIDs in tests/fixtures/ics/moodle-noa.ics.tmpl:
  *   900101 HW 2 (D+3) submitted · 900103 Quiz 3 (D+2) attempted · 900105 Wet HW 1 (D+10) pending
@@ -17,6 +19,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 export const FIXTURE_WS_TOKEN = "c0ffee00".repeat(4);
 const USER_ID = 4242;
+/** תרגיל 2's score on the fake Grades page; GET /webwork2/__grade?pct=N changes it. */
+let hw2Pct = 60;
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -86,12 +90,29 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
     res
       .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "set-cookie": "WeBWorKCourseAuthen.math990031=fixture; Path=/webwork2/; HttpOnly" })
       .end(
-        `<!doctype html><title>WeBWorK</title><div id="set-list-container" class="list-group">` +
+        `<!doctype html><title>WeBWorK</title><nav><a href="/webwork2/math990031/grades/">Grades</a></nav><div id="set-list-container" class="list-group">` +
           `<div class="list-group-item"><a href="/webwork2/math990031/HW1/">תרגיל 1</a> Closed, closes ${wwDate(-3, "23:59")}</div>` +
           `<div class="list-group-item"><a href="/webwork2/math990031/HW2/">תרגיל 2</a> Open, opens ${wwDate(-4, "08:00")}, due ${wwDate(5, "23:59")}</div>` +
           `<div class="list-group-item"><a href="/webwork2/math990031/HW3/">תרגיל 3</a> Will open on ${wwDate(6, "08:00")}, closes ${wwDate(13, "23:59")}</div>` +
           `</div>`,
       );
+    return 200;
+  }
+  if (url.pathname === "/webwork2/math990031/grades/") {
+    // The real page shows set names with underscores as spaces, plus per-problem columns.
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(
+      `<!doctype html><title>Grades</title><table class="grade-table">` +
+        `<tr><th>Set</th><th>Percent</th><th>Score</th><th>Out Of</th><th>1</th><th>2</th></tr>` +
+        `<tr><td><a href="/webwork2/math990031/HW1/">תרגיל 1</a></td><td>100%</td><td>10</td><td>10</td><td>5</td><td>5</td></tr>` +
+        `<tr><td><a href="/webwork2/math990031/HW2/">תרגיל 2</a></td><td>${hw2Pct}%</td><td>${hw2Pct / 10}</td><td>10</td><td>5</td><td>.</td></tr>` +
+        `</table>`,
+    );
+    return 200;
+  }
+  if (url.pathname === "/webwork2/__grade") {
+    const pct = Number(url.searchParams.get("pct"));
+    if (Number.isInteger(pct) && pct >= 0 && pct <= 100) hw2Pct = pct;
+    json(res, { hw2Pct });
     return 200;
   }
   if (url.pathname === "/webservice/rest/server.php" && req.method === "POST") {

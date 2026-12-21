@@ -42,8 +42,9 @@ export default defineConfig({
       name: "Cheesefork++",
       description: "Connects Moodle to Cheesefork++ for you, so you never copy a link by hand.",
       ...(store ? {} : { key: MANIFEST_KEY }),
-      permissions: ["webRequest", "storage"],
-      host_permissions: [...new Set(moodleHosts)],
+      permissions: ["webRequest", "storage", "alarms"],
+      // Moodle/WebWork for the walk, and the app itself for the background WebWork sync.
+      host_permissions: [...new Set([...moodleHosts, ...origins.map(toMatchPattern)])],
       externally_connectable: { matches: [...new Set(origins.map(toMatchPattern))] },
     };
   },

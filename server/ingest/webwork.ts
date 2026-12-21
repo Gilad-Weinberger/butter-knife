@@ -130,12 +130,23 @@ export async function importWebwork(userId: string, body: WebworkImport): Promis
     const { data: courses } = await db.from("courses").select("id").eq("semester", body.semester).in("number", numbers);
     await enroll(userId, (courses ?? []).map((c) => c.id), "moodle");
   }
+  // WebWork's own score for each set: the student's status and progress follow it
+  // (after enrolling: the function only touches courses the student is enrolled in).
+  const progress = body.courses.flatMap((c) =>
+    c.sets.flatMap((s) => (typeof s.progress === "number" ? [{ course_number: c.courseNumber, external_id: webworkExternalId(s.name), progress: s.progress }] : [])),
+  );
+  let progressStats: unknown = null;
+  if (progress.length) {
+    const res = await db.rpc("ingest_apply_webwork_progress", { p_feed_id: feedId, p_progress: progress as unknown as Json });
+    if (res.error) throw new Error(`ingest_apply_webwork_progress: ${res.error.code} ${res.error.message}`);
+    progressStats = res.data;
+  }
   const now = new Date().toISOString();
   // Never polled by the server: the next import comes from the extension.
   await db
     .from("feeds")
     .update({ status: "ok", last_ok_at: now, last_polled_at: now, last_error_class: null, consecutive_failures: 0, next_poll_at: new Date(Date.now() + 30 * 86_400_000).toISOString() })
     .eq("id", feedId);
-  logger.info("webwork.import_ok", { ...(data as Record<string, unknown>), sets: items.length });
+  logger.info("webwork.import_ok", { ...(data as Record<string, unknown>), sets: items.length, progress: progressStats });
   return { sets: items.length, courses: body.courses.filter((c) => c.sets.length > 0).length };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DENY, FIELD_POOLS, GENERAL_POOL, fieldPool, itemIcon } from "@/shared/domain/item-icon";
+import { DENY, FIELD_POOLS, GENERAL_POOL, fieldPool, itemIcon, sourceIcon, SOURCE_ICONS } from "@/shared/domain/item-icon";
 
 const pools: Array<[string, readonly string[]]> = [["general", GENERAL_POOL], ...Object.entries(FIELD_POOLS)];
 const ids = Array.from({ length: 400 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
@@ -39,5 +39,25 @@ describe("item icons", () => {
 
   it("spreads picks across the pool", () => {
     expect(new Set(ids.map((id) => itemIcon(id, null))).size).toBeGreaterThan(GENERAL_POOL.length * 0.8);
+  });
+});
+
+describe("sourceIcon", () => {
+  it("gives each synced source its reserved glyph", () => {
+    expect(sourceIcon("moodle")).toBe("🎓");
+    expect(sourceIcon("grpp")).toBe("⌨️");
+    expect(sourceIcon("webwork")).toBe("Σ");
+  });
+
+  it("has none for manual items and tasks", () => {
+    expect(sourceIcon("manual")).toBeNull();
+    expect(sourceIcon("task")).toBeNull();
+  });
+
+  it("never collides with a random pick", () => {
+    for (const g of Object.values(SOURCE_ICONS)) {
+      expect(DENY.has(g)).toBe(true);
+      for (const [, pool] of pools) expect(pool).not.toContain(g);
+    }
   });
 });

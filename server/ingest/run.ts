@@ -10,7 +10,7 @@ import { parseCheeseForkEvents, parseGenericEvents, type CalendarEventItem } fro
 import { FeedFetchError, fetchFeed, type FetchErrorClass } from "./fetcher";
 import type { FeedKind } from "./feed-url";
 import { IcsParseError, parseIcs } from "./ics";
-import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, parseGrppEvents } from "./grpp";
+import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "./grpp";
 import { parseMoodleEvents, type AssignmentItem } from "./moodle";
 import { parseWsSecret, pollSubmissions } from "./moodle-ws";
 import { statusIntervalMinutes } from "@/shared/domain/moodle-status";
@@ -114,11 +114,23 @@ async function applyBody(feed: FeedRow, text: string): Promise<{ items: number; 
   if (feed.kind === "grpp") {
     const parsed = parseGrppEvents(events, await getConfig<string[]>("grpp_ban_list", DEFAULT_GRPP_BAN_LIST));
     const data = await applyAssignments(feed, parsed.items, parsed.courses, "grpp");
-    // The submitted markers (.PHW) are counted only: applying them to assignment states
-    // needs ingest_apply_grpp_status, a migration that waits for the owner's approval.
+    // The submitted markers (.PHW) set the student's own state to Submitted (and undo it
+    // when a marker disappears), unless they changed that state by hand.
+    const { data: status, error: statusError } = await db.rpc("ingest_apply_grpp_status", {
+      p_feed_id: feed.id,
+      p_submitted: parsed.submitted,
+      p_pending: grppPending(parsed),
+    });
+    if (statusError) throw new Error(`ingest_apply_grpp_status: ${statusError.code} ${statusError.message}`);
     return {
       items: parsed.items.length,
-      stats: { ...data, skippedNoCourse: parsed.skippedNoCourse, skippedBanned: parsed.skippedBanned, submittedMarkers: parsed.submitted.length },
+      stats: {
+        ...data,
+        skippedNoCourse: parsed.skippedNoCourse,
+        skippedBanned: parsed.skippedBanned,
+        submittedMarkers: parsed.submitted.length,
+        status: (status as Record<string, unknown> | null) ?? {},
+      },
     };
   }
   const items: CalendarEventItem[] = feed.kind === "cheesefork" ? parseCheeseForkEvents(events) : parseGenericEvents(events);

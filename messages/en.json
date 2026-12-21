@@ -241,7 +241,7 @@
       "unsupported": "The extension works in Chrome or Edge on a computer. Here you can connect without it.",
       "with": {
         "title": "With the Cheesefork++ extension",
-        "body": "Add our Chrome extension and sign in once to Moodle and once to GR++. It connects Moodle (deadlines and what you've submitted), WebWork and GR++ for you, with nothing to copy.",
+        "body": "Add our Chrome extension and sign in once to Moodle and once to grades.cs. It connects Moodle (deadlines and what you've submitted), WebWork and grades.cs for you, with nothing to copy.",
         "data": "We keep an encrypted Moodle access key. The extension itself keeps nothing."
       },
       "without": {
@@ -252,7 +252,7 @@
     },
     "extension": {
       "title": "Add the extension",
-      "sub": "The extension connects Moodle, WebWork and GR++ for you. Add it, then start when you're ready.",
+      "sub": "The extension connects Moodle, WebWork and grades.cs for you. Add it, then start when you're ready.",
       "installTitle": "Add the Cheesefork++ extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
@@ -263,9 +263,9 @@
       "without": "Continue without the extension",
       "finishLater": "Finish the rest later",
       "webworkTitle": "WebWork",
-      "grppTitle": "GR++ (Computer Science)",
-      "grppConnected": "GR++ is connected.",
-      "grppSkipped": "Skipped. You can connect GR++ later in Settings.",
+      "grppTitle": "grades.cs (Computer Science)",
+      "grppConnected": "grades.cs is connected.",
+      "grppSkipped": "Skipped. You can connect grades.cs later in Settings.",
       "webwork": {
         "running": "Looking for WebWork in your Moodle courses…",
         "ok": "{sets, plural, =0 {Connected. No sets yet} one {# set} other {# sets}} from {courses, plural, one {# course} other {# courses}}.",
@@ -276,14 +276,14 @@
         "retry": "Try again"
       },
       "grpp": {
-        "body": "GR++ opens in a new tab: sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
-        "connecting": "Connecting GR++…",
+        "body": "grades.cs opens in a new tab: sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
+        "connecting": "Connecting grades.cs…",
         "retry": "Try again"
       },
       "plan": {
         "moodle": "Opens Moodle in a new tab. Sign in, and it closes by itself and brings you back here.",
         "webwork": "Read in the background, with no tab, once Moodle is connected.",
-        "grpp": "Opens GR++ in a new tab. Sign in and go to Settings → Auto-update, and it closes by itself and brings you back here."
+        "grpp": "Opens grades.cs in a new tab. Sign in and go to Settings → Auto-update, and it closes by itself and brings you back here."
       },
       "startNote": "Tabs open one at a time, only after you click. Each closes by itself when it's done.",
       "start": "Start connecting",
@@ -297,38 +297,38 @@
       "laterByHand": "We'll help you connect it by hand in the next step.",
       "summary": {
         "moodle": "Moodle",
-        "grpp": "GR++",
+        "grpp": "grades.cs",
         "next": "Next, we'll connect by hand what didn't work here: {items}.",
         "all": "All set. Everything the extension could connect is connected."
       }
     },
     "grpp": {
-      "title": "Connect GR++",
+      "title": "Connect grades.cs",
       "sub": "Homework deadlines from grades.cs, for Computer Science courses.",
-      "s1": "Sign in to GR++.",
-      "open": "Open GR++",
-      "uid": "GR++ user ID",
-      "password": "GR++ calendar password",
-      "passwordHint": "The calendar password from GR++, not your Technion password.",
-      "link": "GR++ calendar link",
-      "linkHint": "A GR++ calendar link looks like https://grades.cs.technion.ac.il/cal/…",
+      "s1": "Sign in to grades.cs.",
+      "open": "Open grades.cs",
+      "uid": "grades.cs user ID",
+      "password": "grades.cs calendar password",
+      "passwordHint": "The calendar password from grades.cs, not your Technion password.",
+      "link": "grades.cs calendar link",
+      "linkHint": "A grades.cs calendar link looks like https://grades.cs.technion.ac.il/cal/…",
       "useLink": "Paste the calendar link instead",
       "useFields": "No link? Type your user ID and calendar password instead",
       "privacy": "We keep the calendar link encrypted and show only a masked version. You can disconnect it anytime in Settings.",
       "notCs": "I don't take CS courses",
       "errors": {
-        "auth": "GR++ didn't accept this. Check the link (or the user ID and calendar password), or renew the password on GR++.",
+        "auth": "grades.cs didn't accept this. Check the link (or the user ID and calendar password), or renew the password on grades.cs.",
         "timeout": "That took too long. Try again.",
-        "closed": "The GR++ tab was closed before we found the link. Try again, and open Settings → Auto-update in that tab.",
+        "closed": "The grades.cs tab was closed before we found the link. Try again, and open Settings → Auto-update in that tab.",
         "extension": "Something went wrong in the extension. Copy the link by hand below.",
         "oldExtension": "Your extension is an older version. Reload it in chrome://extensions, or copy the link by hand below."
       },
       "s2": "Go to <b>Settings</b> → <b>Auto-update</b>.",
       "s3": "The link is at the <b>bottom of the page</b>. Copy it and paste it here.",
       "autoTitle": "Get the link automatically",
-      "autoBody": "We'll open GR++ in a new tab. Sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
-      "auto": "Get the link from GR++",
-      "autoWaiting": "Waiting for the GR++ Auto-update page…",
+      "autoBody": "We'll open grades.cs in a new tab. Sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
+      "auto": "Get the link from grades.cs",
+      "autoWaiting": "Waiting for the grades.cs Auto-update page…",
       "cancel": "Cancel",
       "orByHand": "Or copy it by hand:"
     }
@@ -343,14 +343,22 @@
     "source": {
       "moodle": "from Moodle",
       "cheesefork": "from CheeseFork",
-      "grpp": "from GR++",
+      "grpp": "from grades.cs",
       "manual": "added by you"
     },
     "sourceShort": {
       "moodle": "Moodle",
       "cheesefork": "CheeseFork",
-      "grpp": "GR++",
+      "grpp": "grades.cs",
       "manual": "Added"
+    },
+    "assignmentsFrom": "Assignments from:",
+    "assignmentsFromLabel": "Assignment sources for {course}",
+    "allSourcesOff": "No assignments will show for this course.",
+    "feedSource": {
+      "moodle": "Moodle",
+      "grpp": "grades.cs",
+      "webwork": "WeBWorK"
     }
   },
   "status": {
@@ -388,7 +396,10 @@
     },
     "feedBroken": "A calendar connection stopped working.",
     "feedDegraded": "A calendar connection is having trouble.",
-    "fixFeed": "Fix it"
+    "fixFeed": "Fix it",
+    "refreshSources": "Refresh WeBWorK and grades.cs",
+    "refreshFailed": "Refresh failed. Try again in a moment.",
+    "refreshRateLimited": "Too many refreshes. Try again in a few minutes."
   },
   "card": {
     "moved": "Moved",
@@ -407,7 +418,13 @@
       "submitted": "submitted"
     },
     "changeStatus": "Change status",
-    "progress": "Progress"
+    "progress": "Progress",
+    "source": {
+      "moodle": "Moodle",
+      "grpp": "grades.cs",
+      "webwork": "WeBWorK"
+    },
+    "syncedFromWebwork": "Synced from WeBWorK"
   },
   "calendar": {
     "label": "Calendar",
@@ -449,7 +466,7 @@
     },
     "source": {
       "moodle": "Moodle",
-      "grpp": "GR++",
+      "grpp": "grades.cs",
       "webwork": "WeBWorK",
       "manual": "Manual",
       "task": "Personal task"
@@ -492,7 +509,8 @@
     "apply": "Apply",
     "dismiss": "Not now",
     "conflict": "This changed in another tab. Showing the latest.",
-    "saveFailed": "Couldn't save."
+    "saveFailed": "Couldn't save.",
+    "syncedFromWebwork": "Progress and status are synced from WeBWorK"
   },
   "notes": {
     "label": "My notes",
@@ -570,7 +588,7 @@
       "moodle": "Moodle",
       "cheesefork": "CheeseFork",
       "ics": "Calendar (ICS)",
-      "grpp": "GR++",
+      "grpp": "grades.cs",
       "moodle_ws": "Moodle (submitted tracking)"
     },
     "feedStatus": {
@@ -623,7 +641,7 @@
       "disconnected": "Submitted tracking disconnected",
       "disconnectNote": "This deletes our copy of the access key. Moodle may keep the key valid on its side until it expires, and changing your Technion password doesn't end it."
     },
-    "addGrpp": "Connect GR++"
+    "addGrpp": "Connect grades.cs"
   },
   "legal": {
     "updated": "Last updated: {date}",

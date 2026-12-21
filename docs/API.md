@@ -1313,6 +1313,18 @@ Body:
                 "dueLocal": {
                   "type": "string",
                   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                },
+                "progress": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -1565,6 +1577,28 @@ Response `data`:
       },
       "hidden": {
         "type": "boolean"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "moodle",
+            "webwork",
+            "grpp"
+          ]
+        }
+      },
+      "mutedSources": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "moodle",
+            "webwork",
+            "grpp"
+          ]
+        }
       }
     },
     "required": [
@@ -1572,7 +1606,9 @@ Response `data`:
       "source",
       "colorIndex",
       "colorOverride",
-      "hidden"
+      "hidden",
+      "sources",
+      "mutedSources"
     ]
   }
 }
@@ -1618,6 +1654,18 @@ Body:
                 "type": "null"
               }
             ]
+          },
+          "mutedSources": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "moodle",
+                "webwork",
+                "grpp"
+              ]
+            }
           }
         },
         "required": [
@@ -1717,6 +1765,28 @@ Response `data`:
       },
       "hidden": {
         "type": "boolean"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "moodle",
+            "webwork",
+            "grpp"
+          ]
+        }
+      },
+      "mutedSources": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "moodle",
+            "webwork",
+            "grpp"
+          ]
+        }
       }
     },
     "required": [
@@ -1724,7 +1794,9 @@ Response `data`:
       "source",
       "colorIndex",
       "colorOverride",
-      "hidden"
+      "hidden",
+      "sources",
+      "mutedSources"
     ]
   }
 }
@@ -1893,6 +1965,9 @@ Response `data`:
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "progressSynced": {
+            "type": "boolean"
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -1935,6 +2010,7 @@ Response `data`:
           "url",
           "status",
           "progress",
+          "progressSynced",
           "version",
           "isNew",
           "movedAt",
@@ -2263,6 +2339,9 @@ Response `data`:
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "progressSynced": {
+      "type": "boolean"
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -2428,6 +2507,7 @@ Response `data`:
     "url",
     "status",
     "progress",
+    "progressSynced",
     "version",
     "isNew",
     "movedAt",
@@ -2820,6 +2900,9 @@ Response `data`:
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "progressSynced": {
+      "type": "boolean"
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -2862,6 +2945,7 @@ Response `data`:
     "url",
     "status",
     "progress",
+    "progressSynced",
     "version",
     "isNew",
     "movedAt",
@@ -3049,6 +3133,9 @@ Response `data`:
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "progressSynced": {
+      "type": "boolean"
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -3091,6 +3178,7 @@ Response `data`:
     "url",
     "status",
     "progress",
+    "progressSynced",
     "version",
     "isNew",
     "movedAt",
@@ -3273,6 +3361,9 @@ Response `data`:
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
     },
+    "progressSynced": {
+      "type": "boolean"
+    },
     "version": {
       "type": "integer",
       "minimum": -9007199254740991,
@@ -3315,6 +3406,7 @@ Response `data`:
     "url",
     "status",
     "progress",
+    "progressSynced",
     "version",
     "isNew",
     "movedAt",
@@ -3451,6 +3543,9 @@ Response `data`:
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
+    },
+    "progressSynced": {
+      "type": "boolean"
     },
     "version": {
       "type": "integer",
@@ -3617,6 +3712,7 @@ Response `data`:
     "url",
     "status",
     "progress",
+    "progressSynced",
     "version",
     "isNew",
     "movedAt",

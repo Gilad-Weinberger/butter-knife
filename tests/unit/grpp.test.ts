@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderTemplate } from "@/dev/fixture-server/render";
 import { checkFeedUrl, grppCalendarUrl, maskFeedUrl } from "@/server/ingest/feed-url";
-import { GrppPasswordExpiredError, assertGrppNotExpired, parseGrppEvents } from "@/server/ingest/grpp";
+import { GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "@/server/ingest/grpp";
 import { parseIcs } from "@/server/ingest/ics";
 
 const FIX = path.resolve(__dirname, "../fixtures/ics");
@@ -24,6 +24,18 @@ describe("GR++ mapping", () => {
   it("reads .PHW as a submitted marker, not an assignment", () => {
     const r = parseGrppEvents(events());
     expect(r.submitted).toEqual(["990114:HW2"]);
+  });
+
+  it("gives a submitted marker the same id as its homework", () => {
+    const r = parseGrppEvents(events());
+    const ids = new Set(r.items.map((i) => i.external_id));
+    for (const id of r.submitted) expect(ids.has(id)).toBe(true);
+  });
+
+  it("lists only homework present in the poll as pending", () => {
+    const r = parseGrppEvents(events());
+    expect(grppPending(r)).toEqual(["990114:HW3"]);
+    expect(grppPending({ items: [], submitted: [] })).toEqual([]);
   });
 
   it("puts date-only homework at 23:59 Jerusalem", () => {

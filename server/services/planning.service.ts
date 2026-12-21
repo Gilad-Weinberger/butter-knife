@@ -18,6 +18,7 @@ import { applyCoupling, type Status } from "@/shared/domain/status";
 import type { Session } from "../auth/session";
 import type { Database, Json } from "../db/database.types";
 import { AppError, fromDbError, notFound } from "../http/errors";
+import { effectiveMuted } from "@/shared/domain/source-choice";
 import { enrolledCourses, resolveSemester, type EnrolledCourse } from "./semester-scope";
 
 type StateRow = Database["public"]["Tables"]["assignment_states"]["Row"];
@@ -46,6 +47,16 @@ export function parseIfMatch(header: string | null): number | null {
 // ---------------------------------------------------------------------------
 // Items (sidebar): assignments of enrolled courses + custom tasks
 // ---------------------------------------------------------------------------
+
+/** A WebWork set synced by the extension (`ww:` ids): its status and progress are WebWork's. */
+export function isProgressSynced(a: Pick<AssignmentRow, "source" | "external_id">): boolean {
+  return a.source === "webwork" && (a.external_id ?? "").startsWith("ww:");
+}
+
+/** A WebWork set before its open time: hidden until it opens. */
+export function notYetOpen(a: Pick<AssignmentRow, "source" | "opens_at">, now: number): boolean {
+  return a.source === "webwork" && a.opens_at !== null && Date.parse(a.opens_at) > now;
+}
 
 export async function listItems(session: Session, semesterParam?: string): Promise<ItemsData> {
   const semester = await resolveSemester(session, semesterParam);
@@ -86,6 +97,8 @@ export async function listItems(session: Session, semesterParam?: string): Promi
 
   const items: Item[] = [];
   for (const a of assignmentsRes.data ?? []) {
+    if (notYetOpen(a, now)) continue; // a WebWork set appears once it opens
+    if (byCourse.get(a.course_id)?.mutedSources.includes(a.source)) continue; // source turned off for this course
     const st = states.get(a.id);
     const personal = overrides.get(a.id) ?? null;
     items.push({
@@ -101,6 +114,7 @@ export async function listItems(session: Session, semesterParam?: string): Promi
       url: a.url,
       status: (st?.status ?? "not_started") as Status,
       progress: st?.progress ?? 0,
+      progressSynced: isProgressSynced(a),
       version: st?.version ?? 0,
       isNew: recent(a.first_seen_at, now),
       movedAt: recent(a.due_changed_at, now) ? a.due_changed_at : null,
@@ -146,6 +160,7 @@ function taskItem(
     url: null,
     status: (st?.status ?? "not_started") as Status,
     progress: st?.progress ?? 0,
+    progressSynced: false,
     version: st?.version ?? 0,
     isNew: recent(t.created_at, now),
     movedAt: null,
@@ -195,7 +210,7 @@ async function courseById(session: Session, courseId: string | null): Promise<En
   if (!courseId) return undefined;
   const { data } = await session.db
     .from("enrollments")
-    .select("hidden, color_override, courses!inner(id, number, name_he, name_en, color_index)")
+    .select("hidden, color_override, muted_sources, courses!inner(id, number, name_he, name_en, color_index)")
     .eq("user_id", session.userId)
     .eq("course_id", courseId)
     .maybeSingle();
@@ -207,6 +222,7 @@ async function courseById(session: Session, courseId: string | null): Promise<En
     nameEn: data.courses.name_en,
     colorIndex: data.color_override ?? data.courses.color_index,
     hidden: data.hidden,
+    mutedSources: effectiveMuted(data.courses.number, data.muted_sources),
   };
 }
 
@@ -257,6 +273,7 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
     db.rpc("assignment_pulse", { p_assignment_id: a.id }),
   ]);
   if (!course) throw notFound("Assignment"); // enrolled but hidden, or not enrolled
+  if (course.mutedSources.includes(a.source)) throw notFound("Assignment"); // its source is off for this course
   const personal = overrideRes.data?.due_at ?? null;
   const estimate = estimateRes.data ? Number(estimateRes.data.hours) : null;
   const pulse = (pulseRes.data ?? null) as Record<string, unknown> | null;
@@ -274,6 +291,7 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
     url: a.url,
     status: (state?.status ?? "not_started") as Status,
     progress: state?.progress ?? 0,
+    progressSynced: isProgressSynced(a),
     version: state?.version ?? 0,
     isNew: recent(a.first_seen_at, now),
     movedAt: recent(a.due_changed_at, now) ? a.due_changed_at : null,
@@ -289,13 +307,15 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
   };
 }
 
-/** Throws 404 unless the user can see this assignment / owns this task. */
-export async function assertVisible(session: Session, ref: Ref): Promise<void> {
-  if (ref.kind === "task") await loadTask(session, ref.id);
-  else {
-    const a = await loadAssignment(session, ref.id);
-    if (!(await courseById(session, a.course_id))) throw notFound("Assignment");
+/** Throws 404 unless the user can see this assignment / owns this task. Returns the assignment row (null for a task). */
+export async function assertVisible(session: Session, ref: Ref): Promise<AssignmentRow | null> {
+  if (ref.kind === "task") {
+    await loadTask(session, ref.id);
+    return null;
   }
+  const a = await loadAssignment(session, ref.id);
+  if (!(await courseById(session, a.course_id))) throw notFound("Assignment");
+  return a;
 }
 
 // ---------------------------------------------------------------------------
@@ -336,7 +356,10 @@ async function writeState(
 }
 
 export async function patchState(session: Session, ref: Ref, patch: PatchState, ifMatch: number | null): Promise<StateResult> {
-  await assertVisible(session, ref);
+  const assignment = await assertVisible(session, ref);
+  if (assignment && isProgressSynced(assignment) && (patch.status !== undefined || patch.progress !== undefined)) {
+    throw new AppError("validation_failed", "Progress of a WebWork set comes from WebWork");
+  }
   const current = await loadState(session, ref);
   const currentVersion = current?.version ?? 0;
   if (ifMatch !== null && ifMatch !== currentVersion) throw new AppError("version_conflict");
@@ -350,8 +373,9 @@ export async function patchState(session: Session, ref: Ref, patch: PatchState, 
     return { ...base, version: currentVersion, coupled: [], suggestions: [], estimateHours };
   }
   const result = applyCoupling(base, { status: patch.status, progress: patch.progress });
-  // Changing a state the Moodle poll set means "you got it wrong": the poll leaves it alone from now on.
-  const overridesAuto = current?.status_source === "auto_moodle" || current?.status_source === "manual_over_auto";
+  // Changing a state a sync set (Moodle poll, GR++ submitted marker) means "you got it wrong":
+  // the sync leaves it alone from now on.
+  const overridesAuto = current?.status_source === "auto_moodle" || current?.status_source === "auto_grpp" || current?.status_source === "manual_over_auto";
   const row = await writeState(session, ref, current, {
     status: result.status,
     progress: result.progress,

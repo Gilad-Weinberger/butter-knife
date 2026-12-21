@@ -112,6 +112,7 @@ export type Request =
   | { type: "capture.start"; launchUrl: string }
   | { type: "grpp.start" }
   | { type: "webwork.start"; tools: unknown }
+  | { type: "config.set"; semester: string }
   | { type: "capture.poll"; attemptId: string }
   | { type: "capture.cancel"; attemptId: string };
 
@@ -120,6 +121,7 @@ export type PollResult = { state: "pending" } | { state: "link"; link: string } 
 export type Response =
   | { ok: true; version: string }
   | { ok: true; attemptId: string }
+  | { ok: true }
   | ({ ok: true } & PollResult)
   | { ok: false; error: "bad_request" | "bad_launch_url" | "forbidden" | "internal" };
 
@@ -135,6 +137,9 @@ export function parseRequest(msg: unknown): Request | null {
       return { type: "grpp.start" };
     case "webwork.start":
       return Array.isArray(m.tools) ? { type: "webwork.start", tools: m.tools } : null;
+    case "config.set":
+      // The app's SEMESTER_CODE_RE (shared/domain/semester.ts), e.g. "202601".
+      return typeof m.semester === "string" && /^\d{4}0[1-3]$/.test(m.semester) ? { type: "config.set", semester: m.semester } : null;
     case "capture.poll":
     case "capture.cancel":
       return typeof m.attemptId === "string" && /^[0-9a-f-]{36}$/.test(m.attemptId) ? { type: m.type, attemptId: m.attemptId } : null;

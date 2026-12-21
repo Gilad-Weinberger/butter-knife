@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
-import { autoForm, hostAllowed, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkToolIn } from "@/lib/webwork";
+import { autoForm, gradesUrl, hostAllowed, normSetName, parseGrades, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
 import {
   GRPP_HOME,
   isExpired,
@@ -14,6 +14,7 @@ import {
   type Request,
   type Response,
 } from "@/lib/capture";
+import { CSRF_HEADERS, SYNC_ALARM, SYNC_PERIOD_MIN, buildImportBody, parseConfig, readData, readTools, shouldRun } from "@/lib/sync";
 
 declare const __CFPP_ORIGINS__: string[];
 declare const __CFPP_ALLOW_FIXTURE__: boolean;
@@ -99,7 +100,7 @@ const MAX_PAGE_CHARS = 3_000_000;
  * launch form to WebWork. Returns its sets, or null when the activity isn't WebWork (no set
  * list) or leaves Technion hosts. Nothing is stored; only the parsed sets are returned.
  */
-async function walkTool(tool: WebworkToolIn): Promise<ReturnType<typeof parseSets> | null> {
+async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
   const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
   let url = new URL(tool.launchUrl);
   let init: RequestInit = { credentials: "include", redirect: "follow" };
@@ -110,7 +111,7 @@ async function walkTool(tool: WebworkToolIn): Promise<ReturnType<typeof parseSet
     if (!hostAllowed(landed, opts) || !res.ok) return null;
     const html = (await res.text()).slice(0, MAX_PAGE_CHARS);
     const fragment = setListFragment(html);
-    if (fragment) return parseSets(fragment);
+    if (fragment) return withProgress(parseSets(fragment), html, landed);
     const form = autoForm(html, landed);
     if (!form) return null;
     url = form.action;
@@ -124,12 +125,30 @@ async function walkTool(tool: WebworkToolIn): Promise<ReturnType<typeof parseSet
   return null;
 }
 
+/**
+ * Each set's score from the course's Grades page, fetched with the same session. Any failure
+ * leaves progress null: the sets and their dates still go through.
+ */
+async function withProgress(sets: WebworkSetOut[], html: string, landed: URL): Promise<WebworkSetOut[]> {
+  const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
+  const url = gradesUrl(html, landed);
+  if (!url || !hostAllowed(url, opts) || sets.length === 0) return sets;
+  try {
+    const res = await fetch(url, { credentials: "include", redirect: "follow" });
+    if (!res.ok || !hostAllowed(new URL(res.url || url.toString()), opts)) return sets;
+    const grades = parseGrades((await res.text()).slice(0, MAX_PAGE_CHARS));
+    return sets.map((s) => ({ ...s, progress: grades.get(normSetName(s.name)) ?? null }));
+  } catch {
+    return sets;
+  }
+}
+
 /** All tools, one at a time (gentle on Moodle and WebWork); sets merged per course. */
 async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCourseOut[]; opened: number; withSets: number }> {
   const byCourse = new Map<string, WebworkCourseOut>();
   let withSets = 0;
   for (const tool of tools) {
-    let sets: ReturnType<typeof parseSets> | null = null;
+    let sets: WebworkSetOut[] | null = null;
     try {
       sets = await walkTool(tool);
     } catch {
@@ -142,6 +161,54 @@ async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCo
     byCourse.set(tool.courseNumber, course);
   }
   return { courses: [...byCourse.values()], opened: tools.length, withSets };
+}
+
+const CONFIG_KEY = "cfpp:sync";
+const LAST_WALK_KEY = "ww:lastWalkAt";
+const RUNNING_KEY = "ww:running";
+
+const senderOrigin = (sender: Sender) => sender.origin ?? (sender.url ? new URL(sender.url).origin : "");
+
+async function markWalked(): Promise<void> {
+  await browser.storage.local.set({ [LAST_WALK_KEY]: Date.now() });
+}
+
+/**
+ * The 30-minute background sync: the same steps as the page's (tools → walk → import), with
+ * the student's app session. Quietly does nothing when the app never sent its config, the
+ * student is signed out, Moodle isn't connected, or a walk ran in the last 10 minutes.
+ */
+async function backgroundSync(): Promise<void> {
+  const allowed = new Set(__CFPP_ORIGINS__);
+  const got = await browser.storage.local.get([CONFIG_KEY, LAST_WALK_KEY]);
+  const config = parseConfig(got[CONFIG_KEY], allowed);
+  if (!config) return;
+  const running = (await browser.storage.session.get(RUNNING_KEY))[RUNNING_KEY];
+  const now = Date.now();
+  if (!shouldRun(now, typeof got[LAST_WALK_KEY] === "number" ? got[LAST_WALK_KEY] : null, typeof running === "number" ? running : null)) return;
+  await browser.storage.session.set({ [RUNNING_KEY]: now });
+  try {
+    const qs = new URLSearchParams({ semester: config.semester });
+    const toolsRes = await fetch(`${config.origin}/api/v1/webwork/tools?${qs}`, { credentials: "include", headers: CSRF_HEADERS });
+    if (!toolsRes.ok) return;
+    const raw = readTools(readData(await toolsRes.json()));
+    const tools = raw ? parseTools(raw, { allowFixture: __CFPP_ALLOW_FIXTURE__ }) : null;
+    if (!tools || tools.length === 0) return;
+    const walked = await walkWebwork(tools);
+    await markWalked();
+    const body = buildImportBody(config.semester, walked.courses);
+    if (!body) return;
+    await fetch(`${config.origin}/api/v1/webwork/import`, {
+      method: "POST",
+      credentials: "include",
+      headers: { ...CSRF_HEADERS, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // offline, signed out or WebWork down: the next alarm tries again
+  } finally {
+    await browser.storage.session.remove(RUNNING_KEY);
+  }
 }
 
 async function handle(req: Request, sender: Sender): Promise<Response> {
@@ -170,12 +237,19 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
       return { ok: true, attemptId: id };
     }
 
+    case "config.set": {
+      // The origin was checked against the allowed app origins before handle() runs.
+      await browser.storage.local.set({ [CONFIG_KEY]: { semester: req.semester, origin: senderOrigin(sender) } });
+      return { ok: true };
+    }
+
     case "webwork.start": {
       const tools = parseTools(req.tools, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
       if (!tools) return { ok: false, error: "bad_request" };
       const id = crypto.randomUUID();
       await saveAttempt(id, { kind: "webwork", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, result: null });
       void walkWebwork(tools).then(async (data) => {
+        await markWalked();
         const attempt = await getAttempt(id);
         if (attempt && !attempt.result) await saveAttempt(id, { ...attempt, result: { state: "data", data } });
       });
@@ -214,7 +288,7 @@ export default defineBackground(() => {
   const allowed = new Set(__CFPP_ORIGINS__);
 
   browser.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
-    const origin = sender.origin ?? (sender.url ? new URL(sender.url).origin : "");
+    const origin = senderOrigin(sender);
     if (!allowed.has(origin)) {
       sendResponse({ ok: false, error: "forbidden" } satisfies Response);
       return false;
@@ -228,6 +302,16 @@ export default defineBackground(() => {
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false, error: "internal" } satisfies Response));
     return true; // the answer comes asynchronously
+  });
+
+  // WebWork every 30 minutes, even with no Cheesefork++ tab open (backgroundSync).
+  const ensureAlarm = async () => {
+    if (!(await browser.alarms.get(SYNC_ALARM))) await browser.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_PERIOD_MIN, delayInMinutes: 1 });
+  };
+  browser.runtime.onInstalled.addListener(() => void ensureAlarm());
+  browser.runtime.onStartup.addListener(() => void ensureAlarm());
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === SYNC_ALARM) void backgroundSync();
   });
 
   // The launch.php response that carries the token. Observe only: nothing is blocked or changed.

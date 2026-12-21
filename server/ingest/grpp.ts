@@ -124,3 +124,12 @@ export function parseGrppEvents(events: readonly IcsEvent[], banList: readonly s
   }
   return { items, submitted: [...submitted], skippedNoCourse, skippedBanned, courses };
 }
+
+/**
+ * The homework in this poll that has no submitted marker. Only these may be un-submitted
+ * (ingest_apply_grpp_status), so an empty or broken feed body never reverts anything.
+ */
+export function grppPending(parsed: Pick<GrppParseResult, "items" | "submitted">): string[] {
+  const submitted = new Set(parsed.submitted);
+  return parsed.items.map((i) => i.external_id).filter((id) => !submitted.has(id));
+}

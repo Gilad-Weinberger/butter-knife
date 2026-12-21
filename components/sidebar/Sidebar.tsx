@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { AssignmentCard } from "@/components/cards/AssignmentCard";
 import { CourseDot } from "@/components/ui/CourseDot";
+import { RefreshSources } from "./RefreshSources";
 import { useFeeds, useItems, useMe } from "@/lib/api-client/queries";
 import { useUi, type SidebarFilter } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
@@ -66,16 +67,19 @@ export function Sidebar() {
   const ordered = [...groups.values()].sort((a, b) => (a.items[0]?.dueAt ?? "9").localeCompare(b.items[0]?.dueAt ?? "9"));
 
   return (
-    <aside aria-label={t("label")} className="cfpp-scroll flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
+    <aside aria-label={t("label")} className="cfpp-scroll flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
       <SetupChecklist />
       <FeedHealthBanner />
 
       <section aria-labelledby="focus-title" className="rounded-tile bg-paper p-3">
-        <h2 id="focus-title" className="font-display text-title font-black tracking-tight uppercase">
-          {t("focusTitle")}
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="focus-title" className="font-display text-title font-black tracking-tight uppercase">
+            {t("focusTitle")}
+          </h2>
+          <RefreshSources />
+        </div>
         <p className="text-meta text-muted">{t("openCount", { count: openCount })}</p>
-        <div className="mt-2 grid gap-2">
+        <div className="mt-2 grid grid-cols-1 gap-2">
           {items.isPending && <SkeletonCards n={2} />}
           {!items.isPending && focus.length === 0 && <p className="py-2 text-meta text-muted">{t("focusEmpty")}</p>}
           {focus.map((i) => (
@@ -103,7 +107,7 @@ export function Sidebar() {
         <label htmlFor={searchId} className="sr-only">
           {t("search")}
         </label>
-        <input id={searchId} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-9 w-full bg-transparent text-body outline-none" />
+        <input id={searchId} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="h-9 w-full min-w-0 bg-transparent text-body outline-none" />
         {q && (
           <button type="button" onClick={() => setQ("")} aria-label={t("clear")}>
             <X className="size-4 text-muted" />
@@ -139,7 +143,7 @@ export function Sidebar() {
                 </button>
               </h3>
               {!isCollapsed && (
-                <div className="mt-1 grid gap-2">
+                <div className="mt-1 grid grid-cols-1 gap-2">
                   {g.items.map((i) => (
                     <AssignmentCard key={i.id} item={i} />
                   ))}
@@ -165,7 +169,7 @@ export function Sidebar() {
             </button>
           </h3>
           {(filter === "done" || !(collapsed.done ?? true)) && (
-            <div className="mt-1 grid gap-2">
+            <div className="mt-1 grid grid-cols-1 gap-2">
               {done.map((i) => (
                 <AssignmentCard key={i.id} item={i} />
               ))}

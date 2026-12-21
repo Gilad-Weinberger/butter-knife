@@ -1,11 +1,13 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { qk, useActiveSemester, useFeeds } from "@/lib/api-client/queries";
-import { useExtension } from "@/lib/extension/use-extension";
+import { invalidatePlanning } from "@/lib/api-client/queries";
+import { sendSyncConfig } from "@/lib/extension/bridge";
+import { useWebworkReady } from "@/lib/extension/use-webwork-ready";
 import { WEBWORK_SYNC_KEY, syncWebwork } from "@/lib/extension/webwork-sync";
 
-const EVERY_MS = 6 * 60 * 60 * 1000;
+/** At most one sync per 10 minutes from app loads (the extension also syncs every 30 minutes). */
+const EVERY_MS = 10 * 60 * 1000;
 
 function lastSync(): number {
   try {
@@ -17,28 +19,34 @@ function lastSync(): number {
 
 /**
  * Keeps WebWork fresh while the app is open: when the extension is installed and Moodle is
- * connected (submitted tracking), re-reads the WebWork set lists at most every 6 hours, quietly.
- * WebWork has no calendar export, so this (and onboarding) is the only way its deadlines update.
+ * connected (submitted tracking), re-reads the WebWork set lists and scores on app load, at
+ * most every 10 minutes, quietly. It also hands the extension the semester for its own
+ * 30-minute background sync. WebWork has no calendar export, so the extension is the only way
+ * its deadlines and progress update.
  */
 export function WebworkAutoSync() {
-  const ext = useExtension();
-  const semester = useActiveSemester();
-  const feeds = useFeeds();
+  const { ready, installed, semester } = useWebworkReady();
   const qc = useQueryClient();
   const ran = useRef(false);
-  const hasMoodle = feeds.data?.some((f) => f.kind === "moodle_ws" && f.semester === semester && f.status !== "broken" && f.status !== "expired") ?? false;
+  const configured = useRef<string | null>(null);
 
   useEffect(() => {
-    if (ran.current || !ext.installed || !semester || !hasMoodle) return;
+    if (!installed || !semester || configured.current === semester) return;
+    configured.current = semester;
+    void sendSyncConfig(semester);
+  }, [installed, semester]);
+
+  useEffect(() => {
+    if (ran.current || !ready || !semester) return;
     if (Date.now() - lastSync() < EVERY_MS) return;
     // Once per app load; it runs to the end even if this component re-renders or remounts.
     ran.current = true;
     syncWebwork(semester)
       .then((r) => {
-        if (r.status === "ok") void qc.invalidateQueries({ queryKey: qk.items });
+        if (r.status === "ok") invalidatePlanning(qc);
       })
       .catch(() => undefined);
-  }, [ext.installed, semester, hasMoodle, qc]);
+  }, [ready, semester, qc]);
 
   return null;
 }
