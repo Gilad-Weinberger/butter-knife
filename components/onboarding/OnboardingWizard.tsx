@@ -209,7 +209,9 @@ function DoneStep() {
     patch.mutate({ onboarded: true });
   }, [patch]);
   const open = (items.data?.items ?? []).filter((i) => i.status !== "submitted" && !i.removed);
-  const fan = open.slice(0, 3);
+  // Until the items arrive, three blank cards fan out, so the animation starts on first paint.
+  // Cards are keyed by position: the real items then fill them in without replaying it.
+  const fan: Array<(typeof open)[number] | null> = items.isPending ? [null, null, null] : open.slice(0, 3);
   return (
     <OnboardingFrame
       step="done"
@@ -224,15 +226,24 @@ function DoneStep() {
       <div className="relative mx-auto h-44 max-w-sm" aria-hidden={fan.length === 0}>
         {fan.map((i, n) => (
           <div
-            key={i.id}
+            key={n}
             className="card-fan absolute inset-x-6 top-4 rounded-tile bg-paper p-4 shadow-md"
             style={{ "--fan": n - (fan.length - 1) / 2 } as React.CSSProperties}
           >
-            <div className="flex items-center gap-2 text-meta text-muted">
-              {i.course && <CourseDot index={i.course.colorIndex} />}
-              <span dir="ltr">{i.course?.number}</span>
-            </div>
-            <p className="mt-1 line-clamp-2 font-semibold">{i.title}</p>
+            {i ? (
+              <>
+                <div className="flex items-center gap-2 text-meta text-muted">
+                  {i.course && <CourseDot index={i.course.colorIndex} />}
+                  <span dir="ltr">{i.course?.number}</span>
+                </div>
+                <p className="mt-1 line-clamp-2 font-semibold">{i.title}</p>
+              </>
+            ) : (
+              <div aria-hidden className="grid gap-2 py-1">
+                <span className="h-3 w-16 rounded-pill bg-line" />
+                <span className="h-4 w-3/4 rounded-pill bg-line" />
+              </div>
+            )}
           </div>
         ))}
       </div>

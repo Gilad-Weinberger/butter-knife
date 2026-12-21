@@ -1,6 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, Loader2, Puzzle, RotateCcw } from "lucide-react";
+import { Loader2, Play, Puzzle, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -11,8 +11,8 @@ import { useExtension } from "@/lib/extension/use-extension";
 import { syncWebwork, type WebworkSyncResult } from "@/lib/extension/webwork-sync";
 import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
 import { MoodleAutoConnect } from "./MoodleAutoConnect";
-import { MoodleStatusDone } from "./MoodleStatusConnect";
 import { OnboardingFrame } from "./OnboardingFrame";
+import { TaskList, TaskRow, type TaskState } from "./TaskList";
 import { nextStep } from "./steps";
 import { useOnboardingFlow } from "./use-path";
 
@@ -34,13 +34,15 @@ function useStartOnce(when: boolean, fn: () => void) {
 }
 
 /**
- * The "with the extension" path: once the extension is added, everything starts by itself,
- * in order: Moodle (one sign-in) → WebWork (nothing to click) → GR++ (sign in, then Settings →
- * Auto-update). Whatever doesn't connect here gets its manual step next (see steps.ts).
+ * The "with the extension" path. Each step says what it will do; nothing opens until the
+ * student clicks "Start connecting". Then, in order: Moodle (one sign-in) → WebWork (in the
+ * background) → GR++ (sign in, then Settings → Auto-update). Each tab closes by itself and the
+ * extension brings this tab back. Whatever doesn't connect here gets its manual step next (see steps.ts).
  */
 export function ExtensionStep() {
   const t = useTranslations("onboarding.extension");
   const to = useTranslations("onboarding");
+  const tg = useTranslations("onboarding.grpp");
   const router = useRouter();
   const qc = useQueryClient();
   const semester = useActiveSemester();
@@ -53,6 +55,8 @@ export function ExtensionStep() {
   const [moodle, setMoodle] = useState<Attempt>("idle");
   const [webworkRun, setWebwork] = useState<WebworkState>(null);
   const [grpp, setGrpp] = useState<Attempt>("idle");
+  // Nothing opens until the student asks: the tabs then open one after another.
+  const [started, setStarted] = useState(false);
 
   const live = (kind: string) => Boolean(feeds.data?.some((f) => f.kind === kind && f.semester === semester && f.status !== "broken" && f.status !== "expired"));
   const moodleConnected = Boolean(moodleDone) || live("moodle_ws");
@@ -80,7 +84,7 @@ export function ExtensionStep() {
       setWebwork({ status: "failed" });
     }
   };
-  useStartOnce(ready && moodleConnected, () => void runWebwork());
+  useStartOnce(started && ready && moodleConnected, () => void runWebwork());
 
   const next = () => router.push(`/app/onboarding/${nextStep("extension", "with", needs)}`);
   const withoutIt = async () => {
@@ -92,6 +96,31 @@ export function ExtensionStep() {
     skipped.add("grpp");
     await patch.mutateAsync({ prefs: { skippedOnboardingSteps: [...skipped] } }).catch(() => undefined);
   };
+
+  const tm = useTranslations("onboarding.moodle.status");
+  const moodleSummary = moodleDone
+    ? [moodleDone.calendarCreated ? tm("doneCalendar", { count: moodleDone.assignments }) : null, tm("doneSubmitted", { count: moodleDone.submitted })].filter(Boolean).join(" ")
+    : t("alreadyConnected");
+  const moodleState: TaskState = moodleConnected ? "done" : !started || !ready ? "pending" : moodle === "failed" ? "failed" : "active";
+  const webworkState: TaskState =
+    webwork === "running"
+      ? "active"
+      : webwork === null
+        ? "pending"
+        : webwork.status === "ok" || webwork.status === "none"
+          ? "done"
+          : webwork.status === "no-moodle"
+            ? "skipped"
+            : "failed";
+  const grppState: TaskState = grppConnected
+    ? "done"
+    : grppSkipped
+      ? "skipped"
+      : !started || !ready || !webworkFinished
+        ? "pending"
+        : grpp === "failed"
+          ? "failed"
+          : "active";
 
   return (
     <OnboardingFrame
@@ -112,14 +141,14 @@ export function ExtensionStep() {
         )
       }
     >
-      <ol className="grid list-none gap-5">
-        <Item n={1} state={ext.installed ? "done" : "todo"} title={t("installTitle")}>
-          {ext.installed ? (
-            <p className="text-meta text-muted">{t("installed", { version: ext.version ?? "" })}</p>
-          ) : (
-            <>
-              <p className="text-meta">{t("installBody")}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
+      <TaskList>
+        <TaskRow
+          state={ext.installed ? "done" : "active"}
+          title={t("installTitle")}
+          status={ext.installed ? t("installed", { version: ext.version ?? "" }) : t("installBody")}
+          details={
+            ext.installed ? undefined : (
+              <div className="flex flex-wrap items-center gap-3">
                 <a
                   href={EXTENSION_STORE_URL ?? "/app/extension"}
                   target="_blank"
@@ -134,41 +163,74 @@ export function ExtensionStep() {
                   {t("waitingInstall")}
                 </span>
               </div>
-              <p className="mt-2 text-meta text-muted">{t("autoNote")}</p>
-            </>
-          )}
-        </Item>
+            )
+          }
+        />
 
-        <Item n={2} state={moodleConnected ? "done" : moodle === "failed" ? "failed" : "todo"} title={t("moodleTitle")}>
-          {moodleDone ? (
-            <MoodleStatusDone result={moodleDone} />
-          ) : moodleConnected ? (
-            <p className="text-meta text-muted">{t("alreadyConnected")}</p>
-          ) : ready ? (
-            <MoodleAutoConnect semester={semester ?? undefined} autoStart manual={false} onDone={setMoodleDone} onFailed={() => setMoodle("failed")} />
-          ) : (
-            <p className="text-meta text-muted">{t("afterInstall")}</p>
-          )}
-          {moodle === "failed" && !moodleConnected && <p className="mt-1 text-meta text-muted">{t("laterByHand")}</p>}
-        </Item>
+        <TaskRow
+          state={moodleState}
+          title={t("moodleTitle")}
+          status={moodleState === "done" ? moodleSummary : moodleState === "pending" ? t("plan.moodle") : moodleState === "failed" ? t("laterByHand") : undefined}
+          details={
+            moodleState === "active" || moodleState === "failed" ? (
+              <MoodleAutoConnect semester={semester ?? undefined} autoStart compact manual={false} onDone={setMoodleDone} onFailed={() => setMoodle("failed")} />
+            ) : undefined
+          }
+        />
 
-        <Item n={3} state={webwork !== null && webwork !== "running" ? (webwork.status === "ok" || webwork.status === "none" ? "done" : "failed") : "todo"} title={t("webworkTitle")}>
-          <WebworkStatus state={webwork} moodleConnected={moodleConnected} onRetry={runWebwork} />
-        </Item>
+        <TaskRow
+          state={webworkState}
+          title={t("webworkTitle")}
+          status={webworkState === "pending" ? t("plan.webwork") : <WebworkStatus state={webwork} />}
+          extra={
+            webworkState === "failed" ? (
+              <button type="button" onClick={runWebwork} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                <RotateCcw className="size-3.5" aria-hidden />
+                {t("webwork.retry")}
+              </button>
+            ) : undefined
+          }
+        />
 
-        <Item n={4} state={grppConnected ? "done" : grpp === "failed" ? "failed" : "todo"} title={t("grppTitle")}>
-          {grppConnected ? (
-            <p className="text-meta text-muted">{t("grppConnected")}</p>
-          ) : grppSkipped ? (
-            <p className="text-meta text-muted">{t("grppSkipped")}</p>
-          ) : ready ? (
-            <GrppAutoConnect semester={semester} autoStart={webworkFinished} onFailed={() => setGrpp("failed")} onSkip={skipGrpp} />
-          ) : (
-            <p className="text-meta text-muted">{t("afterInstall")}</p>
-          )}
-          {grpp === "failed" && !grppConnected && <p className="mt-1 text-meta text-muted">{t("laterByHand")}</p>}
-        </Item>
-      </ol>
+        <TaskRow
+          last
+          state={grppState}
+          title={t("grppTitle")}
+          status={
+            grppState === "done"
+              ? t("grppConnected")
+              : grppState === "skipped"
+                ? t("grppSkipped")
+                : grppState === "pending"
+                  ? t("plan.grpp")
+                  : grppState === "failed"
+                    ? t("laterByHand")
+                    : undefined
+          }
+          extra={
+            grppState === "pending" ? (
+              <button type="button" onClick={skipGrpp} className="text-meta text-muted underline">
+                {tg("notCs")}
+              </button>
+            ) : undefined
+          }
+          details={
+            grppState === "active" || grppState === "failed" ? (
+              <GrppAutoConnect semester={semester} onFailed={() => setGrpp("failed")} onSkip={skipGrpp} />
+            ) : undefined
+          }
+        />
+      </TaskList>
+
+      {!started && (
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-tile bg-paper p-4">
+          <p className="min-w-48 flex-1 text-meta">{t("startNote")}</p>
+          <Button onClick={() => setStarted(true)} disabled={!ready}>
+            <Play className="size-4" aria-hidden />
+            {t("start")}
+          </Button>
+        </div>
+      )}
 
       {allFinished && (
         <p className="mt-6 rounded-tile bg-paper p-3 text-meta" role="status">
@@ -179,53 +241,17 @@ export function ExtensionStep() {
   );
 }
 
-function Item({ n, state, title, children }: { n: number; state: "todo" | "done" | "failed"; title: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      {state === "done" ? (
-        <CheckCircle2 className="size-7 shrink-0 text-pickle" aria-hidden />
-      ) : state === "failed" ? (
-        <CircleAlert className="size-7 shrink-0 text-overdue-ink" aria-hidden />
-      ) : (
-        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-pill bg-ink text-meta font-bold text-bg">
-          {n}
-        </span>
-      )}
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className="font-semibold">{title}</p>
-        <div className="mt-1">{children}</div>
-      </div>
-    </li>
-  );
-}
-
-function WebworkStatus({ state, moodleConnected, onRetry }: { state: WebworkState; moodleConnected: boolean; onRetry: () => void }) {
+function WebworkStatus({ state }: { state: WebworkState }) {
   const t = useTranslations("onboarding.extension.webwork");
-  if (state !== null && state !== "running") {
-    if (state.status === "ok") return <p className="text-meta text-muted">{t("ok", { sets: state.sets, courses: state.courses })}</p>;
-    if (state.status === "none") return <p className="text-meta text-muted">{t("none")}</p>;
-    if (state.status === "no-moodle") return <p className="text-meta text-muted">{t("noMoodle")}</p>;
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-meta text-overdue-ink">{state.status === "timeout" ? t("timeout") : t("failed")}</p>
-        <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 text-meta font-semibold underline">
-          <RotateCcw className="size-3.5" aria-hidden />
-          {t("retry")}
-        </button>
-      </div>
-    );
-  }
-  if (!moodleConnected) return <p className="text-meta text-muted">{t("afterMoodle")}</p>;
-  return (
-    <p className="inline-flex items-center gap-2 text-meta" role="status">
-      <Loader2 className="size-3.5 animate-spin" aria-hidden />
-      {t("running")}
-    </p>
-  );
+  if (state === null || state === "running") return <>{t("running")}</>;
+  if (state.status === "ok") return <>{t("ok", { sets: state.sets, courses: state.courses })}</>;
+  if (state.status === "none") return <>{t("none")}</>;
+  if (state.status === "no-moodle") return <>{t("noMoodle")}</>;
+  return <>{state.status === "timeout" ? t("timeout") : t("failed")}</>;
 }
 
 /** GR++ through the extension: GR++ opens by itself; the student signs in and opens Settings → Auto-update. */
-function GrppAutoConnect({ semester, autoStart, onFailed, onSkip }: { semester: string | null; autoStart: boolean; onFailed: () => void; onSkip: () => void }) {
+function GrppAutoConnect({ semester, onFailed, onSkip }: { semester: string | null; onFailed: () => void; onSkip: () => void }) {
   const t = useTranslations("onboarding.extension.grpp");
   const tg = useTranslations("onboarding.grpp");
   const create = useCreateFeed();
@@ -260,7 +286,7 @@ function GrppAutoConnect({ semester, autoStart, onFailed, onSkip }: { semester: 
       fail(e instanceof ExtensionError && e.code === "bad_request" ? tg("errors.oldExtension") : tg("errors.auth"));
     }
   };
-  useStartOnce(autoStart, () => void run());
+  useStartOnce(true, () => void run());
 
   return (
     <div className="grid gap-2">
@@ -268,12 +294,10 @@ function GrppAutoConnect({ semester, autoStart, onFailed, onSkip }: { semester: 
       <div className="flex flex-wrap items-center gap-3">
         {phase === "idle" ? (
           <>
-            {autoStart && (
-              <Button variant="ghost" onClick={run}>
-                <RotateCcw className="size-4" aria-hidden />
-                {t("retry")}
-              </Button>
-            )}
+            <Button variant="ghost" onClick={run}>
+              <RotateCcw className="size-4" aria-hidden />
+              {t("retry")}
+            </Button>
             <button type="button" onClick={onSkip} className="text-meta text-muted underline">
               {tg("notCs")}
             </button>
@@ -299,7 +323,6 @@ function GrppAutoConnect({ semester, autoStart, onFailed, onSkip }: { semester: 
           </>
         )}
       </div>
-      {!autoStart && <p className="text-meta text-muted">{t("waitingTurn")}</p>}
       {error && (
         <p role="alert" className="rounded-tile bg-overdue-tint p-3 text-meta text-overdue-ink">
           {error}

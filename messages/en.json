@@ -252,7 +252,7 @@
     },
     "extension": {
       "title": "Add the extension",
-      "sub": "Add the extension and it connects Moodle, WebWork and GR++ for you, one after the other. You only sign in where it asks.",
+      "sub": "The extension connects Moodle, WebWork and GR++ for you. Add it, then start when you're ready.",
       "installTitle": "Add the Cheesefork++ extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
@@ -262,13 +262,11 @@
       "alreadyConnected": "Moodle is already connected.",
       "without": "Continue without the extension",
       "finishLater": "Finish the rest later",
-      "afterInstall": "Available once the extension is added.",
       "webworkTitle": "WebWork",
       "grppTitle": "GR++ (Computer Science)",
       "grppConnected": "GR++ is connected.",
       "grppSkipped": "Skipped. You can connect GR++ later in Settings.",
       "webwork": {
-        "afterMoodle": "Starts on its own once Moodle is connected.",
         "running": "Looking for WebWork in your Moodle courses…",
         "ok": "{sets, plural, =0 {Connected. No sets yet} one {# set} other {# sets}} from {courses, plural, one {# course} other {# courses}}.",
         "none": "No WebWork in your Moodle courses this semester. Nothing to do.",
@@ -280,10 +278,22 @@
       "grpp": {
         "body": "GR++ opens in a new tab: sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
         "connecting": "Connecting GR++…",
-        "retry": "Try again",
-        "waitingTurn": "Starts on its own after WebWork."
+        "retry": "Try again"
       },
-      "autoNote": "Once it's added, everything starts on its own: Moodle first, then WebWork, then GR++.",
+      "plan": {
+        "moodle": "Opens Moodle in a new tab. Sign in, and it closes by itself and brings you back here.",
+        "webwork": "Read in the background, with no tab, once Moodle is connected.",
+        "grpp": "Opens GR++ in a new tab. Sign in and go to Settings → Auto-update, and it closes by itself and brings you back here."
+      },
+      "startNote": "Tabs open one at a time, only after you click. Each closes by itself when it's done.",
+      "start": "Start connecting",
+      "state": {
+        "pending": "Waiting",
+        "active": "In progress",
+        "done": "Done",
+        "failed": "Didn't work",
+        "skipped": "Skipped"
+      },
       "laterByHand": "We'll help you connect it by hand in the next step.",
       "summary": {
         "moodle": "Moodle",
@@ -335,6 +345,12 @@
       "cheesefork": "from CheeseFork",
       "grpp": "from GR++",
       "manual": "added by you"
+    },
+    "sourceShort": {
+      "moodle": "Moodle",
+      "cheesefork": "CheeseFork",
+      "grpp": "GR++",
+      "manual": "Added"
     }
   },
   "status": {

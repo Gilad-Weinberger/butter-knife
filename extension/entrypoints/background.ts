@@ -34,6 +34,8 @@ interface Attempt {
   launchUrl: string;
   startedAt: number;
   relaunches: number;
+  /** The Cheesefork++ tab that asked: it comes back to the front when the sign-in tab closes. */
+  returnTo?: { tabId: number; windowId: number };
   result: { state: "link"; link: string } | { state: "data"; data: unknown } | { state: "closed" } | null;
 }
 
@@ -61,8 +63,27 @@ async function dropAttempt(id: string, attempt: Attempt): Promise<void> {
   await browser.storage.session.remove([attemptKey(id), tabKey(attempt.tabId)]);
 }
 
-async function closeTab(tabId: number): Promise<void> {
+type Sender = Parameters<Parameters<typeof browser.runtime.onMessageExternal.addListener>[0]>[1];
+
+function returnTarget(sender: Sender): Attempt["returnTo"] {
+  const tab = sender.tab;
+  return tab?.id !== undefined && tab.windowId !== undefined ? { tabId: tab.id, windowId: tab.windowId } : undefined;
+}
+
+/**
+ * Closes the tab an attempt opened. The Cheesefork++ tab is brought to the front first, so
+ * Chrome doesn't fall back to whichever tab sits next to the closed one.
+ */
+async function closeTab(tabId: number, returnTo?: Attempt["returnTo"]): Promise<void> {
   if (tabId < 0) return;
+  if (returnTo) {
+    try {
+      await browser.tabs.update(returnTo.tabId, { active: true });
+      await browser.windows.update(returnTo.windowId, { focused: true });
+    } catch {
+      // the Cheesefork++ tab is gone: let Chrome pick
+    }
+  }
   try {
     await browser.tabs.remove(tabId);
   } catch {
@@ -123,7 +144,7 @@ async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCo
   return { courses: [...byCourse.values()], opened: tools.length, withSets };
 }
 
-async function handle(req: Request): Promise<Response> {
+async function handle(req: Request, sender: Sender): Promise<Response> {
   switch (req.type) {
     case "ping":
       return { ok: true, version: browser.runtime.getManifest().version };
@@ -131,19 +152,21 @@ async function handle(req: Request): Promise<Response> {
     case "capture.start": {
       const launch = parseLaunchUrl(req.launchUrl, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
       if (!launch) return { ok: false, error: "bad_launch_url" };
-      const tab = await browser.tabs.create({ url: launch.toString(), active: true });
+      const returnTo = returnTarget(sender);
+      const tab = await browser.tabs.create({ url: launch.toString(), active: true, openerTabId: returnTo?.tabId });
       if (tab.id === undefined) return { ok: false, error: "internal" };
       const id = crypto.randomUUID();
-      await saveAttempt(id, { kind: "moodle", tabId: tab.id, launchUrl: launch.toString(), startedAt: Date.now(), relaunches: 0, result: null });
+      await saveAttempt(id, { kind: "moodle", tabId: tab.id, launchUrl: launch.toString(), startedAt: Date.now(), relaunches: 0, returnTo, result: null });
       return { ok: true, attemptId: id };
     }
 
     case "grpp.start": {
       // The student signs in to GR++ and opens Settings → Auto-update; grpp.content.ts reports the link.
-      const tab = await browser.tabs.create({ url: GRPP_HOME, active: true });
+      const returnTo = returnTarget(sender);
+      const tab = await browser.tabs.create({ url: GRPP_HOME, active: true, openerTabId: returnTo?.tabId });
       if (tab.id === undefined) return { ok: false, error: "internal" };
       const id = crypto.randomUUID();
-      await saveAttempt(id, { kind: "grpp", tabId: tab.id, launchUrl: GRPP_HOME, startedAt: Date.now(), relaunches: 0, result: null });
+      await saveAttempt(id, { kind: "grpp", tabId: tab.id, launchUrl: GRPP_HOME, startedAt: Date.now(), relaunches: 0, returnTo, result: null });
       return { ok: true, attemptId: id };
     }
 
@@ -167,7 +190,7 @@ async function handle(req: Request): Promise<Response> {
         result = attempt.result;
       } else if (isExpired(attempt.startedAt)) {
         result = { state: "timeout" };
-        await closeTab(attempt.tabId);
+        await closeTab(attempt.tabId, attempt.returnTo);
       } else {
         return { ok: true, state: "pending" };
       }
@@ -180,7 +203,7 @@ async function handle(req: Request): Promise<Response> {
       const attempt = await getAttempt(req.attemptId);
       if (attempt) {
         await dropAttempt(req.attemptId, attempt);
-        if (!attempt.result) await closeTab(attempt.tabId);
+        if (!attempt.result) await closeTab(attempt.tabId, attempt.returnTo);
       }
       return { ok: true, state: "closed" };
     }
@@ -201,7 +224,7 @@ export default defineBackground(() => {
       sendResponse({ ok: false, error: "bad_request" } satisfies Response);
       return false;
     }
-    handle(req)
+    handle(req, sender)
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false, error: "internal" } satisfies Response));
     return true; // the answer comes asynchronously
@@ -217,7 +240,7 @@ export default defineBackground(() => {
         const found = await attemptForTab(details.tabId);
         if (!found || found.attempt.result) return;
         await saveAttempt(found.id, { ...found.attempt, result: { state: "link", link } });
-        await closeTab(details.tabId);
+        await closeTab(details.tabId, found.attempt.returnTo);
       })();
       return undefined;
     },
@@ -239,7 +262,7 @@ export default defineBackground(() => {
       const found = await attemptForTab(tabId);
       if (!found || found.attempt.result || found.attempt.kind !== "grpp") return;
       await saveAttempt(found.id, { ...found.attempt, result: { state: "link", link } });
-      await closeTab(tabId);
+      await closeTab(tabId, found.attempt.returnTo);
     })();
     return undefined;
   });

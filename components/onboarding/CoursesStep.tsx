@@ -1,20 +1,27 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { useActiveSemester, useEnrollments, usePutEnrollments } from "@/lib/api-client/queries";
+import { itemsQuery, useActiveSemester, useEnrollments, usePutEnrollments } from "@/lib/api-client/queries";
 import { CourseListEditor, type DraftCourse } from "./CourseListEditor";
 import { OnboardingFrame } from "./OnboardingFrame";
 
 export function CoursesStep() {
   const t = useTranslations("onboarding");
   const router = useRouter();
+  const qc = useQueryClient();
   const semester = useActiveSemester();
   const enrollments = useEnrollments(semester);
   const put = usePutEnrollments();
   const [draft, setDraft] = useState<DraftCourse[] | null>(null);
   const [error, setError] = useState(false);
+
+  // The "done" step fans out the first open items: have them ready before it opens.
+  useEffect(() => {
+    void qc.prefetchQuery(itemsQuery);
+  }, [qc]);
 
   const current: DraftCourse[] =
     draft ?? (enrollments.data ?? []).map((e) => ({ course: e.course, colorIndex: e.colorIndex, source: e.source, on: !e.hidden }));
@@ -27,6 +34,8 @@ export function CoursesStep() {
         semester,
         courses: current.filter((d) => d.on).map((d) => ({ courseId: d.course.id, hidden: false })),
       });
+      // Saving marks the items stale: refetch now (without hidden courses), not when "done" mounts.
+      void qc.prefetchQuery(itemsQuery);
       router.push("/app/onboarding/done");
     } catch {
       setError(true);
@@ -36,6 +45,7 @@ export function CoursesStep() {
   return (
     <OnboardingFrame
       step="courses"
+      wide
       title={t("coursesTitle")}
       subtitle={t("coursesSub")}
       footer={

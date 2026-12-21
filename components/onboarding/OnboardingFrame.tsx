@@ -13,19 +13,22 @@ export function OnboardingFrame({
   subtitle,
   children,
   footer,
+  wide = false,
 }: {
   step: OnboardingStepId;
   title: string;
   subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** A wider card, for grids (the courses step). */
+  wide?: boolean;
 }) {
   const t = useTranslations("onboarding");
   const { path, needs } = useOnboardingFlow();
   const { index, total, list } = progressOf(step, path, needs);
   const back = prevStep(step, path, needs);
   return (
-    <section aria-labelledby="ob-title" className="mx-auto my-6 w-full max-w-xl self-start rounded-card bg-surface p-6 shadow-md sm:p-8">
+    <section aria-labelledby="ob-title" className={`mx-auto my-6 w-full ${wide ? "max-w-2xl" : "max-w-xl"} self-start rounded-card bg-surface p-6 shadow-md sm:p-8`}>
       <div className="flex items-center gap-3">
         {back && step !== "done" ? (
           <Link href={`/app/onboarding/${back}`} className="grid size-9 place-items-center rounded-pill bg-paper" aria-label={t("back")}>

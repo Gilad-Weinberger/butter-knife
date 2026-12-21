@@ -249,7 +249,7 @@ body {
 .card-fan {
   transform: rotate(calc(var(--fan) * 6deg)) translateX(calc(var(--fan) * 28px));
   animation: card-fan-in var(--dur-slow) var(--ease-spring) both;
-  animation-delay: calc((var(--fan) + 1) * 90ms);
+  animation-delay: calc((var(--fan) + 1) * 60ms);
 }
 @keyframes card-fan-in {
   from {

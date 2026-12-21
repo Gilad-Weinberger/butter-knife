@@ -1,5 +1,5 @@
 "use client";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { CourseSchema, EnrollmentSchema, type Course, type Enrollment, type PutEnrollments } from "@/shared/contracts/courses";
 import { CreatedFeedSchema, FeedPreviewSchema, FeedSchema, type CreatedFeed, type Feed, type FeedInput, type FeedPreview } from "@/shared/contracts/feeds";
@@ -98,9 +98,15 @@ export function usePatchMe() {
 
 // --- items ---------------------------------------------------------------
 
+/** The items query, also for prefetching it before a page needs it. */
+export const itemsQuery = queryOptions({
+  queryKey: qk.items,
+  queryFn: ({ signal }) => api<ItemsData>("/api/v1/assignments", ItemsResponse, { signal }),
+});
+
 export function useItems() {
   const guest = useGuest();
-  return useQuery({ queryKey: qk.items, queryFn: ({ signal }) => api<ItemsData>("/api/v1/assignments", ItemsResponse, { signal }), enabled: !guest });
+  return useQuery({ ...itemsQuery, enabled: !guest });
 }
 
 export function useItem(kind: ItemKind, id: string | null) {

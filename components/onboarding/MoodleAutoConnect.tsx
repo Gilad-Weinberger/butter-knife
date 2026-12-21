@@ -23,6 +23,7 @@ export function MoodleAutoConnect({
   onFailed,
   autoStart = false,
   manual = true,
+  compact = false,
 }: {
   semester: string | undefined;
   onDone: (result: MoodleStatusFinish) => void;
@@ -33,6 +34,8 @@ export function MoodleAutoConnect({
   autoStart?: boolean;
   /** Offer "connect by hand" right here (off when a later step handles it). */
   manual?: boolean;
+  /** Inside a task row: the row already says what happens, so no intro paragraph. */
+  compact?: boolean;
 }) {
   const t = useTranslations("onboarding.moodle.auto");
   const to = useTranslations("onboarding");
@@ -43,7 +46,6 @@ export function MoodleAutoConnect({
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
-
 
   const errorText = (e: unknown) => {
     if (e instanceof ExtensionError) return e.code === "not_installed" ? t("errors.notInstalled") : t("errors.extension");
@@ -95,8 +97,8 @@ export function MoodleAutoConnect({
   if (phase === "manual") return <MoodleStatusConnect semester={semester} onDone={onDone} onFallback={onFallback} />;
 
   return (
-    <div className="grid gap-4">
-      <p>{t("body")}</p>
+    <div className={compact ? "grid gap-3" : "grid gap-4"}>
+      {!compact && <p>{t("body")}</p>}
       <div className="flex flex-wrap items-center gap-3">
         {phase === "signing-in" || phase === "connecting" ? (
           <>
