@@ -47,6 +47,15 @@ export default defineConfig({
       externally_connectable: { matches: [...new Set(origins.map(toMatchPattern))] },
     };
   },
+  hooks: {
+    // Development only: the GR++ page script also runs on the fixture GR++ pages (/grpp/…).
+    "build:manifestGenerated": (wxt, manifest) => {
+      if (wxt.config.mode !== "development") return;
+      for (const cs of manifest.content_scripts ?? []) {
+        if (cs.matches?.some((m) => m.startsWith("https://grades.cs.technion.ac.il/"))) cs.matches.push("http://localhost/grpp/*");
+      }
+    },
+  },
   vite: (env) => ({
     define: {
       __CFPP_ORIGINS__: JSON.stringify(settings(env.mode).origins),

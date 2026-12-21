@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTEMPT_TTL_MS, isExpired, parseLaunchUrl, parseRequest, shouldRelaunch, tokenLinkFromHeaders } from "../lib/capture";
+import { ATTEMPT_TTL_MS, findGrppLink, isExpired, parseGrppLink, parseLaunchUrl, parseRequest, shouldRelaunch, tokenLinkFromHeaders } from "../lib/capture";
 import { appOrigins, toMatchPattern } from "../lib/config";
 
 const PASSPORT = "0123456789abcdef0123456789abcdef";
@@ -85,5 +85,27 @@ describe("config", () => {
     expect(appOrigins(undefined)).toEqual(["http://localhost:3000", "http://localhost:3100"]);
     expect(appOrigins("https://cfpp.example/, https://cfpp.example")).toEqual(["https://cfpp.example"]);
     expect(toMatchPattern("http://localhost:3100")).toBe("http://localhost/*");
+  });
+});
+
+describe("GR++ link", () => {
+  const strict = { allowFixture: false };
+  const LINK = "https://grades.cs.technion.ac.il/cal/123456789/s3cr%40t";
+  it("accepts only a GR++ calendar link", () => {
+    expect(parseGrppLink(LINK, strict)).toBe(LINK);
+    expect(parseGrppLink(` ${LINK}/ `, strict)).toBe(`${LINK}/`);
+    expect(parseGrppLink("https://grades.cs.technion.ac.il/settings", strict)).toBeNull();
+    expect(parseGrppLink("https://evil.example/cal/1/2", strict)).toBeNull();
+    expect(parseGrppLink("http://grades.cs.technion.ac.il/cal/1/2", strict)).toBeNull();
+    expect(parseGrppLink("http://localhost:4010/cal/fixture/secret", strict)).toBeNull();
+    expect(parseGrppLink("http://localhost:4010/cal/fixture/secret", { allowFixture: true })).not.toBeNull();
+  });
+  it("finds the link in page text, HTML or field values", () => {
+    expect(findGrppLink(["Settings", `<input value="${LINK}">`], strict)).toBe(LINK);
+    expect(findGrppLink([`Your calendar: ${LINK} (keep it private)`], strict)).toBe(LINK);
+    expect(findGrppLink(["no link here", "https://grades.cs.technion.ac.il/cal/only"], strict)).toBeNull();
+  });
+  it("parses the start message", () => {
+    expect(parseRequest({ type: "grpp.start" })).toEqual({ type: "grpp.start" });
   });
 });

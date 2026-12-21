@@ -9,7 +9,7 @@ export function generateStaticParams() {
 
 /**
  * Onboarding (PRD §5.3 Flow A): language → semester → CheeseFork → method, then
- * "with" the extension (extension) or "without" it (moodle) → courses → done. See steps.ts.
+ * "with" the extension (one step: Moodle + WebWork + GR++) or "without" it (moodle) → courses → done. See steps.ts.
  */
 export default function OnboardingPage({ params }: PageProps<"/[locale]/app/onboarding/[step]">) {
   // params are read inside Suspense so navigating between steps stays instant.

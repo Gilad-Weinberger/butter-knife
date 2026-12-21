@@ -97,7 +97,7 @@ export async function detectExtension(): Promise<string | null> {
   return hit?.version ?? null;
 }
 
-export type CaptureOutcome = { kind: "link"; link: string } | { kind: "timeout" } | { kind: "closed" };
+export type CaptureOutcome = { kind: "link"; link: string } | { kind: "data"; data: unknown } | { kind: "timeout" } | { kind: "closed" };
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -112,28 +112,52 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     );
   });
 
-/**
- * Opens the Moodle sign-in link in a new tab through the extension and waits until the
- * extension reads the moodlemobile:// link (the student signs in), the tab is closed, or the
- * attempt times out. Aborting closes the tab.
- */
-export async function captureMoodleToken(launchUrl: string, signal?: AbortSignal): Promise<CaptureOutcome> {
+/** Starts an attempt on the installed extension, then polls until it has a result. Aborting closes its tab. */
+async function runAttempt(start: unknown, signal?: AbortSignal): Promise<CaptureOutcome> {
   if (!activeId) await detectExtension();
   const id = activeId;
   if (!id) throw new ExtensionError("not_installed");
-  const { attemptId } = await call<{ attemptId: string }>(id, { type: "capture.start", launchUrl });
+  const { attemptId } = await call<{ attemptId: string }>(id, start);
   const cancel = () => void call(id, { type: "capture.cancel", attemptId }).catch(() => undefined);
   signal?.addEventListener("abort", cancel, { once: true });
   try {
     for (;;) {
       await sleep(POLL_EVERY_MS, signal);
-      const r = await call<{ state: string; link?: string }>(id, { type: "capture.poll", attemptId });
+      const r = await call<{ state: string; link?: string; data?: unknown }>(id, { type: "capture.poll", attemptId });
       if (r.state === "pending") continue;
       if (r.state === "link" && typeof r.link === "string") return { kind: "link", link: r.link };
+      if (r.state === "data") return { kind: "data", data: r.data };
       if (r.state === "timeout") return { kind: "timeout" };
       return { kind: "closed" };
     }
   } finally {
     signal?.removeEventListener("abort", cancel);
   }
+}
+
+/**
+ * Opens the Moodle sign-in link in a new tab through the extension and waits until the
+ * extension reads the moodlemobile:// link (the student signs in), the tab is closed, or the
+ * attempt times out. Aborting closes the tab.
+ */
+export function captureMoodleToken(launchUrl: string, signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "capture.start", launchUrl }, signal);
+}
+
+/**
+ * Opens GR++ in a new tab through the extension. The student signs in and opens Settings →
+ * Auto-update; the extension reads the calendar link at the bottom of that page and closes the
+ * tab. Needs extension 0.2.0 or later (older ones answer bad_request).
+ */
+export function captureGrppLink(signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "grpp.start" }, signal);
+}
+
+/**
+ * Has the extension open each Moodle LTI activity with the student's own session and read
+ * WebWork's set lists. Resolves with the sets per course (nothing is kept by the extension).
+ * Needs extension 0.2.0 or later.
+ */
+export function fetchWebworkSets(tools: ReadonlyArray<{ launchUrl: string; courseNumber: string; courseName: string }>, signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "webwork.start", tools }, signal);
 }

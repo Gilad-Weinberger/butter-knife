@@ -1,21 +1,18 @@
 "use client";
-import { Check, CheckCircle2, Laptop, Loader2, Puzzle } from "lucide-react";
+import { Check, Laptop, Puzzle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/Button";
 import { CourseDot } from "@/components/ui/CourseDot";
-import { useActiveSemester, useFeeds, useItems, useMe, usePatchMe, useSemesters } from "@/lib/api-client/queries";
-import { EXTENSION_STORE_URL, canUseExtension } from "@/lib/extension/bridge";
-import { useExtension } from "@/lib/extension/use-extension";
-import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
+import { useActiveSemester, useItems, useMe, usePatchMe, useSemesters } from "@/lib/api-client/queries";
+import { canUseExtension } from "@/lib/extension/bridge";
 import { CoursesStep } from "./CoursesStep";
+import { ExtensionStep } from "./ExtensionStep";
 import { FeedStep } from "./FeedStep";
-import { MoodleAutoConnect } from "./MoodleAutoConnect";
-import { MoodleStatusDone } from "./MoodleStatusConnect";
+import { GrppStep } from "./GrppStep";
 import { OnboardingFrame } from "./OnboardingFrame";
 import { nextStep, type OnboardingPath, type OnboardingStepId } from "./steps";
-import { useSkip } from "./use-skip";
 
 export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
   switch (step) {
@@ -29,6 +26,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
       return <MethodStep />;
     case "extension":
       return <ExtensionStep />;
+    case "grpp":
+      return <GrppStep />;
     case "moodle":
       return <FeedStep kind="moodle" step="moodle" />;
     case "courses":
@@ -196,106 +195,6 @@ function MethodStep() {
       </div>
       {!supported && <p className="mt-3 text-meta text-muted">{t("unsupported")}</p>}
     </OnboardingFrame>
-  );
-}
-
-/** "With" path: add the extension, then connect Moodle with one sign-in. */
-function ExtensionStep() {
-  const t = useTranslations("onboarding.extension");
-  const to = useTranslations("onboarding");
-  const router = useRouter();
-  const semester = useActiveSemester();
-  const feeds = useFeeds();
-  const patch = usePatchMe();
-  const skip = useSkip("extension");
-  const ext = useExtension(2000);
-  const [done, setDone] = useState<MoodleStatusFinish | null>(null);
-  const connected = feeds.data?.some((f) => f.kind === "moodle_ws" && f.semester === semester && f.status !== "broken" && f.status !== "expired");
-  const next = () => router.push(`/app/onboarding/${nextStep("extension", "with")}`);
-  const withoutIt = async () => {
-    await patch.mutateAsync({ prefs: { onboardingPath: "without" } }).catch(() => undefined);
-    router.push("/app/onboarding/moodle");
-  };
-  return (
-    <OnboardingFrame
-      step="extension"
-      title={t("title")}
-      subtitle={t("sub")}
-      footer={
-        <>
-          {done || connected ? (
-            <Button onClick={next}>{to("continue")}</Button>
-          ) : (
-            <>
-              <Button variant="ghost" onClick={withoutIt} disabled={patch.isPending}>
-                {t("without")}
-              </Button>
-              <Button variant="ghost" onClick={skip}>
-                {to("skipForNow")}
-              </Button>
-            </>
-          )}
-        </>
-      }
-    >
-      <ol className="grid list-none gap-5">
-        <li className="flex gap-3">
-          <StepBadge n={1} done={ext.installed === true} />
-          <div className="min-w-0 flex-1 pt-0.5">
-            <p className="font-semibold">{t("installTitle")}</p>
-            {ext.installed ? (
-              <p className="mt-1 text-meta text-muted">{t("installed", { version: ext.version ?? "" })}</p>
-            ) : (
-              <>
-                <p className="mt-1 text-meta">{t("installBody")}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <a
-                    href={EXTENSION_STORE_URL ?? "/app/extension"}
-                    target="_blank"
-                    rel={EXTENSION_STORE_URL ? "noopener noreferrer" : "noopener"}
-                    className="inline-flex h-10 items-center gap-2 rounded-pill bg-ink px-5 font-semibold text-bg outline-none hover:opacity-90 focus-visible:shadow-(--focus-ring)"
-                  >
-                    <Puzzle className="size-4" aria-hidden />
-                    {t("get")}
-                  </a>
-                  <span className="inline-flex items-center gap-2 text-meta text-muted" role="status">
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                    {t("waitingInstall")}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </li>
-        <li className="flex gap-3">
-          <StepBadge n={2} done={Boolean(done || connected)} />
-          <div className="min-w-0 flex-1 pt-0.5">
-            <p className="font-semibold">{t("moodleTitle")}</p>
-            <div className="mt-2">
-              {done ? (
-                <MoodleStatusDone result={done} />
-              ) : connected ? (
-                <p className="text-meta text-muted">{t("alreadyConnected")}</p>
-              ) : ext.installed ? (
-                <MoodleAutoConnect semester={semester ?? undefined} onDone={setDone} onFallback={withoutIt} />
-              ) : (
-                <p className="text-meta text-muted">{t("moodleAfterInstall")}</p>
-              )}
-            </div>
-          </div>
-        </li>
-      </ol>
-    </OnboardingFrame>
-  );
-}
-
-function StepBadge({ n, done }: { n: number; done: boolean }) {
-  return done ? (
-    <CheckCircle2 className="size-7 shrink-0 text-pickle" aria-hidden />
-  ) : (
-    <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-pill bg-ink text-meta font-bold text-bg">
-      {n}
-    </span>
   );
 }
 

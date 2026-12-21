@@ -192,7 +192,7 @@ function Feeds() {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {bad || f.status === "degraded" ? (
-                    <Link href={`/app/onboarding/${f.kind === "cheesefork" ? "cheesefork" : "moodle"}`} className="rounded-pill bg-ink px-4 py-1.5 text-meta font-semibold text-bg">
+                    <Link href={`/app/onboarding/${f.kind === "cheesefork" ? "cheesefork" : f.kind === "grpp" ? "grpp" : "moodle"}`} className="rounded-pill bg-ink px-4 py-1.5 text-meta font-semibold text-bg">
                       {t("reconnect")}
                     </Link>
                   ) : null}
@@ -232,6 +232,9 @@ function Feeds() {
         </Link>
         <Link href="/app/onboarding/cheesefork" className="rounded-pill bg-paper px-4 py-1.5 text-meta font-semibold">
           {t("addCheesefork")}
+        </Link>
+        <Link href="/app/onboarding/grpp" className="rounded-pill bg-paper px-4 py-1.5 text-meta font-semibold">
+          {t("addGrpp")}
         </Link>
       </div>
     </Section>

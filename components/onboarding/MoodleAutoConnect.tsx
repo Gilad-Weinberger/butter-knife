@@ -20,10 +20,19 @@ export function MoodleAutoConnect({
   semester,
   onDone,
   onFallback,
+  onFailed,
+  autoStart = false,
+  manual = true,
 }: {
   semester: string | undefined;
   onDone: (result: MoodleStatusFinish) => void;
   onFallback?: () => void;
+  /** Called when an attempt fails (timeout, closed tab, Moodle or extension error). */
+  onFailed?: () => void;
+  /** Open the Moodle sign-in as soon as this shows. */
+  autoStart?: boolean;
+  /** Offer "connect by hand" right here (off when a later step handles it). */
+  manual?: boolean;
 }) {
   const t = useTranslations("onboarding.moodle.auto");
   const to = useTranslations("onboarding");
@@ -34,6 +43,7 @@ export function MoodleAutoConnect({
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
+
 
   const errorText = (e: unknown) => {
     if (e instanceof ExtensionError) return e.code === "not_installed" ? t("errors.notInstalled") : t("errors.extension");
@@ -56,6 +66,7 @@ export function MoodleAutoConnect({
       if (outcome.kind !== "link") {
         setError(outcome.kind === "timeout" ? t("errors.timeout") : t("errors.closed"));
         setPhase("error");
+        onFailed?.();
         return;
       }
       setPhase("connecting");
@@ -64,8 +75,22 @@ export function MoodleAutoConnect({
       if (ctrl.signal.aborted) return;
       setError(errorText(e));
       setPhase("error");
+      onFailed?.();
     }
   };
+
+  // Auto start once. The timer makes it survive React's development double mount (the first
+  // mount's timer is cleared before it fires).
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoStart || started.current) return;
+    const t = setTimeout(() => {
+      started.current = true;
+      void run();
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
 
   if (phase === "manual") return <MoodleStatusConnect semester={semester} onDone={onDone} onFallback={onFallback} />;
 
@@ -109,9 +134,11 @@ export function MoodleAutoConnect({
       {error && (
         <div role="alert" className="grid gap-2 rounded-tile bg-overdue-tint p-3 text-overdue-ink">
           <p>{error}</p>
-          <button type="button" onClick={() => setPhase("manual")} className="justify-self-start text-meta underline">
-            {t("manual")}
-          </button>
+          {manual && (
+            <button type="button" onClick={() => setPhase("manual")} className="justify-self-start text-meta underline">
+              {t("manual")}
+            </button>
+          )}
         </div>
       )}
     </div>

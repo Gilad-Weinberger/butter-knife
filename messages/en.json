@@ -187,7 +187,7 @@
         "s2tip": "Tick <b>Preserve log</b> (a small checkbox near the top of the panel). If you don't see Network, click <b>»</b> to find it."
       },
       "auto": {
-        "body": "Click below and sign in to Moodle as usual in the tab that opens. The extension catches what we need and closes the tab. Nothing to copy.",
+        "body": "Click below and sign in to Moodle as usual in the tab that opens. The extension catches what we need and closes the tab. Nothing to copy. (If you're already signed in to Moodle, the tab opens and closes right away. That's fine.)",
         "start": "Sign in to Moodle",
         "retry": "Try again",
         "waiting": "Waiting for you to sign in…",
@@ -241,7 +241,7 @@
       "unsupported": "The extension works in Chrome or Edge on a computer. Here you can connect without it.",
       "with": {
         "title": "With the Cheesefork++ extension",
-        "body": "Add our Chrome extension and sign in to Moodle once. It connects your deadlines and what you've submitted for you, with nothing to copy.",
+        "body": "Add our Chrome extension and sign in once to Moodle and once to GR++. It connects Moodle (deadlines and what you've submitted), WebWork and GR++ for you, with nothing to copy.",
         "data": "We keep an encrypted Moodle access key. The extension itself keeps nothing."
       },
       "without": {
@@ -252,16 +252,75 @@
     },
     "extension": {
       "title": "Add the extension",
-      "sub": "Two steps: add the extension, then sign in to Moodle once.",
+      "sub": "Add the extension and it connects Moodle, WebWork and GR++ for you, one after the other. You only sign in where it asks.",
       "installTitle": "Add the Cheesefork++ extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
       "waitingInstall": "Waiting for the extension…",
       "installed": "Extension added (version {version}).",
       "moodleTitle": "Connect Moodle",
-      "moodleAfterInstall": "Available once the extension is added.",
       "alreadyConnected": "Moodle is already connected.",
-      "without": "Continue without the extension"
+      "without": "Continue without the extension",
+      "finishLater": "Finish the rest later",
+      "afterInstall": "Available once the extension is added.",
+      "webworkTitle": "WebWork",
+      "grppTitle": "GR++ (Computer Science)",
+      "grppConnected": "GR++ is connected.",
+      "grppSkipped": "Skipped. You can connect GR++ later in Settings.",
+      "webwork": {
+        "afterMoodle": "Starts on its own once Moodle is connected.",
+        "running": "Looking for WebWork in your Moodle courses…",
+        "ok": "{sets, plural, =0 {Connected. No sets yet} one {# set} other {# sets}} from {courses, plural, one {# course} other {# courses}}.",
+        "none": "No WebWork in your Moodle courses this semester. Nothing to do.",
+        "noMoodle": "Connect Moodle first.",
+        "timeout": "WebWork took too long to answer.",
+        "failed": "We couldn't read WebWork. If the extension was just updated, reload it in chrome://extensions.",
+        "retry": "Try again"
+      },
+      "grpp": {
+        "body": "GR++ opens in a new tab: sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
+        "connecting": "Connecting GR++…",
+        "retry": "Try again",
+        "waitingTurn": "Starts on its own after WebWork."
+      },
+      "autoNote": "Once it's added, everything starts on its own: Moodle first, then WebWork, then GR++.",
+      "laterByHand": "We'll help you connect it by hand in the next step.",
+      "summary": {
+        "moodle": "Moodle",
+        "grpp": "GR++",
+        "next": "Next, we'll connect by hand what didn't work here: {items}.",
+        "all": "All set. Everything the extension could connect is connected."
+      }
+    },
+    "grpp": {
+      "title": "Connect GR++",
+      "sub": "Homework deadlines from grades.cs, for Computer Science courses.",
+      "s1": "Sign in to GR++.",
+      "open": "Open GR++",
+      "uid": "GR++ user ID",
+      "password": "GR++ calendar password",
+      "passwordHint": "The calendar password from GR++, not your Technion password.",
+      "link": "GR++ calendar link",
+      "linkHint": "A GR++ calendar link looks like https://grades.cs.technion.ac.il/cal/…",
+      "useLink": "Paste the calendar link instead",
+      "useFields": "No link? Type your user ID and calendar password instead",
+      "privacy": "We keep the calendar link encrypted and show only a masked version. You can disconnect it anytime in Settings.",
+      "notCs": "I don't take CS courses",
+      "errors": {
+        "auth": "GR++ didn't accept this. Check the link (or the user ID and calendar password), or renew the password on GR++.",
+        "timeout": "That took too long. Try again.",
+        "closed": "The GR++ tab was closed before we found the link. Try again, and open Settings → Auto-update in that tab.",
+        "extension": "Something went wrong in the extension. Copy the link by hand below.",
+        "oldExtension": "Your extension is an older version. Reload it in chrome://extensions, or copy the link by hand below."
+      },
+      "s2": "Go to <b>Settings</b> → <b>Auto-update</b>.",
+      "s3": "The link is at the <b>bottom of the page</b>. Copy it and paste it here.",
+      "autoTitle": "Get the link automatically",
+      "autoBody": "We'll open GR++ in a new tab. Sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
+      "auto": "Get the link from GR++",
+      "autoWaiting": "Waiting for the GR++ Auto-update page…",
+      "cancel": "Cancel",
+      "orByHand": "Or copy it by hand:"
     }
   },
   "courses": {
@@ -547,7 +606,8 @@
       "lastCheck": "Last checked {when}",
       "disconnected": "Submitted tracking disconnected",
       "disconnectNote": "This deletes our copy of the access key. Moodle may keep the key valid on its side until it expires, and changing your Technion password doesn't end it."
-    }
+    },
+    "addGrpp": "Connect GR++"
   },
   "legal": {
     "updated": "Last updated: {date}",

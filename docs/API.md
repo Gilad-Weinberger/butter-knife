@@ -121,6 +121,13 @@ Response `data`:
             "maxLength": 40
           }
         },
+        "onboardingPath": {
+          "type": "string",
+          "enum": [
+            "with",
+            "without"
+          ]
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -250,6 +257,13 @@ Body:
             "maxLength": 40
           }
         },
+        "onboardingPath": {
+          "type": "string",
+          "enum": [
+            "with",
+            "without"
+          ]
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -376,6 +390,13 @@ Response `data`:
             "type": "string",
             "maxLength": 40
           }
+        },
+        "onboardingPath": {
+          "type": "string",
+          "enum": [
+            "with",
+            "without"
+          ]
         },
         "shabbatMode": {
           "type": "boolean"
@@ -543,6 +564,8 @@ Response `data`:
 | DELETE | `/api/v1/feeds/{id}` | Disconnect; destroys the stored secret |
 | POST | `/api/v1/moodle-status/start` | Submitted tracking: a one-time Moodle sign-in address; sets a signed 10-minute attempt cookie |
 | POST | `/api/v1/moodle-status/finish` | Submitted tracking: connect from the pasted sign-in link; keeps only the token (Vault) and sets up the Moodle calendar if missing |
+| GET | `/api/v1/webwork/tools` | WebWork via the companion extension: the LTI activities in the student's Moodle courses (read with their Moodle token), for the extension to open |
+| POST | `/api/v1/webwork/import` | WebWork via the companion extension: the sets the extension read, stored as assignments on the student's `extension` feed |
 
 ### GET `/api/v1/feeds`
 
@@ -655,7 +678,8 @@ Body:
       "enum": [
         "moodle",
         "cheesefork",
-        "ics"
+        "ics",
+        "grpp"
       ]
     },
     "url": {
@@ -746,7 +770,8 @@ Body:
       "enum": [
         "moodle",
         "cheesefork",
-        "ics"
+        "ics",
+        "grpp"
       ]
     },
     "url": {
@@ -1154,6 +1179,187 @@ Response `data`:
     "calendarCreated",
     "assignments",
     "submitted"
+  ]
+}
+```
+
+### GET `/api/v1/webwork/tools`
+
+WebWork via the companion extension: the LTI activities in the student's Moodle courses (read with their Moodle token), for the extension to open.
+
+`connected: false` without submitted tracking. At most 12 tools. Rate limit 20 / 10 min.
+
+Query:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "semester": {
+      "type": "string",
+      "pattern": "^\\d{4}0[1-3]$"
+    }
+  },
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "semester": {
+      "type": "string"
+    },
+    "connected": {
+      "type": "boolean"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "launchUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "courseNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "courseName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "launchUrl",
+          "courseNumber",
+          "courseName",
+          "name"
+        ]
+      }
+    }
+  },
+  "required": [
+    "semester",
+    "connected",
+    "tools"
+  ]
+}
+```
+
+### POST `/api/v1/webwork/import`
+
+WebWork via the companion extension: the sets the extension read, stored as assignments on the student's `extension` feed.
+
+Times are Israel wall-clock (`2026-12-22T23:59`). Rate limit 20 / 10 min.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "semester": {
+      "type": "string",
+      "pattern": "^\\d{4}0[1-3]$"
+    },
+    "courses": {
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "courseNumber": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "courseName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sets": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "opensLocal": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dueLocal": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                }
+              },
+              "required": [
+                "name",
+                "opensLocal",
+                "dueLocal"
+              ]
+            }
+          }
+        },
+        "required": [
+          "courseNumber",
+          "courseName",
+          "sets"
+        ]
+      }
+    }
+  },
+  "required": [
+    "semester",
+    "courses"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sets": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "courses": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "sets",
+    "courses"
   ]
 }
 ```

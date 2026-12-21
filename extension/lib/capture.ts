@@ -74,6 +74,33 @@ export function shouldRelaunch(tabUrl: string | undefined, launchUrl: string, re
   return !/^\/(login|auth)\//.test(tab.pathname);
 }
 
+// ---- GR++ (grades.cs) calendar link ----
+
+/** Where the GR++ capture starts: the student signs in, then Settings → Auto-update. */
+export const GRPP_HOME = "https://grades.cs.technion.ac.il/";
+const GRPP_LINK_RE = /^https:\/\/grades\.cs\.technion\.ac\.il\/cal\/[^/\s"'<>]+\/[^/\s"'<>]+\/?$/;
+const GRPP_LINK_IN_TEXT_RE = /https:\/\/grades\.cs\.technion\.ac\.il\/cal\/[^/\s"'<>]+\/[^/\s"'<>]+/;
+const FIXTURE_GRPP_LINK_RE = /^http:\/\/localhost:4010\/cal\/[^/\s"'<>]+\/[^/\s"'<>]+\/?$/;
+const FIXTURE_GRPP_LINK_IN_TEXT_RE = /http:\/\/localhost:4010\/cal\/[^/\s"'<>]+\/[^/\s"'<>]+/;
+
+/** The GR++ calendar link, if `raw` is exactly one (or, when allowed, the fixture's). */
+export function parseGrppLink(raw: unknown, opts: { allowFixture: boolean }): string | null {
+  if (typeof raw !== "string" || raw.length > 1000) return null;
+  const v = raw.trim();
+  if (GRPP_LINK_RE.test(v)) return v;
+  if (opts.allowFixture && FIXTURE_GRPP_LINK_RE.test(v)) return v;
+  return null;
+}
+
+/** The first GR++ calendar link in a page's text, link targets or field values. */
+export function findGrppLink(texts: readonly string[], opts: { allowFixture: boolean }): string | null {
+  for (const t of texts) {
+    const m = GRPP_LINK_IN_TEXT_RE.exec(t) ?? (opts.allowFixture ? FIXTURE_GRPP_LINK_IN_TEXT_RE.exec(t) : null);
+    if (m) return parseGrppLink(m[0], opts);
+  }
+  return null;
+}
+
 export function isExpired(startedAt: number, now = Date.now()): boolean {
   return now - startedAt > ATTEMPT_TTL_MS;
 }
@@ -83,10 +110,12 @@ export function isExpired(startedAt: number, now = Date.now()): boolean {
 export type Request =
   | { type: "ping" }
   | { type: "capture.start"; launchUrl: string }
+  | { type: "grpp.start" }
+  | { type: "webwork.start"; tools: unknown }
   | { type: "capture.poll"; attemptId: string }
   | { type: "capture.cancel"; attemptId: string };
 
-export type PollResult = { state: "pending" } | { state: "link"; link: string } | { state: "timeout" } | { state: "closed" } | { state: "unknown" };
+export type PollResult = { state: "pending" } | { state: "link"; link: string } | { state: "data"; data: unknown } | { state: "timeout" } | { state: "closed" } | { state: "unknown" };
 
 export type Response =
   | { ok: true; version: string }
@@ -102,6 +131,10 @@ export function parseRequest(msg: unknown): Request | null {
       return { type: "ping" };
     case "capture.start":
       return typeof m.launchUrl === "string" ? { type: "capture.start", launchUrl: m.launchUrl } : null;
+    case "grpp.start":
+      return { type: "grpp.start" };
+    case "webwork.start":
+      return Array.isArray(m.tools) ? { type: "webwork.start", tools: m.tools } : null;
     case "capture.poll":
     case "capture.cancel":
       return typeof m.attemptId === "string" && /^[0-9a-f-]{36}$/.test(m.attemptId) ? { type: m.type, attemptId: m.attemptId } : null;

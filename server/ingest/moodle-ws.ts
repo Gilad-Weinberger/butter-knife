@@ -17,6 +17,8 @@ export const READ_ONLY_FUNCTIONS = new Set([
   "core_calendar_get_calendar_events",
   "core_calendar_get_action_events_by_timesort",
   "mod_quiz_get_user_attempts",
+  // WebWork (server/ingest/webwork.ts): which LTI activities the student's courses have.
+  "mod_lti_get_ltis_by_courses",
 ]);
 
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -114,12 +116,15 @@ export async function wsCall<T>(ctx: WsContext, fn: string, params: Record<strin
 
 export interface SiteInfo {
   userid: number;
+  /** The web-service functions this token may call (names only). */
+  functions: string[];
 }
 
 export async function siteInfo(ctx: WsContext): Promise<SiteInfo> {
-  const info = await wsCall<{ userid?: number }>(ctx, "core_webservice_get_site_info");
+  const info = await wsCall<{ userid?: number; functions?: Array<{ name?: string }> }>(ctx, "core_webservice_get_site_info");
   if (!info.userid) throw new FeedFetchError("auth", "moodle: no user");
-  return { userid: info.userid };
+  const functions = (Array.isArray(info.functions) ? info.functions : []).map((f) => f.name).filter((n): n is string => typeof n === "string");
+  return { userid: info.userid, functions };
 }
 
 /** The student's own calendar export link, made from the token (so they never paste one). */

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { prevStep, progressOf, type OnboardingStepId } from "./steps";
-import { useOnboardingPath } from "./use-path";
+import { useOnboardingFlow } from "./use-path";
 
 /** One wizard card: progress dots, title, body, and a footer with back / skip / continue. */
 export function OnboardingFrame({
@@ -21,9 +21,9 @@ export function OnboardingFrame({
   footer?: ReactNode;
 }) {
   const t = useTranslations("onboarding");
-  const path = useOnboardingPath();
-  const { index, total, list } = progressOf(step, path);
-  const back = prevStep(step, path);
+  const { path, needs } = useOnboardingFlow();
+  const { index, total, list } = progressOf(step, path, needs);
+  const back = prevStep(step, path, needs);
   return (
     <section aria-labelledby="ob-title" className="mx-auto my-6 w-full max-w-xl self-start rounded-card bg-surface p-6 shadow-md sm:p-8">
       <div className="flex items-center gap-3">

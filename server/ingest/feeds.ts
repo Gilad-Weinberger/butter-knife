@@ -10,6 +10,7 @@ import { parseCheeseForkEvents } from "./cheesefork";
 import { checkFeedUrl } from "./feed-url";
 import { FeedFetchError, fetchFeed } from "./fetcher";
 import { IcsParseError, parseIcs } from "./ics";
+import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, parseGrppEvents } from "./grpp";
 import { parseMoodleEvents } from "./moodle";
 import { processFeed } from "./run";
 
@@ -60,6 +61,7 @@ function mapFetchError(e: unknown): AppError {
     return new AppError("feed_unreachable", "We couldn't reach this calendar. Try again in a minute.");
   }
   if (e instanceof IcsParseError) return new AppError("feed_not_ics", "This link doesn't return a calendar file.");
+  if (e instanceof GrppPasswordExpiredError) return new AppError("feed_auth_failed", "Your GR++ calendar password expired. Renew it on GR++ and try again.");
   return e instanceof AppError ? e : new AppError("feed_unreachable");
 }
 
@@ -78,6 +80,7 @@ export async function previewFeed(db: Db, input: FeedInput): Promise<FeedPreview
   if (!sem) throw new AppError("validation_failed", "Unknown semester");
   let events;
   try {
+    if (input.kind === "grpp") assertGrppNotExpired(text);
     events = parseIcs(text, { from: new Date(`${sem.starts_on}T00:00:00Z`), to: new Date(`${sem.ends_on}T23:59:59Z`) });
   } catch (e) {
     throw mapFetchError(e);
@@ -87,6 +90,10 @@ export async function previewFeed(db: Db, input: FeedInput): Promise<FeedPreview
   let assignments = 0;
   if (input.kind === "moodle") {
     const parsed = parseMoodleEvents(events);
+    assignments = parsed.items.length;
+    courses = [...parsed.courses.entries()].map(([number, name]) => ({ number, name }));
+  } else if (input.kind === "grpp") {
+    const parsed = parseGrppEvents(events, await getConfig<string[]>("grpp_ban_list", DEFAULT_GRPP_BAN_LIST));
     assignments = parsed.items.length;
     courses = [...parsed.courses.entries()].map(([number, name]) => ({ number, name }));
   } else if (input.kind === "cheesefork") {

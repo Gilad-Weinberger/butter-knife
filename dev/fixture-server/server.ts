@@ -9,6 +9,8 @@
  *   /empty.ics           a valid, empty calendar
  *   /login-page.ics      an HTML login page (expired token)
  *   /status/500.ics      an upstream error
+ *   /cal/{uid}/{pw}      GR++ calendar (grpp.ics); /cal/expired/{pw} answers "icspasswordexpired"
+ *   /grpp/settings       a fake GR++ Settings → Auto-update page showing the calendar link
  *   Moodle sign-in, web service and calendar export for submitted tracking: see moodle-ws.ts
  * Only the fixture server's own origin is allowed by the app, and only when APP_ENV=development.
  */
@@ -28,8 +30,27 @@ const server = createServer(async (req, res) => {
   try {
     const moodle = await handleMoodle(req, res, url, `http://localhost:${PORT}`);
     if (moodle !== false) return log(moodle);
+    if (url.pathname === "/grpp/settings") {
+      // A fake GR++ Settings → Auto-update page: the calendar link at the bottom, added a moment
+      // after load (like a page that renders late), for the extension's GR++ page script.
+      const link = `http://localhost:${PORT}/cal/fixture/secret`;
+      res
+        .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+        .end(
+          `<!doctype html><meta charset="utf-8"><title>GR++ fixture</title><h1>הגדרות · עדכון אוטומטי</h1><p>…</p><div id="cal"></div>` +
+            `<script>setTimeout(()=>{document.getElementById("cal").innerHTML='<input readonly value="${link}">'},500)</script>`,
+        );
+      return log(200);
+    }
     let name = baseName;
     if (url.pathname === "/calendar/export_execute.php") name = "moodle-noa.ics";
+    // GR++ calendar: /cal/{uid}/{password}. uid "expired" answers with GR++'s expiry marker.
+    const grpp = /^\/cal\/([^/]+)\/[^/]+\/?$/.exec(url.pathname);
+    if (grpp?.[1] === "expired") {
+      res.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end("icspasswordexpired");
+      return log(200);
+    }
+    if (grpp) name = "grpp.ics";
     const status = /^status\/(\d{3})\.ics$/.exec(name);
     if (status) {
       res.writeHead(Number(status[1]), { "content-type": "text/plain" }).end("fixture error");

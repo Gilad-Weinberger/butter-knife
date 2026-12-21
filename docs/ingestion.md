@@ -108,6 +108,30 @@ The logger also redacts `MoodleSession*` and `sesskey`.
 - `launch.php` answers `303` with `Location: moodlemobile://token=…`, like real Moodle (the body also shows the link as text). `npm run ext:build:dev` builds an extension that accepts this fixture;
 - 900101 and 900106 are submitted, quiz 900103 was attempted, and 900105 is pending.
 
+## GR++ (`grpp`, grades.cs)
+
+The student's GR++ calendar, `https://grades.cs.technion.ac.il/cal/{uid}/{calendar password}`, is a feed like Moodle's: the link lives only in Vault and shows as `grades · uid ••123 · ••••`. Onboarding builds it from the user ID and calendar password (or takes the pasted link). Code: `server/ingest/grpp.ts`.
+
+- The homework id comes from the UID (`HW3` → external id `{course}:HW3`). The course number comes from CATEGORIES, SUMMARY, DESCRIPTION or the UID.
+- A UID with `.PHW` marks a homework as submitted. It isn't an assignment. The markers are counted (`submittedMarkers`) but not applied yet: that needs `ingest_apply_grpp_status`, a migration waiting for approval.
+- Date-only events are due at 23:59 Asia/Jerusalem. Titles matching `app_config.grpp_ban_list` are dropped.
+- `icspasswordexpired` in the body sets the feed `expired`.
+- Polled every 60 minutes.
+
+The parser follows the PRD. Check it against one real export before relying on it.
+
+With the companion extension, the student doesn't copy the link: the extension opens GR++, the student signs in and opens Settings → Auto-update, and the extension's GR++ page script (`extension/entrypoints/grpp.content.ts`) reads the link from the bottom of the page and closes the tab.
+
+## WebWork (through the companion extension)
+
+WebWork has no calendar export, and it is reached only through Moodle's LTI launch. Code: `server/ingest/webwork.ts`, `extension/lib/webwork.ts`, `lib/extension/webwork-sync.ts`.
+
+1. `GET /api/v1/webwork/tools`: with the student's Moodle token (`moodle_ws`), the server lists the LTI activities in their courses (`mod_lti_get_ltis_by_courses`; WebWork-named ones first, at most 12) as `…/mod/lti/launch.php?id=…` links with course numbers. The server never opens them.
+2. The extension opens each one with the student's own signed-in browser (cookies), follows the launch form to WebWork, and reads `#set-list-container`: each link is a set, the dates after it (`22.12.2026 @ 23:59`) its open/due times. Only Technion hosts are visited, one activity at a time. Activities without a set list are not WebWork and are skipped.
+3. `POST /api/v1/webwork/import`: the page sends the sets (Israel wall-clock times). They become `source = webwork` assignments (external id `ww:{set name}`) on the student's `extension` feed, created on first use and never polled by the server.
+
+It runs in the extension onboarding step right after Moodle connects, and again quietly when the app opens, at most every 6 hours (`WebworkAutoSync`). The set-list parser follows the PRD's description of the page. Check it against a real WebWork page.
+
 ## Local development
 
 No Docker here, so dev data lives in the shared Supabase project, tagged `@dev.cfpp.local`. Fixtures use **fake** course numbers (`99xxxx`, names prefixed `בדיקה:`) so they never touch real courses' shared assignments.

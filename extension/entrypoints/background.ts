@@ -1,8 +1,11 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
+import { autoForm, hostAllowed, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkToolIn } from "@/lib/webwork";
 import {
+  GRPP_HOME,
   isExpired,
   isLaunchRequest,
+  parseGrppLink,
   parseLaunchUrl,
   parseRequest,
   shouldRelaunch,
@@ -22,11 +25,16 @@ declare const __CFPP_ALLOW_FIXTURE__: boolean;
  */
 
 interface Attempt {
+  /**
+   * moodle: read the token link from launch.php. grpp: the GR++ page script finds the calendar
+   * link. webwork: a background walk through the LTI launches, no tab (tabId -1).
+   */
+  kind: "moodle" | "grpp" | "webwork";
   tabId: number;
   launchUrl: string;
   startedAt: number;
   relaunches: number;
-  result: { state: "link"; link: string } | { state: "closed" } | null;
+  result: { state: "link"; link: string } | { state: "data"; data: unknown } | { state: "closed" } | null;
 }
 
 const attemptKey = (id: string) => `attempt:${id}`;
@@ -46,7 +54,7 @@ async function attemptForTab(tabId: number): Promise<{ id: string; attempt: Atte
 }
 
 async function saveAttempt(id: string, attempt: Attempt): Promise<void> {
-  await browser.storage.session.set({ [attemptKey(id)]: attempt, [tabKey(attempt.tabId)]: id });
+  await browser.storage.session.set({ [attemptKey(id)]: attempt, ...(attempt.tabId >= 0 ? { [tabKey(attempt.tabId)]: id } : {}) });
 }
 
 async function dropAttempt(id: string, attempt: Attempt): Promise<void> {
@@ -54,11 +62,65 @@ async function dropAttempt(id: string, attempt: Attempt): Promise<void> {
 }
 
 async function closeTab(tabId: number): Promise<void> {
+  if (tabId < 0) return;
   try {
     await browser.tabs.remove(tabId);
   } catch {
     // already closed
   }
+}
+
+const MAX_HOPS = 5;
+const MAX_PAGE_CHARS = 3_000_000;
+
+/**
+ * Opens one Moodle LTI activity with the student's own session (cookies) and follows the
+ * launch form to WebWork. Returns its sets, or null when the activity isn't WebWork (no set
+ * list) or leaves Technion hosts. Nothing is stored; only the parsed sets are returned.
+ */
+async function walkTool(tool: WebworkToolIn): Promise<ReturnType<typeof parseSets> | null> {
+  const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
+  let url = new URL(tool.launchUrl);
+  let init: RequestInit = { credentials: "include", redirect: "follow" };
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    if (!hostAllowed(url, opts)) return null;
+    const res = await fetch(url, init);
+    const landed = new URL(res.url || url.toString());
+    if (!hostAllowed(landed, opts) || !res.ok) return null;
+    const html = (await res.text()).slice(0, MAX_PAGE_CHARS);
+    const fragment = setListFragment(html);
+    if (fragment) return parseSets(fragment);
+    const form = autoForm(html, landed);
+    if (!form) return null;
+    url = form.action;
+    if (form.method === "GET") {
+      for (const [k, v] of form.fields) url.searchParams.set(k, v);
+      init = { credentials: "include", redirect: "follow" };
+    } else {
+      init = { credentials: "include", redirect: "follow", method: "POST", body: new URLSearchParams(form.fields) };
+    }
+  }
+  return null;
+}
+
+/** All tools, one at a time (gentle on Moodle and WebWork); sets merged per course. */
+async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCourseOut[]; opened: number; withSets: number }> {
+  const byCourse = new Map<string, WebworkCourseOut>();
+  let withSets = 0;
+  for (const tool of tools) {
+    let sets: ReturnType<typeof parseSets> | null = null;
+    try {
+      sets = await walkTool(tool);
+    } catch {
+      sets = null;
+    }
+    if (!sets) continue;
+    withSets++;
+    const course = byCourse.get(tool.courseNumber) ?? { courseNumber: tool.courseNumber, courseName: tool.courseName, sets: [] };
+    for (const s of sets) if (!course.sets.some((x) => x.name === s.name)) course.sets.push(s);
+    byCourse.set(tool.courseNumber, course);
+  }
+  return { courses: [...byCourse.values()], opened: tools.length, withSets };
 }
 
 async function handle(req: Request): Promise<Response> {
@@ -72,7 +134,28 @@ async function handle(req: Request): Promise<Response> {
       const tab = await browser.tabs.create({ url: launch.toString(), active: true });
       if (tab.id === undefined) return { ok: false, error: "internal" };
       const id = crypto.randomUUID();
-      await saveAttempt(id, { tabId: tab.id, launchUrl: launch.toString(), startedAt: Date.now(), relaunches: 0, result: null });
+      await saveAttempt(id, { kind: "moodle", tabId: tab.id, launchUrl: launch.toString(), startedAt: Date.now(), relaunches: 0, result: null });
+      return { ok: true, attemptId: id };
+    }
+
+    case "grpp.start": {
+      // The student signs in to GR++ and opens Settings → Auto-update; grpp.content.ts reports the link.
+      const tab = await browser.tabs.create({ url: GRPP_HOME, active: true });
+      if (tab.id === undefined) return { ok: false, error: "internal" };
+      const id = crypto.randomUUID();
+      await saveAttempt(id, { kind: "grpp", tabId: tab.id, launchUrl: GRPP_HOME, startedAt: Date.now(), relaunches: 0, result: null });
+      return { ok: true, attemptId: id };
+    }
+
+    case "webwork.start": {
+      const tools = parseTools(req.tools, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      if (!tools) return { ok: false, error: "bad_request" };
+      const id = crypto.randomUUID();
+      await saveAttempt(id, { kind: "webwork", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, result: null });
+      void walkWebwork(tools).then(async (data) => {
+        const attempt = await getAttempt(id);
+        if (attempt && !attempt.result) await saveAttempt(id, { ...attempt, result: { state: "data", data } });
+      });
       return { ok: true, attemptId: id };
     }
 
@@ -145,12 +228,28 @@ export default defineBackground(() => {
     ["responseHeaders"],
   );
 
+  // The GR++ page script found the calendar link: accepted only from the tab a GR++ attempt opened.
+  browser.runtime.onMessage.addListener((msg, sender) => {
+    const m = msg as { type?: unknown; link?: unknown } | null;
+    const tabId = sender.tab?.id;
+    if (sender.id !== browser.runtime.id || m?.type !== "grpp.found" || tabId === undefined) return undefined;
+    const link = parseGrppLink(m.link, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+    if (!link) return undefined;
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      if (!found || found.attempt.result || found.attempt.kind !== "grpp") return;
+      await saveAttempt(found.id, { ...found.attempt, result: { state: "link", link } });
+      await closeTab(tabId);
+    })();
+    return undefined;
+  });
+
   // The Technion sign-in sometimes ends on Moodle's home page: open the launch link again.
   browser.tabs.onUpdated.addListener((tabId, info, tab) => {
     if (info.status !== "complete") return;
     void (async () => {
       const found = await attemptForTab(tabId);
-      if (!found || found.attempt.result) return;
+      if (!found || found.attempt.result || found.attempt.kind !== "moodle") return;
       if (!shouldRelaunch(tab.url, found.attempt.launchUrl, found.attempt.relaunches)) return;
       await saveAttempt(found.id, { ...found.attempt, relaunches: found.attempt.relaunches + 1 });
       await browser.tabs.update(tabId, { url: found.attempt.launchUrl });

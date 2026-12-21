@@ -5,6 +5,8 @@
  *        answers a signed-in desktop browser (the link is also in the body, as text)
  *   POST /webservice/rest/server.php                answers the read-only functions the app calls
  *   GET  /calendar/export_execute.php               the student's calendar (moodle-noa)
+ *   GET  /mod/lti/launch.php?id=4101                 the LTI launch form for course 990031's WebWork
+ *   POST /webwork2/math990031/                       a fake WebWork set list (dates relative to today)
  *
  * Event ids match the UIDs in tests/fixtures/ics/moodle-noa.ics.tmpl:
  *   900101 HW 2 (D+3) submitted · 900103 Quiz 3 (D+2) attempted · 900105 Wet HW 1 (D+10) pending
@@ -48,6 +50,14 @@ function events() {
   ];
 }
 
+/** "22.12.2026 @ 23:59", N days from today, Jerusalem wall clock (WebWork's format). */
+function wwDate(offset: number, hhmm: string): string {
+  const d = new Date(Date.now() + offset * 86_400_000);
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")}.${get("month")}.${get("year")} @ ${hhmm}`;
+}
+
 /** Handles the fake Moodle paths; returns false for anything else. */
 export async function handleMoodle(req: IncomingMessage, res: ServerResponse, url: URL, origin: string): Promise<number | false> {
   if (url.pathname === "/admin/tool/mobile/launch.php") {
@@ -60,6 +70,29 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
       .writeHead(303, { location: link, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
       .end(`<!doctype html><title>Fixture Moodle</title><p>Location: <code id="launch-link">${link}</code></p>`);
     return 303;
+  }
+  if (url.pathname === "/mod/lti/launch.php") {
+    // Moodle's LTI launch: a form that posts the signed launch to the tool (here: fake WebWork).
+    res
+      .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+      .end(
+        `<!doctype html><form action="${origin}/webwork2/math990031/" method="post" id="ltiLaunchForm">` +
+          `<input type="hidden" name="lti_version" value="LTI-1p0"><input type="hidden" name="oauth_signature" value="fixture">` +
+          `<input type="submit" value="Press to continue"></form><script>document.getElementById("ltiLaunchForm").submit()</script>`,
+      );
+    return 200;
+  }
+  if (url.pathname === "/webwork2/math990031/") {
+    res
+      .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "set-cookie": "WeBWorKCourseAuthen.math990031=fixture; Path=/webwork2/; HttpOnly" })
+      .end(
+        `<!doctype html><title>WeBWorK</title><div id="set-list-container" class="list-group">` +
+          `<div class="list-group-item"><a href="/webwork2/math990031/HW1/">תרגיל 1</a> Closed, closes ${wwDate(-3, "23:59")}</div>` +
+          `<div class="list-group-item"><a href="/webwork2/math990031/HW2/">תרגיל 2</a> Open, opens ${wwDate(-4, "08:00")}, due ${wwDate(5, "23:59")}</div>` +
+          `<div class="list-group-item"><a href="/webwork2/math990031/HW3/">תרגיל 3</a> Will open on ${wwDate(6, "08:00")}, closes ${wwDate(13, "23:59")}</div>` +
+          `</div>`,
+      );
+    return 200;
   }
   if (url.pathname === "/webservice/rest/server.php" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));
@@ -75,7 +108,15 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
         json(res, { token: ["fixture", "export"].join("-") });
         return 200;
       case "core_enrol_get_users_courses":
-        json(res, [{ id: 114 }, { id: 31 }, { id: 124 }, { id: 141 }]);
+        json(res, [
+          { id: 114, shortname: "990114", fullname: "בדיקה: מבוא למדעי המחשב" },
+          { id: 31, shortname: "990031", fullname: "בדיקה: חדו\"א" },
+          { id: 124, shortname: "990124" },
+          { id: 141, shortname: "990141" },
+        ]);
+        return 200;
+      case "mod_lti_get_ltis_by_courses":
+        json(res, { ltis: [{ id: 41, coursemodule: 4101, course: 31, name: "WeBWorK" }], warnings: [] });
         return 200;
       case "core_calendar_get_calendar_events":
         json(res, { events: events(), warnings: [] });
