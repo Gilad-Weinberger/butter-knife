@@ -70,7 +70,7 @@ The Moodle export (ICS) has deadlines but not whether the student submitted. Stu
 **Connect** (`server/services/moodle-status.service.ts`, `POST /api/v1/moodle-status/{start,finish}`):
 
 1. `start` builds Moodle's mobile sign-in address (`/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=…&urlscheme=moodlemobile`) with a random passport. The passport, user id, Moodle origin and semester go into the `cfpp_mws` cookie: httpOnly, SameSite=Lax, path `/api/v1/moodle-status`, 10 minutes, HMAC-signed with a key derived from the server secret.
-2. The student signs in, lands on a blank page and pastes back the `moodlemobile://token=…` link, or all the copied response headers.
+2. The student signs in, lands on a blank page and pastes back the `moodlemobile://token=…` link, or all the copied response headers. **With the companion extension** (docs/adr/0004), the extension opens the launch link, reads the link from `launch.php`'s `Location` header and hands it to the page, which sends it to `finish` the same way. Nothing to copy.
 3. `finish` clears the cookie first (single use), checks it, and parses the paste in memory (`parseLaunchLink`):
    - the signature must equal `md5(wwwroot + passport)`;
    - the private token is dropped;
@@ -105,7 +105,7 @@ The finish route takes no Idempotency-Key, so its body and reply are never store
 The logger also redacts `MoodleSession*` and `sesskey`.
 
 **Dev.** With `MOODLE_WS_FIXTURE=1` and `npm run fixtures`, the fixture server plays Moodle (`dev/fixture-server/moodle-ws.ts`):
-- the "blank page" shows the link as text;
+- `launch.php` answers `303` with `Location: moodlemobile://token=…`, like real Moodle (the body also shows the link as text). `npm run ext:build:dev` builds an extension that accepts this fixture;
 - 900101 and 900106 are submitted, quiz 900103 was attempted, and 900105 is pending.
 
 ## Local development

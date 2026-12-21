@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { IDEMPOTENCY_HEADER } from "@/shared/contracts/common";
+import { clearSessionCookies } from "../auth/cookies";
 import { resolveSession, type Session } from "../auth/session";
 import { appOrigin } from "../env";
 import { createLogger, hashId, type Logger } from "../observability/logger";
@@ -67,6 +68,7 @@ export function route<
     const log = createLogger({ requestId, method: request.method, path: url.pathname });
     const cookies: string[] = [];
     const started = Date.now();
+    let hadSession = false;
 
     const finish = (res: Response): Response => {
       for (const c of cookies) res.headers.append("set-cookie", c);
@@ -85,6 +87,7 @@ export function route<
       const ip = clientIp(request);
       const { session, setCookies } = await resolveSession(request);
       cookies.push(...setCookies);
+      hadSession = session !== null;
       const authRequired = opts.auth !== false;
       if (authRequired && !session) throw new AppError("unauthenticated");
       if (session) log.debug("http.user", { user: hashId(session.userId) });
@@ -159,6 +162,8 @@ export function route<
       return finish(res);
     } catch (e) {
       if (isAppError(e)) {
+        // A service rejected a session that verified (e.g. the account was deleted): drop its cookies.
+        if (e.code === "unauthenticated" && hadSession) cookies.push(...clearSessionCookies());
         if (e.status >= 500) log.error("http.app_error", { code: e.code, message: e.message });
         return finish(errorEnvelope(e, requestId));
       }

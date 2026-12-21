@@ -81,7 +81,7 @@ const eslintConfig = defineConfig([
     files: ["app/**/*.tsx", "components/**/*.tsx"],
     rules: { "no-restricted-syntax": physicalRule },
   },
-  globalIgnores([".next/**", ".next-*/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**", "supabase/functions/**"]),
+  globalIgnores([".next/**", ".next-*/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**", "supabase/functions/**", "extension/**"]),
 ]);
 
 export default eslintConfig;

@@ -1,8 +1,8 @@
 /**
  * A fake Moodle for submitted tracking (dev + e2e only; fake 99xxxx courses, fake token).
  *
- *   GET  /admin/tool/mobile/launch.php?passport=…   the "blank page" a real sign-in ends on,
- *        showing the moodlemobile:// link as text (a real browser can't follow that scheme)
+ *   GET  /admin/tool/mobile/launch.php?passport=…   303 to the moodlemobile:// link, as real Moodle
+ *        answers a signed-in desktop browser (the link is also in the body, as text)
  *   POST /webservice/rest/server.php                answers the read-only functions the app calls
  *   GET  /calendar/export_execute.php               the student's calendar (moodle-noa)
  *
@@ -54,10 +54,12 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
     const passport = url.searchParams.get("passport") ?? "";
     const sig = createHash("md5").update(origin + passport).digest("hex");
     const link = `moodlemobile://token=${Buffer.from(`${sig}:::${FIXTURE_WS_TOKEN}:::fixtureprivatetoken`).toString("base64")}`;
+    // Like real Moodle for a signed-in desktop browser: a redirect to the app scheme. The
+    // companion extension reads this Location header; the body helps when testing the paste flow.
     res
-      .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+      .writeHead(303, { location: link, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
       .end(`<!doctype html><title>Fixture Moodle</title><p>Location: <code id="launch-link">${link}</code></p>`);
-    return 200;
+    return 303;
   }
   if (url.pathname === "/webservice/rest/server.php" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));

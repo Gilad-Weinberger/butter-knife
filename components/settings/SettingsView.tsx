@@ -4,7 +4,9 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { CourseListEditor, type DraftCourse } from "@/components/onboarding/CourseListEditor";
+import { MoodleAutoConnect } from "@/components/onboarding/MoodleAutoConnect";
 import { MoodleStatusConnect, MoodleStatusDone } from "@/components/onboarding/MoodleStatusConnect";
+import { useExtension } from "@/lib/extension/use-extension";
 import { Button } from "@/components/ui/Button";
 import { Toaster } from "@/components/ui/Toaster";
 import { api, ApiError } from "@/lib/api-client/fetcher";
@@ -247,6 +249,7 @@ function SubmittedTracking() {
   const [connecting, setConnecting] = useState(false);
   const [done, setDone] = useState<MoodleStatusFinish | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const extension = useExtension();
   const feed = feeds.data?.find((f) => f.kind === "moodle_ws" && f.semester === semester);
   const bad = feed && (feed.status === "broken" || feed.status === "expired");
   return (
@@ -305,7 +308,11 @@ function SubmittedTracking() {
           {done && <MoodleStatusDone result={done} />}
           {connecting && (
             <div className="rounded-tile bg-paper p-4">
-              <MoodleStatusConnect semester={semester ?? undefined} onDone={(r) => (setDone(r), setConnecting(false))} />
+              {extension.installed ? (
+                <MoodleAutoConnect semester={semester ?? undefined} onDone={(r) => (setDone(r), setConnecting(false))} />
+              ) : (
+                <MoodleStatusConnect semester={semester ?? undefined} onDone={(r) => (setDone(r), setConnecting(false))} />
+              )}
               <button type="button" onClick={() => setConnecting(false)} className="mt-4 text-meta text-muted underline">
                 {ts("cancel")}
               </button>

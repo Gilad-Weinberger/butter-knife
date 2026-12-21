@@ -7,7 +7,10 @@ export function generateStaticParams() {
   return ONBOARDING_STEPS.map((step) => ({ step }));
 }
 
-/** Onboarding: language → semester → Moodle → CheeseFork → courses → done (PRD §5.3 Flow A). */
+/**
+ * Onboarding (PRD §5.3 Flow A): language → semester → CheeseFork → method, then
+ * "with" the extension (extension) or "without" it (moodle) → courses → done. See steps.ts.
+ */
 export default function OnboardingPage({ params }: PageProps<"/[locale]/app/onboarding/[step]">) {
   // params are read inside Suspense so navigating between steps stays instant.
   return (

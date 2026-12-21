@@ -185,6 +185,25 @@
         "newLink": "New link",
         "s1tip": "The page will end up <b>blank or showing an error</b>. That's expected. Stay on that tab for the next step.",
         "s2tip": "Tick <b>Preserve log</b> (a small checkbox near the top of the panel). If you don't see Network, click <b>»</b> to find it."
+      },
+      "auto": {
+        "body": "Click below and sign in to Moodle as usual in the tab that opens. The extension catches what we need and closes the tab. Nothing to copy.",
+        "start": "Sign in to Moodle",
+        "retry": "Try again",
+        "waiting": "Waiting for you to sign in…",
+        "waitingTip": "Finish signing in in the Moodle tab. It closes by itself when it's done.",
+        "connecting": "Connecting…",
+        "cancel": "Cancel",
+        "manual": "Connect by hand instead",
+        "privacy": "We keep only an encrypted access key, used to read your assignments. Your password never reaches us, and the extension keeps nothing.",
+        "errors": {
+          "notInstalled": "We can't reach the extension. Check that it's installed and turned on, then try again.",
+          "extension": "Something went wrong in the extension. Try again.",
+          "timeout": "The sign-in took too long. Try again.",
+          "closed": "The Moodle tab was closed before the sign-in finished. Try again.",
+          "expired": "That sign-in expired. Try again.",
+          "auth": "Moodle didn't accept this sign-in. Try again."
+        }
       }
     },
     "cheesefork": {
@@ -214,6 +233,35 @@
       "zoomOut": "Whole page",
       "openExport": "Open Moodle's export page",
       "openExportHint": "Jumps straight to step 4. Or follow all the steps:"
+    },
+    "method": {
+      "title": "How should we connect Moodle?",
+      "sub": "You can change this later in Settings.",
+      "recommended": "Recommended",
+      "unsupported": "The extension works in Chrome or Edge on a computer. Here you can connect without it.",
+      "with": {
+        "title": "With the Cheesefork++ extension",
+        "body": "Add our Chrome extension and sign in to Moodle once. It connects your deadlines and what you've submitted for you, with nothing to copy.",
+        "data": "We keep an encrypted Moodle access key. The extension itself keeps nothing."
+      },
+      "without": {
+        "title": "Without the extension",
+        "body": "Copy your Moodle calendar link, or a sign-in link, by hand. We'll walk you through every click.",
+        "data": "We keep the link or access key you give us, encrypted."
+      }
+    },
+    "extension": {
+      "title": "Add the extension",
+      "sub": "Two steps: add the extension, then sign in to Moodle once.",
+      "installTitle": "Add the Cheesefork++ extension",
+      "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
+      "get": "Get the extension",
+      "waitingInstall": "Waiting for the extension…",
+      "installed": "Extension added (version {version}).",
+      "moodleTitle": "Connect Moodle",
+      "moodleAfterInstall": "Available once the extension is added.",
+      "alreadyConnected": "Moodle is already connected.",
+      "without": "Continue without the extension"
     }
   },
   "courses": {
@@ -587,6 +635,26 @@
           "p": "Your course staff's rules always win. If you're not sure whether something is allowed, ask them."
         }
       ]
+    }
+  },
+  "extension": {
+    "install": {
+      "title": "The Cheesefork++ extension",
+      "sub": "It connects Moodle to Cheesefork++ for you: you sign in to Moodle once and it catches the access link, so there's nothing to copy.",
+      "installed": "The extension is installed (version {version}). You can close this tab.",
+      "waiting": "Not installed yet. This page notices as soon as it is.",
+      "unsupported": "The extension works in Chrome or Edge on a computer.",
+      "stepsTitle": "How to add it",
+      "s1": "Run <code>npm run ext:install</code> once, then <code>npm run ext:build:dev</code> (it talks to your local dev server).",
+      "s2": "In Chrome, open <code>chrome://extensions</code> and turn on <b>Developer mode</b> (top right).",
+      "s3": "Click <b>Load unpacked</b> and pick the folder <code>extension/.output/chrome-mv3-dev</code>.",
+      "s4": "Come back to this tab. It shows <b>installed</b> within a few seconds.",
+      "dataTitle": "What it does with your data",
+      "d1": "It only opens the Moodle sign-in you ask for, reads the one link Moodle sends back, and closes the tab.",
+      "d2": "It talks only to Cheesefork++. It never reads your password, your cookies or other pages.",
+      "d3": "It stores nothing: the link goes straight to Cheesefork++, which keeps only an encrypted access key you can disconnect in Settings.",
+      "store": "Add to Chrome from the Chrome Web Store",
+      "devTitle": "For developers: load your local build"
     }
   }
 }

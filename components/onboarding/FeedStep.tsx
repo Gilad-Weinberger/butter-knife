@@ -14,6 +14,7 @@ import { MoodleStatusConnect, MoodleStatusDone } from "./MoodleStatusConnect";
 import { OnboardingFrame } from "./OnboardingFrame";
 import { ScreenshotGuide, type GuideStep } from "./ScreenshotGuide";
 import { nextStep, type OnboardingStepId } from "./steps";
+import { useOnboardingPath } from "./use-path";
 import { useSkip } from "./use-skip";
 
 type Hint = "notUrl" | "wrongHost" | "pageNotExport" | "otherYear" | null;
@@ -50,6 +51,7 @@ export function FeedStep({ kind, step }: { kind: Extract<UserFeedKind, "moodle" 
   const feeds = useFeeds();
   const create = useCreateFeed();
   const skip = useSkip(step);
+  const path = useOnboardingPath();
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<FeedPreview | null>(null);
   const [checking, setChecking] = useState(false);
@@ -64,7 +66,7 @@ export function FeedStep({ kind, step }: { kind: Extract<UserFeedKind, "moodle" 
   const blocking = hint !== null && hint !== "otherYear";
   const existing = feeds.data?.find((f) => f.kind === kind && f.semester === semester);
   const statusFeed = feeds.data?.find((f) => f.kind === "moodle_ws" && f.semester === semester);
-  const next = () => router.push(`/app/onboarding/${nextStep(step)}`);
+  const next = () => router.push(`/app/onboarding/${nextStep(step, path)}`);
 
   const errorText = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : "generic";

@@ -12,6 +12,8 @@ export const PrefsSchema = z
     workWeekShowWeekend: z.boolean().optional(),
     dismissedSetupChecklist: z.boolean().optional(),
     skippedOnboardingSteps: z.array(z.string().max(40)).max(20).optional(),
+    /** The onboarding path: with the companion extension or without it. */
+    onboardingPath: z.enum(["with", "without"]).optional(),
     shabbatMode: z.boolean().optional(),
     quietHours: z.object({ from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
   })
