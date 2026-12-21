@@ -1,10 +1,14 @@
 /**
  * A fake Moodle for submitted tracking (dev + e2e only; fake 99xxxx courses, fake token).
  *
- *   GET  /admin/tool/mobile/launch.php?passport=…   the "blank page" a real sign-in ends on,
- *        showing the moodlemobile:// link as text (a real browser can't follow that scheme)
+ *   GET  /admin/tool/mobile/launch.php?passport=…   303 to the moodlemobile:// link, as real Moodle
+ *        answers a signed-in desktop browser (the link is also in the body, as text)
  *   POST /webservice/rest/server.php                answers the read-only functions the app calls
  *   GET  /calendar/export_execute.php               the student's calendar (moodle-noa)
+ *   GET  /mod/lti/launch.php?id=4101                 the LTI launch form for course 990031's WebWork
+ *   POST /webwork2/math990031/                       a fake WebWork set list (dates relative to today)
+ *   GET  /webwork2/math990031/grades/                its Grades page: תרגיל 1 10/10, תרגיל 2 60 %, תרגיל 3 none
+ *   GET  /webwork2/__grade?pct=80                    (dev) changes תרגיל 2's score, to watch a sync pick it up
  *
  * Event ids match the UIDs in tests/fixtures/ics/moodle-noa.ics.tmpl:
  *   900101 HW 2 (D+3) submitted · 900103 Quiz 3 (D+2) attempted · 900105 Wet HW 1 (D+10) pending
@@ -15,6 +19,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 export const FIXTURE_WS_TOKEN = "c0ffee00".repeat(4);
 const USER_ID = 4242;
+/** תרגיל 2's score on the fake Grades page; GET /webwork2/__grade?pct=N changes it. */
+let hw2Pct = 60;
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -48,15 +54,65 @@ function events() {
   ];
 }
 
+/** "22.12.2026 @ 23:59", N days from today, Jerusalem wall clock (WebWork's format). */
+function wwDate(offset: number, hhmm: string): string {
+  const d = new Date(Date.now() + offset * 86_400_000);
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")}.${get("month")}.${get("year")} @ ${hhmm}`;
+}
+
 /** Handles the fake Moodle paths; returns false for anything else. */
 export async function handleMoodle(req: IncomingMessage, res: ServerResponse, url: URL, origin: string): Promise<number | false> {
   if (url.pathname === "/admin/tool/mobile/launch.php") {
     const passport = url.searchParams.get("passport") ?? "";
     const sig = createHash("md5").update(origin + passport).digest("hex");
     const link = `moodlemobile://token=${Buffer.from(`${sig}:::${FIXTURE_WS_TOKEN}:::fixtureprivatetoken`).toString("base64")}`;
+    // Like real Moodle for a signed-in desktop browser: a redirect to the app scheme. The
+    // companion extension reads this Location header; the body helps when testing the paste flow.
+    res
+      .writeHead(303, { location: link, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
+      .end(`<!doctype html><title>Fixture Moodle</title><p>Location: <code id="launch-link">${link}</code></p>`);
+    return 303;
+  }
+  if (url.pathname === "/mod/lti/launch.php") {
+    // Moodle's LTI launch: a form that posts the signed launch to the tool (here: fake WebWork).
     res
       .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" })
-      .end(`<!doctype html><title>Fixture Moodle</title><p>Location: <code id="launch-link">${link}</code></p>`);
+      .end(
+        `<!doctype html><form action="${origin}/webwork2/math990031/" method="post" id="ltiLaunchForm">` +
+          `<input type="hidden" name="lti_version" value="LTI-1p0"><input type="hidden" name="oauth_signature" value="fixture">` +
+          `<input type="submit" value="Press to continue"></form><script>document.getElementById("ltiLaunchForm").submit()</script>`,
+      );
+    return 200;
+  }
+  if (url.pathname === "/webwork2/math990031/") {
+    res
+      .writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "set-cookie": "WeBWorKCourseAuthen.math990031=fixture; Path=/webwork2/; HttpOnly" })
+      .end(
+        `<!doctype html><title>WeBWorK</title><nav><a href="/webwork2/math990031/grades/">Grades</a></nav><div id="set-list-container" class="list-group">` +
+          `<div class="list-group-item"><a href="/webwork2/math990031/HW1/">תרגיל 1</a> Closed, closes ${wwDate(-3, "23:59")}</div>` +
+          `<div class="list-group-item"><a href="/webwork2/math990031/HW2/">תרגיל 2</a> Open, opens ${wwDate(-4, "08:00")}, due ${wwDate(5, "23:59")}</div>` +
+          `<div class="list-group-item"><a href="/webwork2/math990031/HW3/">תרגיל 3</a> Will open on ${wwDate(6, "08:00")}, closes ${wwDate(13, "23:59")}</div>` +
+          `</div>`,
+      );
+    return 200;
+  }
+  if (url.pathname === "/webwork2/math990031/grades/") {
+    // The real page shows set names with underscores as spaces, plus per-problem columns.
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(
+      `<!doctype html><title>Grades</title><table class="grade-table">` +
+        `<tr><th>Set</th><th>Percent</th><th>Score</th><th>Out Of</th><th>1</th><th>2</th></tr>` +
+        `<tr><td><a href="/webwork2/math990031/HW1/">תרגיל 1</a></td><td>100%</td><td>10</td><td>10</td><td>5</td><td>5</td></tr>` +
+        `<tr><td><a href="/webwork2/math990031/HW2/">תרגיל 2</a></td><td>${hw2Pct}%</td><td>${hw2Pct / 10}</td><td>10</td><td>5</td><td>.</td></tr>` +
+        `</table>`,
+    );
+    return 200;
+  }
+  if (url.pathname === "/webwork2/__grade") {
+    const pct = Number(url.searchParams.get("pct"));
+    if (Number.isInteger(pct) && pct >= 0 && pct <= 100) hw2Pct = pct;
+    json(res, { hw2Pct });
     return 200;
   }
   if (url.pathname === "/webservice/rest/server.php" && req.method === "POST") {
@@ -73,7 +129,15 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
         json(res, { token: ["fixture", "export"].join("-") });
         return 200;
       case "core_enrol_get_users_courses":
-        json(res, [{ id: 114 }, { id: 31 }, { id: 124 }, { id: 141 }]);
+        json(res, [
+          { id: 114, shortname: "990114", fullname: "בדיקה: מבוא למדעי המחשב" },
+          { id: 31, shortname: "990031", fullname: "בדיקה: חדו\"א" },
+          { id: 124, shortname: "990124" },
+          { id: 141, shortname: "990141" },
+        ]);
+        return 200;
+      case "mod_lti_get_ltis_by_courses":
+        json(res, { ltis: [{ id: 41, coursemodule: 4101, course: 31, name: "WeBWorK" }], warnings: [] });
         return 200;
       case "core_calendar_get_calendar_events":
         json(res, { events: events(), warnings: [] });

@@ -2,7 +2,7 @@ import "server-only";
 import { PrefsSchema, type Me, type PatchMe } from "@/shared/contracts/me";
 import type { Database, Json } from "../db/database.types";
 import type { Session } from "../auth/session";
-import { AppError, fromDbError, notFound } from "../http/errors";
+import { AppError, fromDbError } from "../http/errors";
 import { getFlags } from "./config.service";
 import { semesterExists } from "./semesters.service";
 
@@ -15,7 +15,9 @@ export async function getMe(session: Session): Promise<Me> {
     getFlags(),
   ]);
   if (error) throw fromDbError(error, "Profile");
-  if (!data) throw notFound("Profile");
+  // profiles.id cascades from auth.users, so no row means the account was deleted while
+  // this access token was still valid (getClaims checks it offline). Treat it as signed out.
+  if (!data) throw new AppError("unauthenticated", "Account no longer exists");
   const prefs = PrefsSchema.safeParse(data.prefs);
   return {
     id: data.id,

@@ -3,3 +3,5 @@
 8fe037111df84a7c1a73e25891134d3f96b7a840:tests/unit/moodle-ws.test.ts:generic-api-key:19
 # The same fake token in the follow-up commit (still too random-looking), since made all "cd".
 6b688706d08b25e087eb9183e8e20d0f63ef9f32:tests/unit/moodle-ws.test.ts:generic-api-key:20
+# The extension manifest "key": an RSA public key that pins the extension ID, not a secret.
+7a6fdba2a1de8110c7065a5dd7a085b9aea02c33:extension/lib/config.ts:generic-api-key:11

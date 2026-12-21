@@ -10,7 +10,8 @@ import { parseCheeseForkEvents, parseGenericEvents, type CalendarEventItem } fro
 import { FeedFetchError, fetchFeed, type FetchErrorClass } from "./fetcher";
 import type { FeedKind } from "./feed-url";
 import { IcsParseError, parseIcs } from "./ics";
-import { parseMoodleEvents } from "./moodle";
+import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "./grpp";
+import { parseMoodleEvents, type AssignmentItem } from "./moodle";
 import { parseWsSecret, pollSubmissions } from "./moodle-ws";
 import { statusIntervalMinutes } from "@/shared/domain/moodle-status";
 
@@ -51,7 +52,7 @@ async function semesterWindow(code: string | null): Promise<{ from: Date; to: Da
   return { from: new Date(`${data.starts_on}T00:00:00Z`), to: new Date(`${data.ends_on}T23:59:59Z`) };
 }
 
-async function enroll(userId: string, courseIds: readonly string[], source: "moodle" | "cheesefork"): Promise<void> {
+export async function enroll(userId: string, courseIds: readonly string[], source: "moodle" | "cheesefork" | "grpp"): Promise<void> {
   const unique = [...new Set(courseIds)];
   if (unique.length === 0) return;
   const db = adminDb();
@@ -81,21 +82,56 @@ async function enroll(userId: string, courseIds: readonly string[], source: "moo
   if (error) logger.warn("ingest.enroll_failed", { code: error.code });
 }
 
+/** Writes assignment items for a feed and enrolls the user in their courses. */
+async function applyAssignments(
+  feed: FeedRow,
+  items: AssignmentItem[],
+  courses: Map<string, string>,
+  source: "moodle" | "grpp",
+): Promise<Record<string, unknown>> {
+  const db = adminDb();
+  const { data, error } = await db.rpc("ingest_apply_assignments", { p_feed_id: feed.id, p_items: items as unknown as Json });
+  if (error) throw new Error(`ingest_apply_assignments: ${error.code} ${error.message}`);
+  const numbers = [...courses.keys()];
+  if (numbers.length && feed.semester) {
+    const { data: rows } = await db.from("courses").select("id").eq("semester", feed.semester).in("number", numbers);
+    await enroll(feed.user_id, (rows ?? []).map((c) => c.id), source);
+  }
+  return (data as Record<string, unknown>) ?? {};
+}
+
 /** Parses a feed body and writes it. Returns the number of items applied. */
 async function applyBody(feed: FeedRow, text: string): Promise<{ items: number; stats: Record<string, unknown> }> {
   const db = adminDb();
   const window = await semesterWindow(feed.semester);
+  if (feed.kind === "grpp") assertGrppNotExpired(text);
   const events = parseIcs(text, window);
   if (feed.kind === "moodle") {
     const parsed = parseMoodleEvents(events);
-    const { data, error } = await db.rpc("ingest_apply_assignments", { p_feed_id: feed.id, p_items: parsed.items as unknown as Json });
-    if (error) throw new Error(`ingest_apply_assignments: ${error.code} ${error.message}`);
-    const numbers = [...parsed.courses.keys()];
-    if (numbers.length && feed.semester) {
-      const { data: courses } = await db.from("courses").select("id").eq("semester", feed.semester).in("number", numbers);
-      await enroll(feed.user_id, (courses ?? []).map((c) => c.id), "moodle");
-    }
-    return { items: parsed.items.length, stats: { ...(data as Record<string, unknown>), skippedNoCourse: parsed.skippedNoCourse } };
+    const data = await applyAssignments(feed, parsed.items, parsed.courses, "moodle");
+    return { items: parsed.items.length, stats: { ...data, skippedNoCourse: parsed.skippedNoCourse } };
+  }
+  if (feed.kind === "grpp") {
+    const parsed = parseGrppEvents(events, await getConfig<string[]>("grpp_ban_list", DEFAULT_GRPP_BAN_LIST));
+    const data = await applyAssignments(feed, parsed.items, parsed.courses, "grpp");
+    // The submitted markers (.PHW) set the student's own state to Submitted (and undo it
+    // when a marker disappears), unless they changed that state by hand.
+    const { data: status, error: statusError } = await db.rpc("ingest_apply_grpp_status", {
+      p_feed_id: feed.id,
+      p_submitted: parsed.submitted,
+      p_pending: grppPending(parsed),
+    });
+    if (statusError) throw new Error(`ingest_apply_grpp_status: ${statusError.code} ${statusError.message}`);
+    return {
+      items: parsed.items.length,
+      stats: {
+        ...data,
+        skippedNoCourse: parsed.skippedNoCourse,
+        skippedBanned: parsed.skippedBanned,
+        submittedMarkers: parsed.submitted.length,
+        status: (status as Record<string, unknown> | null) ?? {},
+      },
+    };
   }
   const items: CalendarEventItem[] = feed.kind === "cheesefork" ? parseCheeseForkEvents(events) : parseGenericEvents(events);
   const { data, error } = await db.rpc("ingest_replace_calendar_events", { p_feed_id: feed.id, p_events: items as unknown as Json });
@@ -107,7 +143,7 @@ async function applyBody(feed: FeedRow, text: string): Promise<{ items: number; 
   return { items: items.length, stats: { inserted: data } };
 }
 
-async function markFailure(feed: FeedRow, errorClass: FetchErrorClass): Promise<void> {
+async function markFailure(feed: FeedRow, errorClass: FetchErrorClass, opts: { status?: FeedRow["status"] } = {}): Promise<void> {
   const failures = feed.consecutive_failures + 1;
   const authFailures = errorClass === "auth" ? feed.consecutive_auth_failures + 1 : 0;
   let status: FeedRow["status"] = feed.status;
@@ -121,6 +157,7 @@ async function markFailure(feed: FeedRow, errorClass: FetchErrorClass): Promise<
   } else if (failures >= 3) {
     status = "degraded";
   }
+  if (opts.status) status = opts.status;
   await adminDb()
     .from("feeds")
     .update({
@@ -159,6 +196,11 @@ export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {})
   const db = adminDb();
   const log = logger.child({ feed: feed.id.slice(0, 8), kind: feed.kind });
   if (feed.kind === "moodle_ws") return processStatusFeed(feed, log);
+  if (feed.kind === "extension") {
+    // Filled by the companion extension (server/ingest/webwork.ts); there is nothing to fetch.
+    await db.from("feeds").update({ next_poll_at: inMinutes(30 * 24 * 60), lease_until: null }).eq("id", feed.id);
+    return { feedId: feed.id, result: "skipped" };
+  }
   try {
     let intervalMin = 60;
     if (feed.kind === "moodle") {
@@ -169,8 +211,8 @@ export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {})
         await db.from("feeds").update({ next_poll_at: inMinutes(jitter(SLOW_INTERVAL_MIN)), lease_until: null }).eq("id", feed.id);
         return { feedId: feed.id, result: "skipped" };
       }
-    } else {
-      intervalMin = 6 * 60; // schedules change rarely
+    } else if (feed.kind !== "grpp") {
+      intervalMin = 6 * 60; // schedules change rarely (GR++ homework keeps the 60-minute default)
     }
 
     const { data: secret, error: secretErr } = await db.rpc("read_feed_secret", { p_feed_id: feed.id });
@@ -197,6 +239,12 @@ export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {})
     log.info("ingest.feed_ok", { items, ...stats });
     return { feedId: feed.id, result: "ok", items, stats };
   } catch (e) {
+    if (e instanceof GrppPasswordExpiredError) {
+      // Not a broken link: the student renews the calendar password on GR++ and reconnects.
+      log.warn("ingest.feed_expired", {});
+      await markFailure(feed, "auth", { status: "expired" }).catch(() => undefined);
+      return { feedId: feed.id, result: "failed", errorClass: "auth" };
+    }
     const errorClass: FetchErrorClass = e instanceof FeedFetchError ? e.errorClass : e instanceof IcsParseError ? "parse" : "upstream";
     log.warn("ingest.feed_failed", { errorClass, message: e instanceof Error ? e.message : String(e) });
     await markFailure(feed, errorClass).catch(() => undefined);

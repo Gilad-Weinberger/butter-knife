@@ -1,0 +1,33 @@
+# ADR-0004: The companion Chrome extension
+
+Status: accepted (2026-12)
+
+## Context
+
+Connecting Moodle's submitted tracking means getting the `moodlemobile://token=…` link that Moodle's mobile sign-in (`launch.php`) answers with. A browser can't follow that scheme, so without help the student opens DevTools, reopens the link and copies response headers: 5 steps, and the most common place onboarding fails. WebWork and GR++ need the student's signed-in browser session or a calendar link they have to find. PRD §9.10 planned a companion extension for this.
+
+## Decision
+
+- **Same repo, separate package.** `extension/` is a WXT (Manifest V3, TypeScript) package with its own `package.json`, build and tests. It is excluded from the Next app's `tsconfig`, ESLint and `next build`. Root scripts: `ext:install`, `ext:build` (production), `ext:build:dev` (also talks to the local dev servers and the fixture Moodle), `ext:test`, `ext:typecheck`. Shared code can come from `../shared` (as `@shared/*`), never from `server/**` or `app/**`.
+- **Two ways to install, one codebase.**
+  - *Local (developers):* `npm run ext:build:dev` → load `extension/.output/chrome-mv3-dev` unpacked. `manifest.key` (public key, in `extension/lib/config.ts`) pins the ID `ilidipjekbndnjeodfdabdailikhdlhf`. The private key is never in the repo.
+  - *Chrome Web Store (everyone else):* `npm run ext:zip:store` with `WXT_CFPP_ORIGINS=https://<deployed origin>` (environment or `extension/.env.store`, which is git-ignored) builds a zip with no `key` field, because the store assigns its own ID and refuses one. It only talks to https origins and never accepts the fixture Moodle.
+  - The app talks to every ID in `NEXT_PUBLIC_CFPP_EXTENSION_ID` (comma separated: put the store ID there) plus the local ID, which is always included. When both are installed, the first listed (the store copy) wins. `NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL` makes "Get the extension" open the store listing. Without it, the button opens the unpacked-install guide at `/app/extension`.
+- **The page talks to the extension, not the reverse.** The app calls `chrome.runtime.sendMessage(EXTENSION_ID, …)` (`lib/extension/bridge.ts`). `externally_connectable` lists only our origins (`WXT_CFPP_ORIGINS` at build time; the local dev servers by default). The worker also checks `sender.origin` against the exact list. Chrome doesn't even expose `chrome.runtime` to other sites.
+- **Moodle capture reuses the server flow unchanged.** The page gets the launch link from `POST /api/v1/moodle-status/start` and sends `capture.start {launchUrl}`. The extension accepts only `https://moodleNN.technion.ac.il/admin/tool/mobile/launch.php` with a passport and `urlscheme=moodlemobile`. It opens the link in a tab and observes (never blocks or changes) `webRequest.onHeadersReceived` for that tab. When the `Location` header is a `moodlemobile://token=…` link, it closes the tab. The page polls `capture.poll` every 1.5 s, gets the link once, and posts it to `POST /api/v1/moodle-status/finish` as if pasted. The server still checks the signature against the passport in its cookie, so a link from any other sign-in is refused.
+- **MV3 worker lifetime.** The worker stops when idle, so the attempt lives in `chrome.storage.session` (memory only) and the page polls instead of waiting on one long message. An attempt times out after 9 minutes, below the server's 10-minute attempt cookie. If the Technion sign-in lands on Moodle's home page instead of `launch.php`, the extension reopens the launch link (at most twice).
+- **What the extension keeps:** nothing. Links and sets are held in session storage until read once, then deleted. It never sends cookies, passwords or pages anywhere: it uses the browser's own Technion session to open Moodle, WebWork and GR++, and returns only the Moodle link, the GR++ link, or the parsed sets to the Cheesefork++ page. Permissions: `webRequest`, `storage`, hosts `https://*.technion.ac.il/*`; a content script on grades.cs only.
+- **Onboarding** asks "with or without the extension?" after CheeseFork (`components/onboarding/steps.ts`, saved in `prefs.onboardingPath`). "Without" is the existing Moodle step. Settings uses the automatic connect when the extension answers a ping.
+
+## WebWork and GR++ (docs/ingestion.md)
+
+- The "with the extension" onboarding step starts everything by itself once the extension is added, in order: Moodle (one sign-in), WebWork (nothing to click), GR++ (sign in, then Settings → Auto-update; or "I don't take CS courses"). Only what didn't connect gets its manual step afterwards (`stepsFor(path, needs)` in `components/onboarding/steps.ts`).
+- Why WebWork goes through the extension: checked against real Moodle (2026-12), the student's token can list LTI activities (`mod_lti_get_ltis_by_courses`) but `mod_lti_get_tool_launch_data` doesn't answer with JSON, so the server can't launch WebWork itself.
+- **WebWork:** the server lists the Moodle LTI activities with the student's WS token; the extension opens them with the student's own session and reads the set lists; the page relays the sets to `POST /api/v1/webwork/import` with its normal session. The extension never talks to our API itself, so it needs no token of its own and no new table. Sync runs in onboarding and when the app opens (every 6 h at most).
+- **GR++:** the extension opens GR++ (`grpp.start`); its page script on grades.cs reports the calendar link only to the tab the attempt opened, and the background closes it. The server then polls the ICS like any feed.
+
+## Consequences
+
+- Students on Chrome/Edge desktop connect Moodle with one sign-in. Everyone else keeps the manual flow.
+- Until the Chrome Web Store listing exists, the extension is loaded unpacked (`/app/extension` explains how). Publishing is the owner's step.
+- The fixture `launch.php` now answers `303` with the `Location` header, like real Moodle.

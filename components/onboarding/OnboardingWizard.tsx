@@ -1,15 +1,18 @@
 "use client";
-import { Check } from "lucide-react";
+import { Check, Laptop, Puzzle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/Button";
 import { CourseDot } from "@/components/ui/CourseDot";
-import { useActiveSemester, useItems, usePatchMe, useSemesters } from "@/lib/api-client/queries";
+import { useActiveSemester, useItems, useMe, usePatchMe, useSemesters } from "@/lib/api-client/queries";
+import { canUseExtension } from "@/lib/extension/bridge";
 import { CoursesStep } from "./CoursesStep";
+import { ExtensionStep } from "./ExtensionStep";
 import { FeedStep } from "./FeedStep";
+import { GrppStep } from "./GrppStep";
 import { OnboardingFrame } from "./OnboardingFrame";
-import type { OnboardingStepId } from "./steps";
+import { nextStep, type OnboardingPath, type OnboardingStepId } from "./steps";
 
 export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
   switch (step) {
@@ -17,10 +20,16 @@ export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
       return <LanguageStep />;
     case "semester":
       return <SemesterStep />;
-    case "moodle":
-      return <FeedStep kind="moodle" step="moodle" />;
     case "cheesefork":
       return <FeedStep kind="cheesefork" step="cheesefork" />;
+    case "method":
+      return <MethodStep />;
+    case "extension":
+      return <ExtensionStep />;
+    case "grpp":
+      return <GrppStep />;
+    case "moodle":
+      return <FeedStep kind="moodle" step="moodle" />;
     case "courses":
       return <CoursesStep />;
     case "done":
@@ -91,7 +100,7 @@ function SemesterStep() {
           disabled={!value || patch.isPending}
           onClick={async () => {
             if (value) await patch.mutateAsync({ currentSemester: value });
-            router.push("/app/onboarding/moodle");
+            router.push("/app/onboarding/cheesefork");
           }}
         >
           {t("continue")}
@@ -126,6 +135,69 @@ function SemesterStep() {
   );
 }
 
+const noSubscribe = () => () => {};
+
+/** With or without the companion extension. The answer picks the rest of the onboarding path. */
+function MethodStep() {
+  const t = useTranslations("onboarding.method");
+  const to = useTranslations("onboarding");
+  const router = useRouter();
+  const me = useMe();
+  const patch = usePatchMe();
+  // The extension only runs in desktop Chromium. The server renders "unsupported" until hydration.
+  const supported = useSyncExternalStore(noSubscribe, canUseExtension, () => false);
+  const [choice, setChoice] = useState<OnboardingPath | null>(null);
+  const value: OnboardingPath = choice ?? me.data?.prefs.onboardingPath ?? (supported ? "with" : "without");
+  const options: Array<{ id: OnboardingPath; disabled: boolean }> = [
+    { id: "with", disabled: !supported },
+    { id: "without", disabled: false },
+  ];
+  return (
+    <OnboardingFrame
+      step="method"
+      title={t("title")}
+      subtitle={t("sub")}
+      footer={
+        <Button
+          disabled={patch.isPending || me.isPending}
+          onClick={async () => {
+            await patch.mutateAsync({ prefs: { onboardingPath: value } });
+            router.push(`/app/onboarding/${nextStep("method", value)}`);
+          }}
+        >
+          {to("continue")}
+        </Button>
+      }
+    >
+      <div role="radiogroup" aria-label={t("title")} className="grid gap-3">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            disabled={o.disabled}
+            onClick={() => setChoice(o.id)}
+            className="group flex flex-col items-start gap-1.5 rounded-tile bg-paper p-5 text-start outline-none focus-visible:shadow-(--focus-ring) disabled:opacity-60 aria-checked:bg-ink aria-checked:text-bg"
+          >
+            <span className="flex w-full items-center gap-2">
+              {o.id === "with" ? <Puzzle className="size-5" aria-hidden /> : <Laptop className="size-5" aria-hidden />}
+              <span className="flex-1 font-display text-title font-black">{t(`${o.id}.title`)}</span>
+              {o.id === "with" && supported && (
+                <span className="rounded-pill bg-accent-soft px-2 py-0.5 text-meta font-semibold text-accent-ink">{t("recommended")}</span>
+              )}
+              {value === o.id && <Check className="size-5" aria-hidden />}
+            </span>
+            <span className="text-meta">{t(`${o.id}.body`)}</span>
+            <span className="text-meta opacity-75">{t(`${o.id}.data`)}</span>
+          </button>
+        ))}
+      </div>
+      {!supported && <p className="mt-3 text-meta text-muted">{t("unsupported")}</p>}
+    </OnboardingFrame>
+  );
+}
+
 function DoneStep() {
   const t = useTranslations("onboarding");
   const patch = usePatchMe();
@@ -137,7 +209,9 @@ function DoneStep() {
     patch.mutate({ onboarded: true });
   }, [patch]);
   const open = (items.data?.items ?? []).filter((i) => i.status !== "submitted" && !i.removed);
-  const fan = open.slice(0, 3);
+  // Until the items arrive, three blank cards fan out, so the animation starts on first paint.
+  // Cards are keyed by position: the real items then fill them in without replaying it.
+  const fan: Array<(typeof open)[number] | null> = items.isPending ? [null, null, null] : open.slice(0, 3);
   return (
     <OnboardingFrame
       step="done"
@@ -152,15 +226,24 @@ function DoneStep() {
       <div className="relative mx-auto h-44 max-w-sm" aria-hidden={fan.length === 0}>
         {fan.map((i, n) => (
           <div
-            key={i.id}
+            key={n}
             className="card-fan absolute inset-x-6 top-4 rounded-tile bg-paper p-4 shadow-md"
             style={{ "--fan": n - (fan.length - 1) / 2 } as React.CSSProperties}
           >
-            <div className="flex items-center gap-2 text-meta text-muted">
-              {i.course && <CourseDot index={i.course.colorIndex} />}
-              <span dir="ltr">{i.course?.number}</span>
-            </div>
-            <p className="mt-1 line-clamp-2 font-semibold">{i.title}</p>
+            {i ? (
+              <>
+                <div className="flex items-center gap-2 text-meta text-muted">
+                  {i.course && <CourseDot index={i.course.colorIndex} />}
+                  <span dir="ltr">{i.course?.number}</span>
+                </div>
+                <p className="mt-1 line-clamp-2 font-semibold">{i.title}</p>
+              </>
+            ) : (
+              <div aria-hidden className="grid gap-2 py-1">
+                <span className="h-3 w-16 rounded-pill bg-line" />
+                <span className="h-4 w-3/4 rounded-pill bg-line" />
+              </div>
+            )}
           </div>
         ))}
       </div>

@@ -3,8 +3,10 @@ import { ArrowLeft, BookOpen, CalendarSync, CircleCheck, Download, RefreshCw, Sh
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { CourseListEditor, type DraftCourse } from "@/components/onboarding/CourseListEditor";
+import { CourseListEditor, draftToPut, toDraft, type DraftCourse } from "@/components/onboarding/CourseListEditor";
+import { MoodleAutoConnect } from "@/components/onboarding/MoodleAutoConnect";
 import { MoodleStatusConnect, MoodleStatusDone } from "@/components/onboarding/MoodleStatusConnect";
+import { useExtension } from "@/lib/extension/use-extension";
 import { Button } from "@/components/ui/Button";
 import { Toaster } from "@/components/ui/Toaster";
 import { api, ApiError } from "@/lib/api-client/fetcher";
@@ -190,7 +192,7 @@ function Feeds() {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {bad || f.status === "degraded" ? (
-                    <Link href={`/app/onboarding/${f.kind === "cheesefork" ? "cheesefork" : "moodle"}`} className="rounded-pill bg-ink px-4 py-1.5 text-meta font-semibold text-bg">
+                    <Link href={`/app/onboarding/${f.kind === "cheesefork" ? "cheesefork" : f.kind === "grpp" ? "grpp" : "moodle"}`} className="rounded-pill bg-ink px-4 py-1.5 text-meta font-semibold text-bg">
                       {t("reconnect")}
                     </Link>
                   ) : null}
@@ -231,6 +233,9 @@ function Feeds() {
         <Link href="/app/onboarding/cheesefork" className="rounded-pill bg-paper px-4 py-1.5 text-meta font-semibold">
           {t("addCheesefork")}
         </Link>
+        <Link href="/app/onboarding/grpp" className="rounded-pill bg-paper px-4 py-1.5 text-meta font-semibold">
+          {t("addGrpp")}
+        </Link>
       </div>
     </Section>
   );
@@ -247,6 +252,7 @@ function SubmittedTracking() {
   const [connecting, setConnecting] = useState(false);
   const [done, setDone] = useState<MoodleStatusFinish | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const extension = useExtension();
   const feed = feeds.data?.find((f) => f.kind === "moodle_ws" && f.semester === semester);
   const bad = feed && (feed.status === "broken" || feed.status === "expired");
   return (
@@ -305,7 +311,11 @@ function SubmittedTracking() {
           {done && <MoodleStatusDone result={done} />}
           {connecting && (
             <div className="rounded-tile bg-paper p-4">
-              <MoodleStatusConnect semester={semester ?? undefined} onDone={(r) => (setDone(r), setConnecting(false))} />
+              {extension.installed ? (
+                <MoodleAutoConnect semester={semester ?? undefined} onDone={(r) => (setDone(r), setConnecting(false))} />
+              ) : (
+                <MoodleStatusConnect semester={semester ?? undefined} onDone={(r) => (setDone(r), setConnecting(false))} />
+              )}
               <button type="button" onClick={() => setConnecting(false)} className="mt-4 text-meta text-muted underline">
                 {ts("cancel")}
               </button>
@@ -323,7 +333,7 @@ function Courses() {
   const enrollments = useEnrollments(semester);
   const put = usePutEnrollments();
   const [draft, setDraft] = useState<DraftCourse[] | null>(null);
-  const current = draft ?? (enrollments.data ?? []).map((e) => ({ course: e.course, colorIndex: e.colorIndex, source: e.source, on: !e.hidden }));
+  const current = draft ?? (enrollments.data ?? []).map(toDraft);
   return (
     <Section id="courses" title={t("courses")}>
       {!semester || enrollments.isPending ? (
@@ -340,7 +350,7 @@ function Courses() {
                 disabled={put.isPending}
                 onClick={() =>
                   put.mutate(
-                    { semester, courses: current.filter((d) => d.on).map((d) => ({ courseId: d.course.id })) },
+                    { semester, courses: draftToPut(current) },
                     { onSuccess: () => (setDraft(null), announce(t("saved"))), onError: () => toastError(t("saveFailed")) },
                   )
                 }

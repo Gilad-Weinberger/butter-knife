@@ -47,6 +47,7 @@ export type Database = {
           progress: number
           status: Database["public"]["Enums"]["assignment_status"]
           status_source: string
+          success_rate: number | null
           task_id: string | null
           updated_at: string
           updated_by: string | null
@@ -65,6 +66,7 @@ export type Database = {
           progress?: number
           status?: Database["public"]["Enums"]["assignment_status"]
           status_source?: string
+          success_rate?: number | null
           task_id?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -82,6 +84,7 @@ export type Database = {
           progress?: number
           status?: Database["public"]["Enums"]["assignment_status"]
           status_source?: string
+          success_rate?: number | null
           task_id?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -505,7 +508,9 @@ export type Database = {
           color_override: number | null
           course_id: string
           created_at: string
+          enabled_sources: Database["public"]["Enums"]["assignment_source"][]
           hidden: boolean
+          muted_sources: Database["public"]["Enums"]["assignment_source"][]
           source: string
           user_id: string
         }
@@ -514,7 +519,9 @@ export type Database = {
           color_override?: number | null
           course_id: string
           created_at?: string
+          enabled_sources?: Database["public"]["Enums"]["assignment_source"][]
           hidden?: boolean
+          muted_sources?: Database["public"]["Enums"]["assignment_source"][]
           source: string
           user_id: string
         }
@@ -522,7 +529,9 @@ export type Database = {
           color_override?: number | null
           course_id?: string
           created_at?: string
+          enabled_sources?: Database["public"]["Enums"]["assignment_source"][]
           hidden?: boolean
+          muted_sources?: Database["public"]["Enums"]["assignment_source"][]
           source?: string
           user_id?: string
         }
@@ -1628,8 +1637,16 @@ export type Database = {
         Args: { p_feed_id: string; p_items: Json }
         Returns: Json
       }
+      ingest_apply_grpp_status: {
+        Args: { p_feed_id: string; p_pending: string[]; p_submitted: string[] }
+        Returns: Json
+      }
       ingest_apply_moodle_status: {
         Args: { p_feed_id: string; p_pending: string[]; p_submitted: string[] }
+        Returns: Json
+      }
+      ingest_apply_webwork_progress: {
+        Args: { p_feed_id: string; p_progress: Json }
         Returns: Json
       }
       ingest_replace_calendar_events: {

@@ -11,6 +11,7 @@ import * as moodleStatus from "../shared/contracts/moodle-status";
 import * as me from "../shared/contracts/me";
 import * as p from "../shared/contracts/planning";
 import * as semesters from "../shared/contracts/semesters";
+import * as webwork from "../shared/contracts/webwork";
 
 type Route = {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -46,6 +47,8 @@ const ROUTES: Record<string, Route[]> = {
     { method: "DELETE", path: "/api/v1/feeds/{id}", summary: "Disconnect; destroys the stored secret", notes: "Returns 204." },
     { method: "POST", path: "/api/v1/moodle-status/start", summary: "Submitted tracking: a one-time Moodle sign-in address; sets a signed 10-minute attempt cookie", body: moodleStatus.MoodleStatusStartBody, response: moodleStatus.MoodleStatusStartSchema, notes: "Rate limit 10 / 10 min." },
     { method: "POST", path: "/api/v1/moodle-status/finish", summary: "Submitted tracking: connect from the pasted sign-in link; keeps only the token (Vault) and sets up the Moodle calendar if missing", body: moodleStatus.MoodleStatusFinishBody, response: moodleStatus.MoodleStatusFinishSchema, notes: "Errors: `moodle_attempt_expired`, `moodle_link_invalid`, `feed_auth_failed`, `feed_unreachable`. No Idempotency-Key (the body carries a secret). The attempt cookie is single use." },
+    { method: "GET", path: "/api/v1/webwork/tools", summary: "WebWork via the companion extension: the LTI activities in the student's Moodle courses (read with their Moodle token), for the extension to open", query: webwork.WebworkToolsQuery, response: webwork.WebworkToolsSchema, notes: "`connected: false` without submitted tracking. At most 12 tools. Rate limit 20 / 10 min." },
+    { method: "POST", path: "/api/v1/webwork/import", summary: "WebWork via the companion extension: the sets the extension read, stored as assignments on the student's `extension` feed", body: webwork.WebworkImportBody, response: webwork.WebworkImportResultSchema, notes: "Times are Israel wall-clock (`2026-12-22T23:59`). Rate limit 20 / 10 min." },
   ],
   Courses: [
     { method: "GET", path: "/api/v1/courses", summary: "Catalog search (number prefix or name)", query: courses.CourseSearchQuery, response: z.array(courses.CourseSchema) },

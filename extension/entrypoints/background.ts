@@ -1,0 +1,387 @@
+import { browser } from "wxt/browser";
+import { defineBackground } from "wxt/utils/define-background";
+import { autoForm, hostAllowed, parseSetPage, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
+import {
+  GRPP_HOME,
+  isExpired,
+  isLaunchRequest,
+  parseGrppLink,
+  parseLaunchUrl,
+  parseRequest,
+  shouldRelaunch,
+  tokenLinkFromHeaders,
+  type PollResult,
+  type Request,
+  type Response,
+} from "@/lib/capture";
+import { CSRF_HEADERS, SYNC_ALARM, SYNC_PERIOD_MIN, buildImportBody, parseConfig, readData, readTools, shouldRun } from "@/lib/sync";
+
+declare const __CFPP_ORIGINS__: string[];
+declare const __CFPP_ALLOW_FIXTURE__: boolean;
+
+/**
+ * The service worker. It only talks to the Cheesefork++ page (externally_connectable) and only
+ * watches the one sign-in tab it opened. State lives in storage.session (memory only, cleared
+ * when the browser closes) because MV3 stops the worker whenever it is idle.
+ */
+
+interface Attempt {
+  /**
+   * moodle: read the token link from launch.php. grpp: the GR++ page script finds the calendar
+   * link. webwork: a background walk through the LTI launches, no tab (tabId -1).
+   */
+  kind: "moodle" | "grpp" | "webwork";
+  tabId: number;
+  launchUrl: string;
+  startedAt: number;
+  relaunches: number;
+  /** The Cheesefork++ tab that asked: it comes back to the front when the sign-in tab closes. */
+  returnTo?: { tabId: number; windowId: number };
+  result: { state: "link"; link: string } | { state: "data"; data: unknown } | { state: "closed" } | null;
+}
+
+const attemptKey = (id: string) => `attempt:${id}`;
+const tabKey = (tabId: number) => `tab:${tabId}`;
+
+async function getAttempt(id: string): Promise<Attempt | null> {
+  const got = await browser.storage.session.get(attemptKey(id));
+  return (got[attemptKey(id)] as Attempt | undefined) ?? null;
+}
+
+async function attemptForTab(tabId: number): Promise<{ id: string; attempt: Attempt } | null> {
+  const got = await browser.storage.session.get(tabKey(tabId));
+  const id = got[tabKey(tabId)] as string | undefined;
+  if (!id) return null;
+  const attempt = await getAttempt(id);
+  return attempt ? { id, attempt } : null;
+}
+
+async function saveAttempt(id: string, attempt: Attempt): Promise<void> {
+  await browser.storage.session.set({ [attemptKey(id)]: attempt, ...(attempt.tabId >= 0 ? { [tabKey(attempt.tabId)]: id } : {}) });
+}
+
+async function dropAttempt(id: string, attempt: Attempt): Promise<void> {
+  await browser.storage.session.remove([attemptKey(id), tabKey(attempt.tabId)]);
+}
+
+type Sender = Parameters<Parameters<typeof browser.runtime.onMessageExternal.addListener>[0]>[1];
+
+function returnTarget(sender: Sender): Attempt["returnTo"] {
+  const tab = sender.tab;
+  return tab?.id !== undefined && tab.windowId !== undefined ? { tabId: tab.id, windowId: tab.windowId } : undefined;
+}
+
+/**
+ * Closes the tab an attempt opened. The Cheesefork++ tab is brought to the front first, so
+ * Chrome doesn't fall back to whichever tab sits next to the closed one.
+ */
+async function closeTab(tabId: number, returnTo?: Attempt["returnTo"]): Promise<void> {
+  if (tabId < 0) return;
+  if (returnTo) {
+    try {
+      await browser.tabs.update(returnTo.tabId, { active: true });
+      await browser.windows.update(returnTo.windowId, { focused: true });
+    } catch {
+      // the Cheesefork++ tab is gone: let Chrome pick
+    }
+  }
+  try {
+    await browser.tabs.remove(tabId);
+  } catch {
+    // already closed
+  }
+}
+
+const MAX_HOPS = 5;
+const MAX_PAGE_CHARS = 3_000_000;
+
+/**
+ * Opens one Moodle LTI activity with the student's own session (cookies) and follows the
+ * launch form to WebWork. Returns its sets, or null when the activity isn't WebWork (no set
+ * list) or leaves Technion hosts. Nothing is stored; only the parsed sets are returned.
+ */
+async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
+  const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
+  let url = new URL(tool.launchUrl);
+  let init: RequestInit = { credentials: "include", redirect: "follow" };
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    if (!hostAllowed(url, opts)) return null;
+    const res = await fetch(url, init);
+    const landed = new URL(res.url || url.toString());
+    if (!hostAllowed(landed, opts) || !res.ok) return null;
+    const html = (await res.text()).slice(0, MAX_PAGE_CHARS);
+    const fragment = setListFragment(html);
+    if (fragment) return withProgress(parseSets(fragment, landed));
+    const form = autoForm(html, landed);
+    if (!form) return null;
+    url = form.action;
+    if (form.method === "GET") {
+      for (const [k, v] of form.fields) url.searchParams.set(k, v);
+      init = { credentials: "include", redirect: "follow" };
+    } else {
+      init = { credentials: "include", redirect: "follow", method: "POST", body: new URLSearchParams(form.fields) };
+    }
+  }
+  return null;
+}
+
+/** At most this many set pages per course in one walk. */
+const MAX_SET_PAGES = 30;
+
+/**
+ * Each set's progress and success rate from its own page, fetched one at a time with the same
+ * session. Any failure leaves both null for that set: its dates still go through. The set page
+ * links are dropped before the sets leave the worker.
+ */
+async function withProgress(sets: WebworkSetOut[]): Promise<WebworkSetOut[]> {
+  const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
+  const out: WebworkSetOut[] = [];
+  let fetched = 0;
+  for (const { url, ...set } of sets) {
+    if (!url || fetched >= MAX_SET_PAGES) {
+      out.push(set);
+      continue;
+    }
+    fetched++;
+    try {
+      const u = new URL(url);
+      if (!hostAllowed(u, opts)) throw new Error("host");
+      const res = await fetch(u, { credentials: "include", redirect: "follow" });
+      if (!res.ok || !hostAllowed(new URL(res.url || u.toString()), opts)) throw new Error("status");
+      const read = parseSetPage((await res.text()).slice(0, MAX_PAGE_CHARS));
+      out.push(read ? { ...set, ...read } : set);
+    } catch {
+      out.push(set);
+    }
+  }
+  return out;
+}
+
+/** All tools, one at a time (gentle on Moodle and WebWork); sets merged per course. */
+async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCourseOut[]; opened: number; withSets: number }> {
+  const byCourse = new Map<string, WebworkCourseOut>();
+  let withSets = 0;
+  for (const tool of tools) {
+    let sets: WebworkSetOut[] | null = null;
+    try {
+      sets = await walkTool(tool);
+    } catch {
+      sets = null;
+    }
+    if (!sets) continue;
+    withSets++;
+    const course = byCourse.get(tool.courseNumber) ?? { courseNumber: tool.courseNumber, courseName: tool.courseName, sets: [] };
+    for (const s of sets) if (!course.sets.some((x) => x.name === s.name)) course.sets.push(s);
+    byCourse.set(tool.courseNumber, course);
+  }
+  return { courses: [...byCourse.values()], opened: tools.length, withSets };
+}
+
+const CONFIG_KEY = "cfpp:sync";
+const LAST_WALK_KEY = "ww:lastWalkAt";
+const RUNNING_KEY = "ww:running";
+
+const senderOrigin = (sender: Sender) => sender.origin ?? (sender.url ? new URL(sender.url).origin : "");
+
+async function markWalked(): Promise<void> {
+  await browser.storage.local.set({ [LAST_WALK_KEY]: Date.now() });
+}
+
+/**
+ * The 30-minute background sync: the same steps as the page's (tools → walk → import), with
+ * the student's app session. Quietly does nothing when the app never sent its config, the
+ * student is signed out, Moodle isn't connected, or a walk ran in the last 10 minutes.
+ */
+async function backgroundSync(): Promise<void> {
+  const allowed = new Set(__CFPP_ORIGINS__);
+  const got = await browser.storage.local.get([CONFIG_KEY, LAST_WALK_KEY]);
+  const config = parseConfig(got[CONFIG_KEY], allowed);
+  if (!config) return;
+  const running = (await browser.storage.session.get(RUNNING_KEY))[RUNNING_KEY];
+  const now = Date.now();
+  if (!shouldRun(now, typeof got[LAST_WALK_KEY] === "number" ? got[LAST_WALK_KEY] : null, typeof running === "number" ? running : null)) return;
+  await browser.storage.session.set({ [RUNNING_KEY]: now });
+  try {
+    const qs = new URLSearchParams({ semester: config.semester });
+    const toolsRes = await fetch(`${config.origin}/api/v1/webwork/tools?${qs}`, { credentials: "include", headers: CSRF_HEADERS });
+    if (!toolsRes.ok) return;
+    const raw = readTools(readData(await toolsRes.json()));
+    const tools = raw ? parseTools(raw, { allowFixture: __CFPP_ALLOW_FIXTURE__ }) : null;
+    if (!tools || tools.length === 0) return;
+    const walked = await walkWebwork(tools);
+    await markWalked();
+    const body = buildImportBody(config.semester, walked.courses);
+    if (!body) return;
+    await fetch(`${config.origin}/api/v1/webwork/import`, {
+      method: "POST",
+      credentials: "include",
+      headers: { ...CSRF_HEADERS, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    // offline, signed out or WebWork down: the next alarm tries again
+  } finally {
+    await browser.storage.session.remove(RUNNING_KEY);
+  }
+}
+
+async function handle(req: Request, sender: Sender): Promise<Response> {
+  switch (req.type) {
+    case "ping":
+      return { ok: true, version: browser.runtime.getManifest().version };
+
+    case "capture.start": {
+      const launch = parseLaunchUrl(req.launchUrl, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      if (!launch) return { ok: false, error: "bad_launch_url" };
+      const returnTo = returnTarget(sender);
+      const tab = await browser.tabs.create({ url: launch.toString(), active: true, openerTabId: returnTo?.tabId });
+      if (tab.id === undefined) return { ok: false, error: "internal" };
+      const id = crypto.randomUUID();
+      await saveAttempt(id, { kind: "moodle", tabId: tab.id, launchUrl: launch.toString(), startedAt: Date.now(), relaunches: 0, returnTo, result: null });
+      return { ok: true, attemptId: id };
+    }
+
+    case "grpp.start": {
+      // The student signs in to GR++ and opens Settings → Auto-update; grpp.content.ts reports the link.
+      const returnTo = returnTarget(sender);
+      const tab = await browser.tabs.create({ url: GRPP_HOME, active: true, openerTabId: returnTo?.tabId });
+      if (tab.id === undefined) return { ok: false, error: "internal" };
+      const id = crypto.randomUUID();
+      await saveAttempt(id, { kind: "grpp", tabId: tab.id, launchUrl: GRPP_HOME, startedAt: Date.now(), relaunches: 0, returnTo, result: null });
+      return { ok: true, attemptId: id };
+    }
+
+    case "config.set": {
+      // The origin was checked against the allowed app origins before handle() runs.
+      await browser.storage.local.set({ [CONFIG_KEY]: { semester: req.semester, origin: senderOrigin(sender) } });
+      return { ok: true };
+    }
+
+    case "webwork.start": {
+      const tools = parseTools(req.tools, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      if (!tools) return { ok: false, error: "bad_request" };
+      const id = crypto.randomUUID();
+      await saveAttempt(id, { kind: "webwork", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, result: null });
+      void walkWebwork(tools).then(async (data) => {
+        await markWalked();
+        const attempt = await getAttempt(id);
+        if (attempt && !attempt.result) await saveAttempt(id, { ...attempt, result: { state: "data", data } });
+      });
+      return { ok: true, attemptId: id };
+    }
+
+    case "capture.poll": {
+      const attempt = await getAttempt(req.attemptId);
+      if (!attempt) return { ok: true, state: "unknown" };
+      let result: PollResult;
+      if (attempt.result) {
+        result = attempt.result;
+      } else if (isExpired(attempt.startedAt)) {
+        result = { state: "timeout" };
+        await closeTab(attempt.tabId, attempt.returnTo);
+      } else {
+        return { ok: true, state: "pending" };
+      }
+      // A result is handed out once, then forgotten.
+      await dropAttempt(req.attemptId, attempt);
+      return { ok: true, ...result };
+    }
+
+    case "capture.cancel": {
+      const attempt = await getAttempt(req.attemptId);
+      if (attempt) {
+        await dropAttempt(req.attemptId, attempt);
+        if (!attempt.result) await closeTab(attempt.tabId, attempt.returnTo);
+      }
+      return { ok: true, state: "closed" };
+    }
+  }
+}
+
+export default defineBackground(() => {
+  const allowed = new Set(__CFPP_ORIGINS__);
+
+  browser.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
+    const origin = senderOrigin(sender);
+    if (!allowed.has(origin)) {
+      sendResponse({ ok: false, error: "forbidden" } satisfies Response);
+      return false;
+    }
+    const req = parseRequest(msg);
+    if (!req) {
+      sendResponse({ ok: false, error: "bad_request" } satisfies Response);
+      return false;
+    }
+    handle(req, sender)
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false, error: "internal" } satisfies Response));
+    return true; // the answer comes asynchronously
+  });
+
+  // WebWork every 30 minutes, even with no Cheesefork++ tab open (backgroundSync).
+  const ensureAlarm = async () => {
+    if (!(await browser.alarms.get(SYNC_ALARM))) await browser.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_PERIOD_MIN, delayInMinutes: 1 });
+  };
+  browser.runtime.onInstalled.addListener(() => void ensureAlarm());
+  browser.runtime.onStartup.addListener(() => void ensureAlarm());
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === SYNC_ALARM) void backgroundSync();
+  });
+
+  // The launch.php response that carries the token. Observe only: nothing is blocked or changed.
+  browser.webRequest.onHeadersReceived.addListener(
+    (details) => {
+      if (details.tabId < 0 || !isLaunchRequest(details.url)) return undefined;
+      const link = tokenLinkFromHeaders(details.responseHeaders);
+      if (!link) return undefined;
+      void (async () => {
+        const found = await attemptForTab(details.tabId);
+        if (!found || found.attempt.result) return;
+        await saveAttempt(found.id, { ...found.attempt, result: { state: "link", link } });
+        await closeTab(details.tabId, found.attempt.returnTo);
+      })();
+      return undefined;
+    },
+    {
+      urls: ["https://*.technion.ac.il/admin/tool/mobile/launch.php*", ...(__CFPP_ALLOW_FIXTURE__ ? ["http://localhost/admin/tool/mobile/launch.php*"] : [])],
+      types: ["main_frame"],
+    },
+    ["responseHeaders"],
+  );
+
+  // The GR++ page script found the calendar link: accepted only from the tab a GR++ attempt opened.
+  browser.runtime.onMessage.addListener((msg, sender) => {
+    const m = msg as { type?: unknown; link?: unknown } | null;
+    const tabId = sender.tab?.id;
+    if (sender.id !== browser.runtime.id || m?.type !== "grpp.found" || tabId === undefined) return undefined;
+    const link = parseGrppLink(m.link, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+    if (!link) return undefined;
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      if (!found || found.attempt.result || found.attempt.kind !== "grpp") return;
+      await saveAttempt(found.id, { ...found.attempt, result: { state: "link", link } });
+      await closeTab(tabId, found.attempt.returnTo);
+    })();
+    return undefined;
+  });
+
+  // The Technion sign-in sometimes ends on Moodle's home page: open the launch link again.
+  browser.tabs.onUpdated.addListener((tabId, info, tab) => {
+    if (info.status !== "complete") return;
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      if (!found || found.attempt.result || found.attempt.kind !== "moodle") return;
+      if (!shouldRelaunch(tab.url, found.attempt.launchUrl, found.attempt.relaunches)) return;
+      await saveAttempt(found.id, { ...found.attempt, relaunches: found.attempt.relaunches + 1 });
+      await browser.tabs.update(tabId, { url: found.attempt.launchUrl });
+    })();
+  });
+
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      if (!found || found.attempt.result) return;
+      await saveAttempt(found.id, { ...found.attempt, result: { state: "closed" } });
+    })();
+  });
+});

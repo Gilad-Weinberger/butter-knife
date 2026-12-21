@@ -96,3 +96,10 @@ export function itemIcon(id: string, courseNumber?: string | null): string {
   const pool = field && h % 10 < FIELD_SHARE ? field : GENERAL_POOL;
   return pool[Math.floor(h / 10) % pool.length]!;
 }
+
+/** The glyph the PRD reserves for each source (§6.9), or null for manual items and tasks. */
+export const SOURCE_ICONS = { moodle: "🎓", grpp: "⌨️", webwork: "Σ" } as const;
+
+export function sourceIcon(source: string): string | null {
+  return (SOURCE_ICONS as Record<string, string>)[source] ?? null;
+}

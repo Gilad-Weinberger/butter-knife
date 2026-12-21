@@ -1,0 +1,66 @@
+import { existsSync, readFileSync } from "node:fs";
+import { defineConfig } from "wxt";
+import { FIXTURE_ORIGIN, MANIFEST_KEY, appOrigins, toMatchPattern } from "./lib/config";
+
+/**
+ * Cheesefork++ companion extension (docs/adr/0004). Three builds:
+ * - `--mode development` (npm run build:dev): loaded unpacked on your own machine. Fixed ID
+ *   (manifest key), talks to the local dev servers and the fixture Moodle.
+ * - `--mode store` (npm run zip:store): the Chrome Web Store upload. No `key` (the store
+ *   assigns the ID and refuses one), talks only to WXT_CFPP_ORIGINS, which is required.
+ * - default production (npm run build): unpacked, fixed ID, WXT_CFPP_ORIGINS or the dev servers.
+ * WXT_CFPP_ORIGINS comes from the environment or from `.env.<mode>` in this folder.
+ */
+function envFor(mode: string, name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  const file = new URL(`./.env.${mode}`, import.meta.url);
+  if (!existsSync(file)) return undefined;
+  for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*"?([^"#]*)"?\s*(#.*)?$/.exec(line);
+    if (m?.[1] === name) return m[2]!.trim();
+  }
+  return undefined;
+}
+
+function settings(mode: string) {
+  const raw = envFor(mode, "WXT_CFPP_ORIGINS");
+  if (mode === "store" && !raw) {
+    throw new Error("The store build needs WXT_CFPP_ORIGINS (the deployed app origin), in the environment or in extension/.env.store.");
+  }
+  const origins = appOrigins(raw);
+  if (mode === "store" && origins.some((o) => !o.startsWith("https://"))) {
+    throw new Error("The store build only talks to https origins. Check WXT_CFPP_ORIGINS.");
+  }
+  return { origins, dev: mode === "development", store: mode === "store" };
+}
+
+export default defineConfig({
+  manifest: ({ mode }) => {
+    const { origins, dev, store } = settings(mode);
+    const moodleHosts = ["https://*.technion.ac.il/*", ...(dev ? [toMatchPattern(FIXTURE_ORIGIN)] : [])];
+    return {
+      name: "Cheesefork++",
+      description: "Connects Moodle to Cheesefork++ for you, so you never copy a link by hand.",
+      ...(store ? {} : { key: MANIFEST_KEY }),
+      permissions: ["webRequest", "storage", "alarms"],
+      // Moodle/WebWork for the walk, and the app itself for the background WebWork sync.
+      host_permissions: [...new Set([...moodleHosts, ...origins.map(toMatchPattern)])],
+      externally_connectable: { matches: [...new Set(origins.map(toMatchPattern))] },
+    };
+  },
+  hooks: {
+    // Development only: the GR++ page script also runs on the fixture GR++ pages (/grpp/…).
+    "build:manifestGenerated": (wxt, manifest) => {
+      if (wxt.config.mode !== "development") return;
+      for (const cs of manifest.content_scripts ?? []) {
+        if (cs.matches?.some((m) => m.startsWith("https://grades.cs.technion.ac.il/"))) cs.matches.push("http://localhost/grpp/*");
+      }
+    },
+  },
+  vite: (env) => ({
+    define: {
+      __CFPP_ORIGINS__: JSON.stringify(settings(env.mode).origins),
+      __CFPP_ALLOW_FIXTURE__: JSON.stringify(env.mode === "development"),
+    },
+  }),
+});

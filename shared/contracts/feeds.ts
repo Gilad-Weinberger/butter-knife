@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { SEMESTER_CODE_RE } from "../domain/semester";
 
-/** Feed kinds a user can add in M1 (GR++ and the extension come in M2). */
-export const USER_FEED_KINDS = ["moodle", "cheesefork", "ics"] as const;
+/** Feed kinds a user can add. */
+export const USER_FEED_KINDS = ["moodle", "cheesefork", "ics", "grpp"] as const;
 export type UserFeedKind = (typeof USER_FEED_KINDS)[number];
 
 export const FeedSchema = z.object({

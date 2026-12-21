@@ -1,0 +1,22 @@
+{
+  "name": "cheesefork-plus-plus-extension",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "description": "Cheesefork++ companion: connects Moodle for you, so you never copy a link by hand.",
+  "scripts": {
+    "dev": "wxt --mode development",
+    "build": "wxt build",
+    "build:dev": "wxt build --mode development",
+    "build:store": "wxt build --mode store",
+    "zip:store": "wxt zip --mode store",
+    "postinstall": "wxt prepare",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "wxt": "0.21.5"
+  }
+}

@@ -1,5 +1,6 @@
 import "server-only";
 import { pickCurrentSemester, preferredSemester } from "@/shared/domain/semester";
+import { effectiveMuted } from "@/shared/domain/source-choice";
 import { todayInJerusalem } from "@/shared/domain/time";
 import type { Session } from "../auth/session";
 import { fromDbError } from "../http/errors";
@@ -29,13 +30,15 @@ export interface EnrolledCourse {
   nameEn: string | null;
   colorIndex: number;
   hidden: boolean;
+  /** Assignment sources not shown for this course (turned off, or GR++ outside CS). */
+  mutedSources: string[];
 }
 
 /** The user's courses in a semester, with their effective color. */
 export async function enrolledCourses(session: Session, semester: string, includeHidden = false): Promise<EnrolledCourse[]> {
   const { data, error } = await session.db
     .from("enrollments")
-    .select("hidden, color_override, courses!inner(id, number, name_he, name_en, color_index, semester)")
+    .select("hidden, color_override, muted_sources, courses!inner(id, number, name_he, name_en, color_index, semester)")
     .eq("user_id", session.userId)
     .eq("courses.semester", semester);
   if (error) throw fromDbError(error, "Enrollment");
@@ -48,5 +51,6 @@ export async function enrolledCourses(session: Session, semester: string, includ
       nameEn: e.courses.name_en,
       colorIndex: e.color_override ?? e.courses.color_index,
       hidden: e.hidden,
+      mutedSources: effectiveMuted(e.courses.number, e.muted_sources),
     }));
 }

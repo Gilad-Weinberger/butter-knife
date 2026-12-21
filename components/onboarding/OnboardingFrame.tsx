@@ -3,7 +3,8 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ONBOARDING_STEPS, prevStep, type OnboardingStepId } from "./steps";
+import { prevStep, progressOf, type OnboardingStepId } from "./steps";
+import { useOnboardingFlow } from "./use-path";
 
 /** One wizard card: progress dots, title, body, and a footer with back / skip / continue. */
 export function OnboardingFrame({
@@ -12,18 +13,22 @@ export function OnboardingFrame({
   subtitle,
   children,
   footer,
+  wide = false,
 }: {
   step: OnboardingStepId;
   title: string;
   subtitle?: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** A wider card, for grids (the courses step). */
+  wide?: boolean;
 }) {
   const t = useTranslations("onboarding");
-  const index = ONBOARDING_STEPS.indexOf(step);
-  const back = prevStep(step);
+  const { path, needs } = useOnboardingFlow();
+  const { index, total, list } = progressOf(step, path, needs);
+  const back = prevStep(step, path, needs);
   return (
-    <section aria-labelledby="ob-title" className="mx-auto my-6 w-full max-w-xl self-start rounded-card bg-surface p-6 shadow-md sm:p-8">
+    <section aria-labelledby="ob-title" className={`mx-auto my-6 w-full ${wide ? "max-w-2xl" : "max-w-xl"} self-start rounded-card bg-surface p-6 shadow-md sm:p-8`}>
       <div className="flex items-center gap-3">
         {back && step !== "done" ? (
           <Link href={`/app/onboarding/${back}`} className="grid size-9 place-items-center rounded-pill bg-paper" aria-label={t("back")}>
@@ -32,8 +37,8 @@ export function OnboardingFrame({
         ) : (
           <span className="size-9" />
         )}
-        <ol className="flex flex-1 justify-center gap-1.5" aria-label={t("progress", { current: index + 1, total: ONBOARDING_STEPS.length })}>
-          {ONBOARDING_STEPS.map((s, i) => (
+        <ol className="flex flex-1 justify-center gap-1.5" aria-label={t("progress", { current: index + 1, total })}>
+          {list.map((s, i) => (
             <li
               key={s}
               aria-current={i === index ? "step" : undefined}

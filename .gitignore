@@ -53,3 +53,9 @@ next-env.d.ts
 # supabase local
 supabase/.temp/
 supabase/.branches/
+
+# companion extension (extension/)
+/extension/node_modules/
+/extension/.output/
+/extension/.wxt/
+

@@ -1,0 +1,41 @@
+import { browser } from "wxt/browser";
+import { defineContentScript } from "wxt/utils/define-content-script";
+import { findGrppLink } from "@/lib/capture";
+
+declare const __CFPP_ALLOW_FIXTURE__: boolean;
+
+const WATCH_MS = 10 * 60 * 1000;
+
+/**
+ * On GR++ pages: looks for the student's calendar link (Settings → Auto-update shows it at the
+ * bottom of the page) and hands it to the background worker, which keeps it only when the tab
+ * was opened by a Cheesefork++ "get the link" request, and closes the tab. Nothing else on the
+ * page is read or sent. (wxt.config.ts adds the fixture page to `matches` in development.)
+ */
+export default defineContentScript({
+  matches: ["https://grades.cs.technion.ac.il/*"],
+  runAt: "document_idle",
+  main() {
+    let sent = false;
+    const look = () => {
+      if (sent) return;
+      const fields = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].map((el) => el.value);
+      const link = findGrppLink([document.body?.innerText ?? "", ...fields, document.documentElement.outerHTML], { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      if (!link) return;
+      sent = true;
+      observer.disconnect();
+      void browser.runtime.sendMessage({ type: "grpp.found", link }).catch(() => undefined);
+    };
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const observer = new MutationObserver(() => {
+      if (pending) return;
+      pending = setTimeout(() => {
+        pending = undefined;
+        look();
+      }, 300);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+    setTimeout(() => observer.disconnect(), WATCH_MS);
+    look();
+  },
+});

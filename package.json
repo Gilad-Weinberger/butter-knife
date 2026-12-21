@@ -18,7 +18,14 @@
     "check:bundle": "tsx scripts/check-bundle.ts",
     "check:env": "tsx scripts/check-env.ts",
     "db:types": "supabase gen types typescript --project-id hdlpsibzjvuhreciystt --schema public > server/db/database.types.ts",
-    "docs:api": "tsx scripts/gen-api-docs.ts"
+    "docs:api": "tsx scripts/gen-api-docs.ts",
+    "ext:install": "npm --prefix extension install",
+    "ext:dev": "npm --prefix extension run dev",
+    "ext:build": "npm --prefix extension run build",
+    "ext:build:dev": "npm --prefix extension run build:dev",
+    "ext:zip:store": "npm --prefix extension run zip:store",
+    "ext:test": "npm --prefix extension test",
+    "ext:typecheck": "npm --prefix extension run typecheck"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",

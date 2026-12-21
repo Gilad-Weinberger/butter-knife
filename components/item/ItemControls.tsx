@@ -28,6 +28,8 @@ export function ItemControls({ item }: { item: ItemDetail }) {
   };
 
   const shownProgress = progress ?? item.progress;
+  // WebWork sets synced by the extension: progress and status come from WebWork only.
+  const synced = item.progressSynced;
 
   return (
     <div className="grid gap-4">
@@ -41,7 +43,7 @@ export function ItemControls({ item }: { item: ItemDetail }) {
               role="radio"
               aria-checked={item.status === s}
               aria-keyshortcuts={String(STATUS_SHORTCUT[s])}
-              disabled={patch.isPending || item.removed}
+              disabled={patch.isPending || item.removed || synced}
               onClick={() => item.status !== s && send({ status: s })}
               className={`rounded-pill px-3 py-1.5 text-meta font-semibold transition-shadow ${item.status === s ? `${STATUS_VARS[s]} shadow-[inset_0_0_0_2px_currentColor]` : "bg-paper text-muted hover:text-ink"}`}
             >
@@ -56,19 +58,33 @@ export function ItemControls({ item }: { item: ItemDetail }) {
           <span>{t("progress")}</span>
           <span className="font-mono text-ink">{shownProgress}%</span>
         </label>
-        <input
-          id={`progress-${item.id}`}
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={shownProgress}
-          disabled={item.removed}
-          onChange={(e) => setProgress(Number(e.target.value))}
-          onPointerUp={() => progress !== null && progress !== item.progress && send({ progress })}
-          onKeyUp={(e) => ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key) && progress !== null && send({ progress })}
-          className="mt-1 w-full accent-(--ink)"
-        />
+        {synced ? (
+          <>
+            <div id={`progress-${item.id}`} role="progressbar" aria-label={t("progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progress} dir="ltr" className="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-line">
+              <div className="h-full rounded-pill bg-ink" style={{ inlineSize: `${item.progress}%` }} />
+            </div>
+            <p className="mt-1.5 text-meta text-muted">
+              {t("syncedFromWebwork")}
+              {item.successRate !== null && <> · {t("successRate", { pct: item.successRate })}</>}
+            </p>
+          </>
+        ) : (
+          <input
+            id={`progress-${item.id}`}
+            type="range"
+            dir="ltr"
+            min={0}
+            max={100}
+            step={5}
+            value={shownProgress}
+            disabled={item.removed}
+            onChange={(e) => setProgress(Number(e.target.value))}
+            onPointerUp={() => progress !== null && progress !== item.progress && send({ progress })}
+            onKeyUp={(e) => ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].includes(e.key) && progress !== null && send({ progress })}
+            style={{ "--pct": `${shownProgress}%` } as React.CSSProperties}
+            className="cfpp-range mt-2 w-full"
+          />
+        )}
       </div>
 
       {suggestion && (
