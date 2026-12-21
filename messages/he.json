@@ -222,7 +222,7 @@
     "doneSubEmpty": "כשיתפרסמו מטלות, הן יופיעו כאן לבד.",
     "toCalendar": "ללוח השנה",
     "coach1": "גוררים מטלה מהצד אל לוח השנה כדי לשריין לה זמן.",
-    "coach2": "לוחצים על מטלה כדי לעדכן סטטוס, התקדמות והערות.",
+    "coach2": "לוחצים על מטלה כדי לעדכן סטטוס ולתכנן אותה.",
     "coach3": "Shift+Enter על מטלה מציע זמנים פנויים לפני הדדליין.",
     "guide": {
       "label": "איך משיגים את הקישור",
@@ -366,20 +366,20 @@
     "stuck": "תקוע",
     "in_progress": "בעבודה",
     "final_touches": "ליטושים אחרונים",
-    "submitted": "הוגש"
+    "submitted": "הוגש",
+    "ignored": "לא רלוונטי"
   },
   "sidebar": {
     "label": "מטלות ומשימות",
-    "focusTitle": "הפוקוס של היום",
-    "focusEmpty": "אין שום דבר דחוף. אפשר לנשום.",
     "openCount": "{count, plural, =0 {אין פריטים פתוחים} one {פריט פתוח אחד} two {שני פריטים פתוחים} other {# פתוחים}}",
     "filters": "סינון",
     "filter": {
       "all": "הכול",
-      "dueSoon": "בקרוב",
+      "overdue": "באיחור",
+      "week": "7 הימים הקרובים",
       "unplanned": "לא מתוכנן",
       "stuck": "תקוע",
-      "done": "הושלם"
+      "ignored": "לא רלוונטי"
     },
     "search": "חיפוש מטלות",
     "clear": "ניקוי",
@@ -399,7 +399,20 @@
     "fixFeed": "לתיקון",
     "refreshSources": "רענון WeBWorK ו-grades.cs",
     "refreshFailed": "הרענון לא הצליח. נסו שוב בעוד רגע.",
-    "refreshRateLimited": "יותר מדי רענונים. נסו שוב בעוד כמה דקות."
+    "refreshRateLimited": "יותר מדי רענונים. נסו שוב בעוד כמה דקות.",
+    "filterCount": "{label}: {count, plural, =0 {אין} one {פריט אחד} two {שני פריטים} other {# פריטים}}",
+    "filtersOffWhileSearching": "הסינון כבוי בזמן חיפוש",
+    "noSearchMatches": "שום דבר לא מתאים לחיפוש.",
+    "showAll": "להצגת הכול",
+    "showAllDone": "להצגת הכול ({count})",
+    "showLessDone": "להצגת פחות",
+    "title": "מטלות",
+    "collapse": "כיווץ סרגל הצד",
+    "expand": "הרחבת סרגל הצד",
+    "resize": "שינוי רוחב סרגל הצד",
+    "resizeHint": "גוררים לשינוי הרוחב, עד הסוף לכיווץ, לחיצה כפולה לאיפוס",
+    "ignoredGroup": "לא רלוונטי",
+    "ignoredHint": "לא רלוונטי עבורך. מוסתר מהיומן ומהספירות."
   },
   "card": {
     "moved": "זז",
@@ -424,7 +437,9 @@
       "webwork": "WeBWork"
     },
     "syncedFromWebwork": "מסונכרן מ-WeBWorK",
-    "successRate": "ציון: {pct}%"
+    "successRate": "ציון: {pct}%",
+    "ignore": "התעלמות",
+    "restore": "שחזור"
   },
   "calendar": {
     "label": "יומן",
@@ -458,12 +473,6 @@
     "saveFailed": "לא הצלחנו לשמור."
   },
   "item": {
-    "tabs": "חלקים",
-    "tab": {
-      "overview": "סקירה",
-      "notes": "ההערות שלי",
-      "activity": "פעילות"
-    },
     "source": {
       "moodle": "Moodle",
       "grpp": "grades.cs",
@@ -491,27 +500,26 @@
     "planIt": "לתכנן",
     "movedTimes": "{count, plural, one {זז פעם אחת} two {זז פעמיים} other {זז # פעמים}}",
     "pulse": "{started} מתוך {total} סטודנטים בקורס כבר התחילו",
-    "noActivity": "עדיין אין שינויים.",
-    "removedBody": "המטלה הוסרה מ־Moodle. אפשר לשמור אותה כמשימה אישית כדי לא לאבד את ההערות והתכנון.",
+    "removedBody": "המטלה הוסרה מ־Moodle. אפשר לשמור אותה כמשימה אישית כדי לא לאבד את התכנון.",
     "keepAsTask": "שמירה כמשימה אישית",
     "keptAsTask": "נשמרה כמשימה אישית",
     "status": "סטטוס",
-    "progress": "התקדמות",
     "estimate": "ההערכה שלי",
     "estimatePlaceholder": "למשל 4",
     "estimateRange": "בין 0.5 ל־100 שעות",
     "hours": "שעות",
     "plannedSoFar": "{planned} שעות מתוכננות עד עכשיו",
     "coupledStatus": "הסטטוס עודכן ל{status}",
-    "coupledProgress": "ההתקדמות עודכנה ל־{progress}%",
-    "suggestProgress": "לעדכן התקדמות ל־{value}%?",
-    "suggestFinal": "לעבור לליטושים אחרונים?",
-    "apply": "עדכון",
-    "dismiss": "לא עכשיו",
     "conflict": "הפריט השתנה בלשונית אחרת. מוצגת הגרסה העדכנית.",
     "saveFailed": "לא הצלחנו לשמור.",
-    "syncedFromWebwork": "ההתקדמות והסטטוס מסונכרנים מ-WeBWorK",
-    "successRate": "הציון שלך: {pct}%"
+    "syncedFromWebwork": "הסטטוס מסונכרן מ-WeBWorK",
+    "successRate": "הציון שלך: {pct}%",
+    "ignore": "התעלמות",
+    "restore": "שחזור",
+    "showMore": "הצגת עוד",
+    "showLess": "הצגת פחות",
+    "history": "{count, plural, one {היסטוריה (שינוי אחד)} other {היסטוריה (# שינויים)}}",
+    "ignoredHint": "בהתעלמות: מוסתר מהיומן ומהפוקוס."
   },
   "notes": {
     "label": "ההערות שלי",
@@ -564,6 +572,7 @@
     "today": "מעבר להיום",
     "move": "התקופה הקודמת / הבאה",
     "sidebar": "הצגה או הסתרה של סרגל הצד",
+    "search": "חיפוש מטלות",
     "undo": "ביטול",
     "fullPage": "פתיחה בעמוד מלא",
     "close": "סגירה",

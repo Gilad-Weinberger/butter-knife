@@ -1677,6 +1677,7 @@ export type Database = {
         | "in_progress"
         | "final_touches"
         | "submitted"
+        | "ignored"
       feed_kind:
         | "moodle"
         | "grpp"
@@ -1821,6 +1822,7 @@ export const Constants = {
         "in_progress",
         "final_touches",
         "submitted",
+        "ignored",
       ],
       feed_kind: [
         "moodle",

@@ -12,6 +12,7 @@ import { ExtensionStep } from "./ExtensionStep";
 import { FeedStep } from "./FeedStep";
 import { GrppStep } from "./GrppStep";
 import { OnboardingFrame } from "./OnboardingFrame";
+import { isOpen } from "@/shared/domain/status";
 import { nextStep, type OnboardingPath, type OnboardingStepId } from "./steps";
 
 export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
@@ -208,7 +209,7 @@ function DoneStep() {
     marked.current = true;
     patch.mutate({ onboarded: true });
   }, [patch]);
-  const open = (items.data?.items ?? []).filter((i) => i.status !== "submitted" && !i.removed);
+  const open = (items.data?.items ?? []).filter((i) => isOpen(i.status) && !i.removed);
   // Until the items arrive, three blank cards fan out, so the animation starts on first paint.
   // Cards are keyed by position: the real items then fill them in without replaying it.
   const fan: Array<(typeof open)[number] | null> = items.isPending ? [null, null, null] : open.slice(0, 3);

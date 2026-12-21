@@ -100,3 +100,96 @@ test("T returns to today after paging with the arrow keys", async ({ page }) => 
   await page.keyboard.press("t");
   await expect(today).toHaveCount(1);
 });
+
+test.describe("sidebar", () => {
+  const sidebar = (page: Page) => page.getByRole("complementary").filter({ has: page.getByRole("toolbar") });
+  const pill = (page: Page, name: RegExp) => sidebar(page).getByRole("toolbar").getByRole("button", { name });
+
+  test("each filter pill's count matches the cards it shows", async ({ page }) => {
+    for (const name of [/^(Unplanned|לא מתוכנן):/, /^(Next 7 days|7 הימים הקרובים):/]) {
+      const p = pill(page, name);
+      const count = Number(await p.locator("span").last().innerText());
+      await p.click();
+      await expect(p).toHaveAttribute("aria-pressed", "true");
+      await expect(sidebar(page).locator("article")).toHaveCount(count);
+    }
+    await pill(page, /^(All|הכול):/).click();
+  });
+
+  test("the card whose peek is open is marked current", async ({ page }) => {
+    const card = sidebar(page).locator(".cfpp-draggable").first();
+    await card.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(card).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("Escape");
+    await expect(card).not.toHaveAttribute("aria-current", "true");
+  });
+
+  test("collapses to the rail and back, and resizes by dragging its edge", async ({ page }) => {
+    await page.getByRole("button", { name: /^(Collapse sidebar|כיווץ סרגל הצד)$/ }).click();
+    const expand = page.getByRole("button", { name: /^(Expand sidebar|הרחבת סרגל הצד)$/ });
+    await expect(expand).toBeVisible();
+    await expect(page.getByRole("toolbar")).toBeHidden();
+    await expand.click();
+    await expect(page.getByRole("toolbar")).toBeVisible();
+
+    const handle = page.getByRole("separator", { name: /^(Resize sidebar|שינוי רוחב סרגל הצד)$/ });
+    const panel = sidebar(page);
+    const before = (await panel.boundingBox())!.width;
+    const h = (await handle.boundingBox())!;
+    const rtl = (await page.locator("html").getAttribute("dir")) === "rtl";
+    const y = h.y + h.height / 2;
+    await page.mouse.move(h.x + h.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + (rtl ? -100 : 100), y, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(before + 60);
+
+    // Dragging the edge almost to the panel's start folds it to the rail.
+    const h2 = (await handle.boundingBox())!;
+    const p2 = (await panel.boundingBox())!;
+    await page.mouse.move(h2.x + h2.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(rtl ? p2.x + p2.width - 50 : p2.x + 50, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(expand).toBeVisible();
+    // Reset for the other tests: double-click restores the default width.
+    await handle.dblclick();
+    await expect(page.getByRole("toolbar")).toBeVisible();
+  });
+
+  test("ignore moves a card to Ignored and off the calendar; restore brings it back", async ({ page }) => {
+    const card = sidebar(page).locator(".cfpp-draggable").first();
+    const id = (await card.getAttribute("data-ref-id"))!;
+    const byId = sidebar(page).locator(`article[data-ref-id="${id}"]`);
+    const saved = () => page.waitForResponse((r) => r.url().includes(`/${id}/state`) && r.request().method() === "PATCH");
+    // Deadlines around now: the first card is the most urgent one, so its deadline falls in here.
+    const onCalendar = async () => {
+      const day = 86_400_000;
+      const qs = new URLSearchParams({ from: new Date(Date.now() - 30 * day).toISOString(), to: new Date(Date.now() + 60 * day).toISOString(), layers: "deadline,block" });
+      const res = await page.request.get(`/api/v1/calendar?${qs}`);
+      expect(res.ok()).toBe(true);
+      const body = (await res.json()) as { items: Array<{ refId: string | null }> };
+      return body.items.some((i) => i.refId === id);
+    };
+    expect(await onCalendar()).toBe(true);
+
+    let done = saved();
+    await byId.first().getByRole("button", { name: /^(Change status|שינוי סטטוס)/ }).click();
+    await page.getByRole("menuitem", { name: /^(Ignore|התעלמות)/ }).click();
+    expect((await done).ok()).toBe(true);
+
+    const ignored = pill(page, /^(Ignored|לא רלוונטי):/);
+    await expect(ignored).toBeVisible();
+    await ignored.click();
+    await expect(byId).toHaveCount(1);
+    expect(await onCalendar()).toBe(false);
+
+    done = saved();
+    await byId.getByRole("button", { name: /^(Change status|שינוי סטטוס)/ }).click();
+    await page.getByRole("menuitem", { name: /^(Restore|שחזור)/ }).click();
+    expect((await done).ok()).toBe(true);
+    await expect(sidebar(page).getByRole("toolbar").getByRole("button", { name: /^(All|הכול):/ })).toHaveAttribute("aria-pressed", "true");
+    expect(await onCalendar()).toBe(true);
+  });
+});

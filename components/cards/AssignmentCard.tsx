@@ -1,5 +1,5 @@
 "use client";
-import { CalendarPlus, ChevronDown, GripVertical, Target } from "lucide-react";
+import { CalendarPlus, ChevronDown, Eye, EyeOff, GripVertical, Target } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useSendState } from "@/components/item/use-send-state";
@@ -11,7 +11,7 @@ import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
 import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
-import { STATUSES, STATUS_SHORTCUT, type Status } from "@/shared/domain/status";
+import { IGNORED, STATUS_SHORTCUT, WORK_STATUSES, statusForProgress, type Status } from "@/shared/domain/status";
 
 /**
  * Controls inside a card must not start FullCalendar's delegated drag. Its listener sits on
@@ -37,16 +37,19 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const locale = useLocale();
   const openPeek = useUi((s) => s.openPeek);
   const openSchedule = useUi((s) => s.openSchedule);
+  // The card whose peek is open gets an ink outline (PRD §6.2 "Selected").
+  const selected = useUi((s) => s.peek?.id === item.id);
   const { send } = useSendState(item.kind, item.id, item.version);
   const due = describeDue(item.dueAt, locale);
-  const overdue = due.tone === "overdue" && item.status !== "submitted";
   const done = item.status === "submitted";
+  const ignored = item.status === IGNORED;
+  const overdue = due.tone === "overdue" && !done && !ignored;
   const ref = { kind: item.kind, id: item.id };
   const courseName = item.course ? (locale === "en" && item.course.nameEn ? item.course.nameEn : item.course.nameHe) : null;
   const estimateMin = item.estimateHours ? item.estimateHours * 60 : null;
   const plannedPct = estimateMin ? Math.min(100, Math.round((item.plannedMinutes / estimateMin) * 100)) : null;
   const glyph = sourceIcon(item.source);
-  // WebWork sets synced by the extension: progress and status come from WebWork only.
+  // WebWork sets synced by the extension: the status comes from WebWork only.
   const synced = item.progressSynced;
 
   return (
@@ -56,19 +59,21 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
       data-title={item.title}
       data-minutes={suggestedMinutes}
       data-color={item.course?.colorIndex ?? ""}
+      aria-current={selected || undefined}
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.shiftKey) {
           e.preventDefault();
           openSchedule(ref);
-        } else if (!synced && /^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          const status = STATUSES.find((s) => STATUS_SHORTCUT[s] === Number(e.key));
+        } else if (!synced && !ignored && /^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          const status = WORK_STATUSES.find((s) => STATUS_SHORTCUT[s] === Number(e.key));
           if (status && status !== item.status) void send({ status });
         }
       }}
       style={courseVars(item.course?.colorIndex)}
-      className={`cfpp-draggable group relative flex min-w-0 cursor-grab gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) active:cursor-grabbing ${
+      // Ignored cards can't be dragged onto the calendar (they never show there).
+      className={`${ignored ? "" : "cfpp-draggable cursor-grab active:cursor-grabbing"} group relative flex min-w-0 gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) ${
         overdue ? "bg-overdue-tint" : "bg-surface"
-      } ${done ? "opacity-70" : ""} ${item.removed ? "opacity-60" : ""}`}
+      } ${done ? "opacity-70" : ""} ${item.removed || ignored ? "opacity-60" : ""} ${selected ? "outline-2 outline-ink" : ""}`}
     >
       <span aria-hidden className="absolute inset-y-2 start-1.5 w-1 rounded-pill bg-(--c-bar)" />
       <div className="min-w-0 flex-1">
@@ -93,7 +98,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           type="button"
           onClick={() => openPeek(ref)}
           aria-label={`${item.title}${courseName ? `, ${courseName}` : ""}${due.text ? `, ${due.text}` : ""}, ${t(`statusLabel.${item.status}`)}`}
-          className={`cfpp-card-open mt-0.5 line-clamp-2 block w-full cursor-grab text-start font-semibold outline-none after:absolute after:inset-0 after:content-[''] active:cursor-grabbing ${done ? "line-through decoration-1" : ""}`}
+          className={`cfpp-card-open mt-0.5 line-clamp-2 block w-full text-start font-semibold outline-none after:absolute after:inset-0 after:content-[''] ${ignored ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${done ? "line-through decoration-1" : ""}`}
           dir="auto"
         >
           <span aria-hidden className="me-1.5 inline-block not-italic no-underline">
@@ -114,9 +119,17 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
               <span aria-hidden>{item.successRate}%</span>
             </span>
           )}
-          <StatusMenu status={item.status} disabled={item.removed || synced} title={synced ? t("syncedFromWebwork") : undefined} onPick={(status) => void send({ status })} />
+          <StatusMenu
+            status={item.status}
+            disabled={item.removed}
+            synced={synced}
+            title={synced ? t("syncedFromWebwork") : undefined}
+            onPick={(status) => void send({ status })}
+            // Restore: back to the status the progress implies (the server does the same for synced sets).
+            onRestore={() => void send({ status: statusForProgress(item.progress, "in_progress") })}
+          />
         </div>
-        {plannedPct !== null && !done && (
+        {plannedPct !== null && !done && !ignored && (
           <div className="mt-2 flex items-center gap-2" title={t("planned", { planned: formatMinutes(item.plannedMinutes, locale) })}>
             <div className="h-1 flex-1 overflow-hidden rounded-pill bg-line">
               <div className="h-full rounded-pill bg-(--c-bar)" style={{ inlineSize: `${plannedPct}%` }} />
@@ -127,7 +140,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
       </div>
       <div className="flex flex-col items-center justify-between">
         <GripVertical className="size-4 text-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-        {!done && !item.removed && (
+        {!done && !ignored && !item.removed && (
           <button
             type="button"
             onClick={(e) => {
@@ -146,12 +159,30 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   );
 }
 
-/** The status select: pick any status without opening the item. */
-function StatusMenu({ status, disabled, title, onPick }: { status: Status; disabled: boolean; title?: string; onPick: (s: Status) => void }) {
+/**
+ * The status select: pick any work status without opening the item, or ignore / restore it.
+ * Synced WebWork sets get only ignore / restore: their status comes from WebWork.
+ */
+function StatusMenu({
+  status,
+  disabled,
+  synced,
+  title,
+  onPick,
+  onRestore,
+}: {
+  status: Status;
+  disabled: boolean;
+  synced: boolean;
+  title?: string;
+  onPick: (s: Status) => void;
+  onRestore: () => void;
+}) {
   const t = useTranslations("card");
   const ts = useTranslations("status");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const ignored = status === IGNORED;
   useEffect(() => {
     if (!open) return;
     // Capture phase: card controls stop propagation, and another card's click must still close this one.
@@ -159,6 +190,10 @@ function StatusMenu({ status, disabled, title, onPick }: { status: Status; disab
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open]);
+  const pick = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
   return (
     <div
       ref={(el) => {
@@ -187,24 +222,35 @@ function StatusMenu({ status, disabled, title, onPick }: { status: Status; disab
         {!disabled && <ChevronDown aria-hidden className="size-3.5 shrink-0" />}
       </button>
       {open && (
-        <ul role="menu" aria-label={t("changeStatus")} className="absolute end-0 top-full z-30 mt-1 grid min-w-40 gap-0.5 rounded-tile border border-line bg-surface p-1 shadow-md">
-          {STATUSES.map((s) => (
-            <li key={s} role="none">
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={s === status}
-                onClick={() => {
-                  setOpen(false);
-                  if (s !== status) onPick(s);
-                }}
-                className="flex w-full items-center gap-2 rounded-[6px] px-1.5 py-1 hover:bg-paper aria-checked:bg-paper"
-              >
-                <StatusPill status={s} />
-                <kbd className="ms-auto font-mono text-[0.625rem] text-subtle">{STATUS_SHORTCUT[s]}</kbd>
-              </button>
-            </li>
-          ))}
+        <ul role="menu" aria-label={t("changeStatus")} className="absolute end-0 top-full z-30 mt-1 grid min-w-44 gap-0.5 rounded-tile border border-line bg-surface p-1 shadow-md">
+          {!synced &&
+            !ignored &&
+            WORK_STATUSES.map((s) => (
+              <li key={s} role="none">
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={s === status}
+                  onClick={pick(() => s !== status && onPick(s))}
+                  className="flex w-full items-center gap-2 rounded-[6px] px-1.5 py-1 hover:bg-paper aria-checked:bg-paper"
+                >
+                  <StatusPill status={s} />
+                  <kbd className="ms-auto font-mono text-[0.625rem] text-subtle">{STATUS_SHORTCUT[s]}</kbd>
+                </button>
+              </li>
+            ))}
+          {!synced && !ignored && <li role="separator" className="my-0.5 h-px bg-line" />}
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={pick(ignored ? onRestore : () => onPick(IGNORED))}
+              className="flex w-full items-center gap-2 rounded-[6px] px-1.5 py-1 text-start text-meta font-semibold text-muted hover:bg-paper hover:text-ink"
+            >
+              {ignored ? <Eye aria-hidden className="size-3.5 shrink-0" /> : <EyeOff aria-hidden className="size-3.5 shrink-0" />}
+              <span>{ignored ? t("restore") : t("ignore")}</span>
+            </button>
+          </li>
         </ul>
       )}
     </div>

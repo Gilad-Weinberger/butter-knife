@@ -10,6 +10,7 @@ const KEYS: Array<[string, string]> = [
   ["T", "today"],
   ["← →", "move"],
   ["[", "sidebar"],
+  ["/", "search"],
   ["⌘Z / Ctrl+Z", "undo"],
   ["⌘↵ / Ctrl+Enter", "fullPage"],
   ["Esc", "close"],

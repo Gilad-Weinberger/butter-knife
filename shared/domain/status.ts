@@ -4,13 +4,24 @@
  * rules authoritatively) and the client (optimistic updates).
  */
 
-export const STATUSES = [
+/** The work statuses, in display order (keys 1–5). */
+export const WORK_STATUSES = [
   "not_started",
   "stuck",
   "in_progress",
   "final_touches",
   "submitted",
 ] as const;
+
+export type WorkStatus = (typeof WORK_STATUSES)[number];
+
+/**
+ * Ignored: not relevant to this student (a form, another track's homework). Outside the
+ * workflow: no focus, no calendar, no counts; syncs leave it alone. Only "restore" leaves it.
+ */
+export const IGNORED = "ignored";
+
+export const STATUSES = [...WORK_STATUSES, IGNORED] as const;
 
 export type Status = (typeof STATUSES)[number];
 
@@ -23,7 +34,7 @@ export const STATUS_GROUPS = [
 export type StatusGroupId = (typeof STATUS_GROUPS)[number]["id"];
 
 /** Keyboard shortcut (1–5) for each status, in display order. */
-export const STATUS_SHORTCUT: Record<Status, number> = {
+export const STATUS_SHORTCUT: Record<WorkStatus, number> = {
   not_started: 1,
   stuck: 2,
   in_progress: 3,
@@ -35,8 +46,9 @@ export function isStatus(value: unknown): value is Status {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value);
 }
 
+/** Still to do: neither submitted nor ignored. */
 export function isOpen(status: Status): boolean {
-  return status !== "submitted";
+  return status !== "submitted" && status !== IGNORED;
 }
 
 export interface StateValues {
@@ -72,7 +84,7 @@ export const FINAL_TOUCHES_FROM = 90;
  * The status a progress value implies on its own: 0 → Not started, 1–89 → In progress,
  * 90–99 → Final touches, 100 → Submitted. Stuck is kept below 90.
  */
-function statusForProgress(progress: number, current: Status): Status {
+export function statusForProgress(progress: number, current: Status): Status {
   if (progress === 0) return "not_started";
   if (progress === 100) return "submitted";
   if (progress >= FINAL_TOUCHES_FROM) return "final_touches";

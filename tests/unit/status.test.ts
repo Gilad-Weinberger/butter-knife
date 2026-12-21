@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCoupling, clampProgress } from "@/shared/domain/status";
+import { applyCoupling, clampProgress, isOpen, statusForProgress } from "@/shared/domain/status";
 
 describe("status coupling (FR-STATUS)", () => {
   it("progress above 0 while Not started → In progress", () => {
@@ -48,5 +48,21 @@ describe("status coupling (FR-STATUS)", () => {
     expect(clampProgress(-3)).toBe(0);
     expect(clampProgress(Number.NaN)).toBe(0);
     expect(clampProgress(33.6)).toBe(34);
+  });
+});
+
+describe("ignored", () => {
+  it("is neither open nor submitted, and keeps its progress", () => {
+    expect(isOpen("ignored")).toBe(false);
+    expect(isOpen("submitted")).toBe(false);
+    expect(isOpen("stuck")).toBe(true);
+    const r = applyCoupling({ status: "in_progress", progress: 40 }, { status: "ignored" });
+    expect(r).toMatchObject({ status: "ignored", progress: 40, coupled: [] });
+  });
+  it("restores to the status its progress implies", () => {
+    expect(statusForProgress(0, "in_progress")).toBe("not_started");
+    expect(statusForProgress(40, "in_progress")).toBe("in_progress");
+    expect(statusForProgress(95, "in_progress")).toBe("final_touches");
+    expect(statusForProgress(100, "in_progress")).toBe("submitted");
   });
 });

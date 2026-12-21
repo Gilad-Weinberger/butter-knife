@@ -1969,7 +1969,8 @@ Response `data`:
               "stuck",
               "in_progress",
               "final_touches",
-              "submitted"
+              "submitted",
+              "ignored"
             ]
           },
           "progress": {
@@ -2186,7 +2187,8 @@ Response `data`:
                   "stuck",
                   "in_progress",
                   "final_touches",
-                  "submitted"
+                  "submitted",
+                  "ignored"
                 ]
               },
               {
@@ -2356,7 +2358,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -2582,7 +2585,8 @@ Body:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -2621,7 +2625,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -2930,7 +2935,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3176,7 +3182,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3417,7 +3424,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3613,7 +3621,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3839,7 +3848,8 @@ Body:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {
@@ -3878,7 +3888,8 @@ Response `data`:
         "stuck",
         "in_progress",
         "final_touches",
-        "submitted"
+        "submitted",
+        "ignored"
       ]
     },
     "progress": {

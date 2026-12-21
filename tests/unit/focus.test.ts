@@ -13,12 +13,13 @@ const item = (id: string, over: Partial<FocusCandidate> = {}): FocusCandidate =>
 });
 
 describe("Today's focus", () => {
-  it("puts overdue first, excludes submitted and undated, limits to 3", () => {
+  it("puts overdue first, excludes submitted, ignored and undated, limits to 3", () => {
     const ids = rankFocus(
       [
         item("later", { dueAt: inHours(200) }),
         item("overdue", { dueAt: inHours(-5) }),
         item("done", { status: "submitted", dueAt: inHours(1) }),
+        item("ignored", { status: "ignored", dueAt: inHours(-10) }),
         item("nodate", { dueAt: null }),
         item("soon", { dueAt: inHours(10) }),
         item("mid", { dueAt: inHours(30) }),

@@ -85,7 +85,8 @@ export async function getCalendar(
           dueById = new Map(all.map((i) => [i.id, i.dueAt]));
           if (!want.has("deadline")) return;
           for (const i of all) {
-            if (!i.dueAt || i.removed) continue;
+            // Ignored items stay off the calendar entirely.
+            if (!i.dueAt || i.removed || i.status === "ignored") continue;
             const due = new Date(i.dueAt);
             if (due < from || due > to) continue;
             items.push({
@@ -134,7 +135,7 @@ export async function getCalendar(
       for (const b of data) {
         const refId = (b.assignment_id ?? b.task_id) as string;
         const ref = titles.get(refId);
-        if (!ref) continue; // belongs to a hidden course or another semester
+        if (!ref || ref.status === "ignored") continue; // a hidden course, another semester, or ignored
         const due = dueById.get(refId);
         items.push({
           id: `blk:${b.id}`,
