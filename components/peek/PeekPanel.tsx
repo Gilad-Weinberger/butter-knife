@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl";
 
 /**
  * The peek: a side sheet on desktop, a 70% sheet on tablet, full screen on
- * mobile (PRD §6.2). Esc closes, ⌘↵ opens the full page. Focus moves in and
+ * mobile (PRD §6.2). Esc or a click outside closes, ⌘↵ opens the full page. Focus moves in and
  * returns to the card that opened it.
  */
 export function PeekPanel() {
@@ -30,9 +30,19 @@ export function PeekPanel() {
         openPeek(null);
       }
     };
+    // A press outside closes it. Not on a sidebar card (that card's click swaps the peek instead)
+    // or inside another dialog, menu or popover (status menu, schedule popover, toasts).
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || panel.current?.contains(target)) return;
+      if (target.closest("[data-ref-id], [role='dialog'], [role='menu'], [role='listbox'], [role='alertdialog'], [role='status'], nextjs-portal")) return;
+      openPeek(null);
+    };
     window.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown, true);
     return () => {
       window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown, true);
       opener.current?.focus?.();
     };
   }, [peek, openPeek, router]);

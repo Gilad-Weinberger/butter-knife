@@ -10,6 +10,7 @@ import { describeDue, formatDateTime } from "@/lib/format";
 import { announce } from "@/lib/stores/toast";
 import type { ItemDetail } from "@/shared/contracts/planning";
 import { itemIcon } from "@/shared/domain/item-icon";
+import { itemLink } from "@/shared/domain/item-link";
 import { isOpen } from "@/shared/domain/status";
 import { EstimateControl, StatusControl } from "./ItemControls";
 import { SuggestedSlots } from "./SuggestedSlots";
@@ -89,8 +90,8 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
       </span>
       <span className="shrink-0 rounded-pill bg-paper px-2.5 py-1 text-meta text-muted">{t(`source.${item.source}`)}</span>
       <span className="ms-auto flex gap-0.5">
-        {item.url && (
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={t("openSource")} title={t("openSource")}>
+        {itemLink(item) && (
+          <a href={itemLink(item)!} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={openLabel(t, item)} title={openLabel(t, item)}>
             <ExternalLink className="size-4" />
           </a>
         )}
@@ -109,7 +110,13 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
   );
 }
 
+/** "Open in Moodle / grades.cs / WeBWorK", or a plain "Open link" for other sources. */
+function openLabel(t: ReturnType<typeof useTranslations<"item">>, item: ItemDetail): string {
+  return item.source === "moodle" || item.source === "webwork" ? t("openSource", { site: t(`source.${item.source}`) }) : t("openLink");
+}
+
 function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" }) {
+  const t = useTranslations("item");
   return (
     <div className="flex items-start gap-3 pt-2">
       {/* Notion-style page icon beside the title (shared/domain/item-icon.ts). */}
@@ -117,7 +124,20 @@ function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" })
         {itemIcon(item.id, item.course?.number)}
       </span>
       <h1 className={`min-w-0 font-display font-black ${mode === "page" ? "text-display" : "text-title"}`} dir="auto">
-        {item.title}
+        {itemLink(item) ? (
+          // The title opens the assignment's own page (Moodle, grades.cs or WeBWorK) in a new tab.
+          <a
+            href={itemLink(item)!}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={openLabel(t, item)}
+            className="rounded-sm decoration-2 underline-offset-4 hover:underline focus-visible:shadow-(--focus-ring) focus-visible:outline-none"
+          >
+            {item.title}
+          </a>
+        ) : (
+          item.title
+        )}
       </h1>
     </div>
   );
@@ -131,7 +151,7 @@ function Properties({ item }: { item: ItemDetail }) {
   const due = describeDue(item.dueAt, locale);
   const moves = item.versions.filter((v) => v.field === "due_at").length;
   const overdue = due.tone === "overdue" && isOpen(item.status);
-  const tags = item.extended || moves > 0 || item.removed;
+  const tags = moves > 0 || item.removed;
   return (
     <dl className="grid grid-cols-[minmax(4.5rem,auto)_1fr] items-start gap-x-4 gap-y-3.5 rounded-tile bg-paper/60 p-4">
       {(item.dueAt || tags) && (
@@ -148,7 +168,6 @@ function Properties({ item }: { item: ItemDetail }) {
                 </span>
               </>
             )}
-            {item.extended && <InkTag tone="sky">{tc("extended")}</InkTag>}
             {moves > 0 && <InkTag tone="accent">{t("movedTimes", { count: moves })}</InkTag>}
             {item.removed && <InkTag>{tc("removed")}</InkTag>}
           </dd>

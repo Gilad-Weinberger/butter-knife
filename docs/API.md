@@ -1288,6 +1288,11 @@ Body:
             "type": "string",
             "maxLength": 200
           },
+          "launchUrl": {
+            "type": "string",
+            "maxLength": 1000,
+            "format": "uri"
+          },
           "sets": {
             "maxItems": 200,
             "type": "array",

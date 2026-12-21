@@ -149,7 +149,7 @@ export function parseMoodleEvents(events: readonly IcsEvent[]): MoodleParseResul
       title: (t.stem || t.ev.summary).slice(0, 300),
       description_html: descriptionToHtml(t.ev.description),
       description_hash: hashText(t.ev.description),
-      url: safeUrl(t.ev.url),
+      url: safeUrl(t.ev.url) ?? moodleEventUrl(t.ev.uid, t.ev.start),
       opens_at: opensAt,
       due_at: t.ev.start.toISOString(),
     });
@@ -173,12 +173,23 @@ export function parseMoodleEvents(events: readonly IcsEvent[]): MoodleParseResul
       title: t.stem.slice(0, 300),
       description_html: descriptionToHtml(t.ev.description),
       description_hash: hashText(t.ev.description),
-      url: safeUrl(t.ev.url),
+      url: safeUrl(t.ev.url) ?? moodleEventUrl(t.ev.uid, t.ev.start),
       opens_at: t.ev.start.toISOString(),
       due_at: due.toISOString(),
     });
   }
   return { items, skippedNoCourse, courses };
+}
+
+/**
+ * Moodle's export has no URL, but the UID ("123456@moodle26.technion.ac.il") names the event and
+ * its site: link to that site's calendar day view on the event's day, where the event's own
+ * "go to activity" link is. Null for UIDs from anywhere but a Technion Moodle.
+ */
+export function moodleEventUrl(uid: string, at: Date): string | null {
+  const m = /^(\d+)@(moodle\d*\.technion\.ac\.il)$/i.exec(uid.trim());
+  if (!m) return null;
+  return `https://${m[2]!.toLowerCase()}/calendar/view.php?view=day&time=${Math.floor(at.getTime() / 1000)}#event_${m[1]}`;
 }
 
 function safeUrl(url: string | null): string | null {

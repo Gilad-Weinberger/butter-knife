@@ -1,5 +1,5 @@
 "use client";
-import { CalendarPlus, ChevronDown, Eye, EyeOff, GripVertical, Target } from "lucide-react";
+import { CalendarPlus, ChevronDown, ExternalLink, Eye, EyeOff, GripVertical, Target } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useSendState } from "@/components/item/use-send-state";
@@ -11,6 +11,7 @@ import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
 import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
+import { itemLink } from "@/shared/domain/item-link";
 import { IGNORED, STATUS_SHORTCUT, WORK_STATUSES, statusForProgress, type Status } from "@/shared/domain/status";
 
 /**
@@ -51,6 +52,9 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const glyph = sourceIcon(item.source);
   // WebWork sets synced by the extension: the status comes from WebWork only.
   const synced = item.progressSynced;
+  const ti = useTranslations("item");
+  const link = itemLink(item);
+  const openLabel = item.source === "moodle" || item.source === "webwork" ? ti("openSource", { site: ti(`source.${item.source}`) }) : ti("openLink");
 
   return (
     <article
@@ -89,7 +93,6 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           <span className="ms-auto flex shrink-0 gap-1">
             {glyph && <InkTag caseless>{t(`source.${item.source as "moodle" | "grpp" | "webwork"}`)}</InkTag>}
             {item.movedAt && <InkTag tone="accent">{t("moved")}</InkTag>}
-            {item.extended && <InkTag tone="sky">{t("extended")}</InkTag>}
             {item.removed && <InkTag>{t("removed")}</InkTag>}
           </span>
         </div>
@@ -139,7 +142,24 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
         )}
       </div>
       <div className="flex flex-col items-center justify-between">
-        <GripVertical className="size-4 text-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+        {link ? (
+          // Opens the assignment's own page (Moodle, grades.cs or WeBWorK) in a new tab.
+          <a
+            ref={noDragRef}
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            draggable={false}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={openLabel}
+            title={openLabel}
+            className="relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.cfpp-card-open:focus-visible]:opacity-100 hover:bg-paper hover:text-ink focus-visible:opacity-100 focus-visible:shadow-(--focus-ring) focus-visible:outline-none"
+          >
+            <ExternalLink className="size-4" />
+          </a>
+        ) : (
+          <GripVertical className="size-4 text-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+        )}
         {!done && !ignored && !item.removed && (
           <button
             type="button"

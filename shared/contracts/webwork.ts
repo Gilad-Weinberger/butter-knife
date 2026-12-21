@@ -50,6 +50,8 @@ export const WebworkImportBody = z
         z.object({
           courseNumber: z.string().regex(/^\d{6}$/),
           courseName: z.string().max(200),
+          /** The Moodle LTI launch link the sets were read from: each set links there (it opens WebWork signed in). Absent before extension 0.6.0. */
+          launchUrl: z.url().max(1000).optional(),
           sets: z.array(WebworkSetSchema).max(200),
         }),
       )

@@ -100,9 +100,30 @@ export function webworkExternalId(setName: string): string {
   return `ww:${setName.trim().toLowerCase().replace(/\s+/g, " ")}`.slice(0, 200);
 }
 
-export function toWebworkItems(body: WebworkImport): AssignmentItem[] {
-  return body.courses.flatMap((c) =>
-    c.sets.map((s) => ({
+/**
+ * The set's link: the Moodle LTI launch it was read from (https://moodleNN.technion.ac.il/mod/lti/launch.php?id=…),
+ * which opens WebWork signed in. WebWork's own set links carry a session key, so they never leave the extension.
+ */
+export function webworkLaunchUrl(raw: string | undefined, opts: { allowDevFixtures?: boolean } = {}): string | null {
+  if (!raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const technion = u.protocol === "https:" && /^moodle\d{2}\.technion\.ac\.il$/i.test(u.hostname);
+  const fixture = opts.allowDevFixtures === true && u.protocol === "http:" && u.hostname === "localhost";
+  if (!technion && !fixture) return null;
+  const id = u.searchParams.get("id");
+  if (u.pathname !== "/mod/lti/launch.php" || !id || !/^\d+$/.test(id)) return null;
+  return `${u.origin}/mod/lti/launch.php?id=${id}`;
+}
+
+export function toWebworkItems(body: WebworkImport, opts: { allowDevFixtures?: boolean } = {}): AssignmentItem[] {
+  return body.courses.flatMap((c) => {
+    const url = webworkLaunchUrl(c.launchUrl, opts);
+    return c.sets.map((s) => ({
       course_number: c.courseNumber,
       course_name: c.courseName || c.courseNumber,
       source: "webwork" as const,
@@ -110,11 +131,38 @@ export function toWebworkItems(body: WebworkImport): AssignmentItem[] {
       title: s.name.slice(0, 300),
       description_html: null,
       description_hash: null,
-      url: null,
+      url,
       opens_at: s.opensLocal ? jerusalemToIso(s.opensLocal) : null,
       due_at: jerusalemToIso(s.dueLocal),
-    })),
-  );
+    }));
+  });
+}
+
+/**
+ * Sets sent without a link (an extension before 0.6.0) keep the link they already have, so an
+ * older extension's background sync doesn't clear what the page's sync stored.
+ */
+async function keepKnownLinks(semester: string, items: AssignmentItem[]): Promise<void> {
+  const missing = items.filter((i) => !i.url);
+  if (missing.length === 0) return;
+  const db = adminDb();
+  const { data: courses } = await db
+    .from("courses")
+    .select("id, number")
+    .eq("semester", semester)
+    .in("number", [...new Set(missing.map((i) => i.course_number))]);
+  if (!courses?.length) return;
+  const numberOf = new Map(courses.map((c) => [c.id, c.number]));
+  const { data: known } = await db
+    .from("assignments")
+    .select("course_id, external_id, url")
+    .eq("semester", semester)
+    .eq("source", "webwork")
+    .in("course_id", [...numberOf.keys()])
+    .in("external_id", [...new Set(missing.map((i) => i.external_id))])
+    .not("url", "is", null);
+  const urls = new Map((known ?? []).map((a) => [`${numberOf.get(a.course_id)}|${a.external_id}`, a.url]));
+  for (const i of missing) i.url = urls.get(`${i.course_number}|${i.external_id}`) ?? null;
 }
 
 export async function importWebwork(userId: string, body: WebworkImport): Promise<WebworkImportResult> {
@@ -122,7 +170,8 @@ export async function importWebwork(userId: string, body: WebworkImport): Promis
   const { data: sem } = await db.from("semesters").select("code").eq("code", body.semester).maybeSingle();
   if (!sem) throw new AppError("validation_failed", "Unknown semester");
   const feedId = await extensionFeed(userId, body.semester);
-  const items = toWebworkItems(body);
+  const items = toWebworkItems(body, { allowDevFixtures: isDev() });
+  await keepKnownLinks(body.semester, items);
   const { data, error } = await db.rpc("ingest_apply_assignments", { p_feed_id: feedId, p_items: items as unknown as Json });
   if (error) throw new Error(`ingest_apply_assignments: ${error.code} ${error.message}`);
   const numbers = [...new Set(body.courses.map((c) => c.courseNumber))];

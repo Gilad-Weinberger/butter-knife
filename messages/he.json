@@ -416,7 +416,6 @@
   },
   "card": {
     "moved": "זז",
-    "extended": "הוארך",
     "removed": "הוסר",
     "personal": "אישי",
     "overdue": "באיחור · {when}",
@@ -492,7 +491,8 @@
     },
     "close": "סגירה",
     "openFull": "פתיחה בעמוד מלא",
-    "openSource": "פתיחה ב־Moodle",
+    "openSource": "פתיחה ב־{site}",
+    "openLink": "פתיחת הקישור",
     "backToCalendar": "חזרה ליומן",
     "notFound": "הפריט לא קיים או שאינו שלך.",
     "due": "הגשה",

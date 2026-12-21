@@ -16,7 +16,7 @@ export type WebworkSyncResult =
   | { status: "timeout" | "failed" };
 
 const ExtensionData = z.object({
-  courses: z.array(z.object({ courseNumber: z.string(), courseName: z.string(), sets: z.array(WebworkSetSchema) })),
+  courses: z.array(z.object({ courseNumber: z.string(), courseName: z.string(), launchUrl: z.string().optional(), sets: z.array(WebworkSetSchema) })),
   opened: z.number(),
   withSets: z.number(),
 });
@@ -39,7 +39,13 @@ export async function syncWebwork(semester: string, signal?: AbortSignal): Promi
   if (!parsed.success) return { status: "failed" };
   const courses = parsed.data.courses.filter((c) => /^\d{6}$/.test(c.courseNumber) && c.sets.length > 0);
   if (courses.length === 0) return { status: "none" };
-  const body: WebworkImport = { semester, courses: courses.map((c) => ({ ...c, courseName: c.courseName.slice(0, 200), sets: c.sets.slice(0, 200) })) };
+  // Each set links to the launch it was read from; extensions before 0.6.0 don't say which, so the
+  // course's first activity (WebWork ones come first) stands in.
+  const launchOf = (c: (typeof courses)[number]) => c.launchUrl ?? usable.find((t) => t.courseNumber === c.courseNumber)?.launchUrl;
+  const body: WebworkImport = {
+    semester,
+    courses: courses.map((c) => ({ ...c, courseName: c.courseName.slice(0, 200), launchUrl: launchOf(c), sets: c.sets.slice(0, 200) })),
+  };
   const res = await api("/api/v1/webwork/import", WebworkImportResultSchema, { method: "POST", body, signal });
   try {
     localStorage.setItem(WEBWORK_SYNC_KEY, String(Date.now()));

@@ -416,7 +416,6 @@
   },
   "card": {
     "moved": "Moved",
-    "extended": "Extended",
     "removed": "Removed",
     "personal": "Personal",
     "overdue": "Overdue · {when}",
@@ -492,7 +491,8 @@
     },
     "close": "Close",
     "openFull": "Open full page",
-    "openSource": "Open in Moodle",
+    "openSource": "Open in {site}",
+    "openLink": "Open link",
     "backToCalendar": "Back to calendar",
     "notFound": "This item doesn't exist or isn't yours.",
     "due": "Due",

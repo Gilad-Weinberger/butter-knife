@@ -6,7 +6,7 @@ import { parseCheeseForkEvents, splitSummary } from "@/server/ingest/cheesefork"
 import { checkFeedUrl, maskFeedUrl } from "@/server/ingest/feed-url";
 import { isBlockedAddress } from "@/server/ingest/fetcher";
 import { type IcsEvent, IcsParseError, looksLikeHtml, parseIcs, unescapeText, unfold } from "@/server/ingest/ics";
-import { descriptionToHtml, parseMoodleEvents, titleDeadline, titleStem } from "@/server/ingest/moodle";
+import { descriptionToHtml, moodleEventUrl, parseMoodleEvents, titleDeadline, titleStem } from "@/server/ingest/moodle";
 import { backoffMinutes, jitter } from "@/server/ingest/run";
 
 const FIX = path.resolve(__dirname, "../fixtures/ics");
@@ -121,6 +121,13 @@ describe("moodle mapping", () => {
     expect(byId["900103"]!.title).toBe("Quiz 3");
     expect(byId["900103"]!.opens_at).toBe("2026-12-17T06:00:00.000Z");
     expect(byId["900103"]!.due_at).toBe("2026-12-18T18:00:00.000Z");
+  });
+
+  it("links each item to its event on the Moodle calendar", () => {
+    const due = Math.floor(Date.parse(byId["900103"]!.due_at) / 1000);
+    expect(byId["900103"]!.url).toBe(`https://moodle26.technion.ac.il/calendar/view.php?view=day&time=${due}#event_900103`);
+    expect(moodleEventUrl("cf-990114-lecture-10", new Date())).toBeNull();
+    expect(moodleEventUrl("12@evil.example.com", new Date())).toBeNull();
   });
 
   it("strips English and Hebrew suffixes and quotes from titles", () => {
