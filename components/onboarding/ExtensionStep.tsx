@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { qk, useActiveSemester, useCreateFeed, useFeeds, useMe, usePatchMe } from "@/lib/api-client/queries";
 import { EXTENSION_STORE_URL, ExtensionError, captureGrppLink } from "@/lib/extension/bridge";
 import { useExtension } from "@/lib/extension/use-extension";
+import { useWebworkSwitch } from "@/lib/extension/use-webwork-switch";
 import { syncWebwork, type WebworkSyncResult } from "@/lib/extension/webwork-sync";
 import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
 import { MoodleAutoConnect } from "./MoodleAutoConnect";
@@ -51,6 +52,7 @@ export function ExtensionStep() {
   const patch = usePatchMe();
   const { needs } = useOnboardingFlow();
   const ext = useExtension(2000);
+  const webworkSwitch = useWebworkSwitch();
   const [moodleDone, setMoodleDone] = useState<MoodleStatusFinish | null>(null);
   const [moodle, setMoodle] = useState<Attempt>("idle");
   const [webworkRun, setWebwork] = useState<WebworkState>(null);
@@ -77,6 +79,7 @@ export function ExtensionStep() {
     if (!semester) return;
     setWebwork("running");
     try {
+      await webworkSwitch.setOff(false);
       const r = await syncWebwork(semester);
       setWebwork(r);
       if (r.status === "ok") void qc.invalidateQueries({ queryKey: qk.items });

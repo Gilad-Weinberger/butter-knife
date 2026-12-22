@@ -350,7 +350,7 @@ Each principle comes with what it **means** and what it **doesn't mean**, so tha
 /app/c/[courseId]                   Course hub (P2): all assignments, aggregates, links
 /app/onboarding/[step]              Onboarding wizard (resumable)
 /app/settings/account               Profile, language, theme, Technion verification
-/app/settings/feeds                 Moodle / GR++ / CheeseFork / custom ICS connections + health
+/app/settings#plugins               Plugins: Moodle / GR++ / CheeseFork / WeBWorK, connect + health (one page each: #plugins/moodle)
 /app/settings/calendars             Google account, overlay calendars, write-back calendar, ICS-out token
 /app/settings/notifications         Channels, digest timing, quiet hours
 /app/settings/privacy               Data export, delete account, anonymity defaults
@@ -2130,7 +2130,7 @@ npm run cron:local                 # loops POST /api/cron/{ingest,notify} every 
 ```
 
 - **Fixture feeds:** in development the feed allow-list includes `localhost:4010`, so onboarding works with fake Moodle, GR++ and CheeseFork URLs and no Technion credentials. Fixture files can be edited live, which makes it easy to test deadline moves.
-- **Dev login:** `/api/auth/dev-login?as=noa|amit|admin` exists **only** when `NODE_ENV=development` **and** `ALLOW_DEV_LOGIN=1`. The build fails if the flag is set in production.
+- **Dev login:** `/api/auth/dev-login?as=noa|amit|john|admin` exists **only** when `NODE_ENV=development` **and** `ALLOW_DEV_LOGIN=1`. The build fails if the flag is set in production.
 - **UI playground:** `/dev/ui` (development only) renders every component in every state, in both themes and both directions.
 
 ### 12.5 Conventions

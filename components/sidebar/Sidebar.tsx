@@ -7,8 +7,9 @@ import { AssignmentCard } from "@/components/cards/AssignmentCard";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { RefreshSources } from "./RefreshSources";
 import { FILTERS, filterCounts, groupOpen, ignoredItems, isOpen, matches, recentDone, searchMatches } from "./sidebar-model";
-import { useFeeds, useItems, useMe } from "@/lib/api-client/queries";
+import { useActiveSemester, useFeeds, useItems, useMe } from "@/lib/api-client/queries";
 import { useUi, type SidebarFilter } from "@/lib/stores/ui";
+import { fixHref } from "@/shared/domain/plugins";
 import type { Item } from "@/shared/contracts/planning";
 
 const DONE_PREVIEW = 5;
@@ -285,7 +286,7 @@ function SetupChecklist() {
             {s.done ? (
               <span className="text-meta line-through opacity-70">✓ {t(`setup.${s.id}`)}</span>
             ) : (
-              <Link href={`/app/onboarding/${s.id}`} className="text-meta font-semibold underline-offset-2 hover:underline">
+              <Link href={`/app/settings#plugins/${s.id}`} className="text-meta font-semibold underline-offset-2 hover:underline">
                 ○ {t(`setup.${s.id}`)}
               </Link>
             )}
@@ -298,6 +299,7 @@ function SetupChecklist() {
 
 function FeedHealthBanner() {
   const t = useTranslations("sidebar");
+  const semester = useActiveSemester();
   const feeds = useFeeds();
   const bad = (feeds.data ?? []).filter((f) => f.status === "broken" || f.status === "expired" || f.status === "degraded");
   if (bad.length === 0) return null;
@@ -307,7 +309,7 @@ function FeedHealthBanner() {
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <p>
         {broken ? t("feedBroken") : t("feedDegraded")}{" "}
-        <Link href="/app/settings#feeds" className="font-bold underline">
+        <Link href={fixHref(bad, semester)} className="font-bold underline">
           {t("fixFeed")}
         </Link>
       </p>

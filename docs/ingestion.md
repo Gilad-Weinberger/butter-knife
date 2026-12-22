@@ -65,7 +65,7 @@ All intervals get ±20 % jitter.
 
 ## Submitted tracking (`moodle_ws`, optional)
 
-The Moodle export (ICS) has deadlines but not whether the student submitted. Students who pick "Deadlines + what I've submitted" in onboarding (or later in Settings → Submitted tracking) give us a Moodle mobile web-service token, stored as a `moodle_ws` feed.
+The Moodle export (ICS) has deadlines but not whether the student submitted. Students who pick "Deadlines + what I've submitted" in onboarding (or later in Settings → Plugins → Moodle) give us a Moodle mobile web-service token, stored as a `moodle_ws` feed.
 
 **Connect** (`server/services/moodle-status.service.ts`, `POST /api/v1/moodle-status/{start,finish}`):
 
@@ -92,7 +92,7 @@ The finish route takes no Idempotency-Key, so its body and reply are never store
   - it writes no `assignment_versions`, because those are shared course-wide.
 - Links: the Moodle calendar export has none, so a Moodle item first links to its day in the Moodle calendar (`/calendar/view.php?view=day&course=1&time=…#event_{id}`, the page Technion++ reads the activity link from). The poll then stores each activity's own page (`/mod/{module}/view.php?id=…`, same Moodle origin only) from the action events' `url` (so only events still to do get one). A calendar link never replaces an activity link.
 - The poll runs every 10 minutes while something open is due within 24 h, otherwise every 30.
-- `invalidtoken` → `auth` → the feed goes `broken`, and Settings offers Reconnect.
+- `invalidtoken` → `auth` → the feed goes `broken`, and Settings → Plugins → Moodle offers Reconnect.
 
 **Kept vs dropped.**
 
@@ -138,6 +138,8 @@ When it runs:
 - Quietly when the app opens, at most every 10 minutes (`WebworkAutoSync`).
 - From the sidebar's refresh button, which also polls GR++.
 - Every 30 minutes from the extension's own alarm (`ww-sync`), even with no app tab open. The app hands the extension its semester (`config.set`). The extension then calls the same two routes with the student's app session: `/api/v1/webwork/import` accepts the extension's origin (`allowExtension`, still with the `X-CFPP` header). No walk runs within 10 minutes of the last one, whoever started it.
+
+**Disconnecting** (Settings → Plugins → WeBWorK) deletes the `extension` feed and sets `prefs.disabledPlugins = ["webwork"]`. While it is set, `tools` answers with an empty list and `import` stores nothing, so the extension's own schedule can't bring the feed back. Connecting again (there or in onboarding) clears it.
 
 The set-list and Grades parsers follow the PRD's description of the pages. Check them against a real WebWork page.
 

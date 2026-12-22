@@ -128,6 +128,16 @@ Response `data`:
             "without"
           ]
         },
+        "disabledPlugins": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "webwork"
+            ]
+          }
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -264,6 +274,16 @@ Body:
             "without"
           ]
         },
+        "disabledPlugins": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "webwork"
+            ]
+          }
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -397,6 +417,16 @@ Response `data`:
             "with",
             "without"
           ]
+        },
+        "disabledPlugins": {
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "webwork"
+            ]
+          }
         },
         "shabbatMode": {
           "type": "boolean"

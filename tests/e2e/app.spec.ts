@@ -2,8 +2,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * M1 flows as dev user noa, against the fixture feeds (fake 99xxxx courses).
- * Needs `next dev` with ALLOW_DEV_LOGIN=1, `npm run fixtures`, and noa's feeds
+ * M1 flows as dev user john, against the fixture feeds (fake 99xxxx courses).
+ * Needs `next dev` with ALLOW_DEV_LOGIN=1, `npm run fixtures`, and john's feeds
  * connected (see docs/ingestion.md). Drag + undo writes one work block and deletes it.
  */
 test.describe.configure({ mode: "serial" });
@@ -21,7 +21,7 @@ async function axe(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/api/auth/dev-login?as=noa");
+  await page.goto("/api/auth/dev-login?as=john");
   await page.goto("/app");
   // Generous: the first hit on `next dev` compiles the route.
   await expect(page.locator(".cfpp-draggable").first()).toBeVisible({ timeout: 30_000 });
@@ -50,7 +50,8 @@ test("drag a card onto the calendar, then undo", async ({ page }) => {
   expect((await created).status()).toBe(201);
 
   const deleted = page.waitForResponse((r) => r.url().includes("/api/v1/work-blocks/") && r.request().method() === "DELETE");
-  await page.getByRole("button", { name: /^(ביטול|Undo)$/ }).click();
+  // Scheduling is confirmed quietly (no toast on screen): Ctrl+Z undoes it.
+  await page.keyboard.press("Control+z");
   expect((await deleted).status()).toBe(204);
 });
 
@@ -67,8 +68,8 @@ test("peek opens on click and closes with Esc; the item page and settings pass a
   await expect(page.getByRole("tablist")).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
-  await page.goto("/app/settings#feeds");
-  await expect(page.locator("#feeds")).toBeVisible();
+  await page.goto("/app/settings#plugins");
+  await expect(page.locator("#plugins a[href='#plugins/moodle']")).toBeVisible();
   expect(await axe(page)).toEqual([]);
 });
 
@@ -76,7 +77,7 @@ test("settings: the floating rail shows one section at a time and deep-links by 
   await page.goto("/app/settings");
   const rail = page.getByRole("navigation").filter({ has: page.locator("a[href='#privacy']") });
   await expect(page.locator("#account")).toBeVisible();
-  await expect(page.locator("#feeds")).toHaveCount(0);
+  await expect(page.locator("#plugins")).toHaveCount(0);
   await rail.locator("a[href='#courses']").click();
   await expect(page.locator("#courses")).toBeVisible();
   await expect(page.locator("#account")).toHaveCount(0);
@@ -84,6 +85,20 @@ test("settings: the floating rail shows one section at a time and deep-links by 
   expect(await axe(page)).toEqual([]);
   await page.goBack();
   await expect(page.locator("#account")).toBeVisible();
+});
+
+test("settings: a plugin opens its own page, Back returns to the list, old links still work", async ({ page }) => {
+  await page.goto("/app/settings#plugins");
+  await page.locator("#plugins a[href='#plugins/moodle']").click();
+  const heading = page.locator("#plugins-title");
+  await expect(heading).toHaveText("Moodle");
+  await expect(heading).toBeFocused();
+  expect(await axe(page)).toEqual([]);
+  await page.goBack();
+  await expect(page.locator("#plugins a[href='#plugins/cheesefork']")).toBeVisible();
+  await page.goto("/app");
+  await page.goto("/app/settings#status");
+  await expect(heading).toHaveText("Moodle");
 });
 
 test("calendar: lessons show their room with a pin, cards carry an icon", async ({ page }) => {
@@ -164,13 +179,14 @@ test.describe("sidebar", () => {
     const byId = sidebar(page).locator(`article[data-ref-id="${id}"]`);
     const saved = () => page.waitForResponse((r) => r.url().includes(`/${id}/state`) && r.request().method() === "PATCH");
     // Deadlines around now: the first card is the most urgent one, so its deadline falls in here.
+    // The API answers at most 62 days.
     const onCalendar = async () => {
       const day = 86_400_000;
-      const qs = new URLSearchParams({ from: new Date(Date.now() - 30 * day).toISOString(), to: new Date(Date.now() + 60 * day).toISOString(), layers: "deadline,block" });
+      const qs = new URLSearchParams({ from: new Date(Date.now() - 20 * day).toISOString(), to: new Date(Date.now() + 40 * day).toISOString(), layers: "deadline,block" });
       const res = await page.request.get(`/api/v1/calendar?${qs}`);
       expect(res.ok()).toBe(true);
-      const body = (await res.json()) as { items: Array<{ refId: string | null }> };
-      return body.items.some((i) => i.refId === id);
+      const { data } = (await res.json()) as { data: { items: Array<{ refId: string | null }> } };
+      return data.items.some((i) => i.refId === id);
     };
     expect(await onCalendar()).toBe(true);
 
