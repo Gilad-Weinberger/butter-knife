@@ -1,7 +1,8 @@
 /**
- * S10: creates the fake dev accounts (noa, amit, admin @dev.cfpp.local) used by
+ * S10: creates the fake dev accounts (noa, amit, john, admin @dev.cfpp.local) used by
  * /api/auth/dev-login. Idempotent: existing users get their password reset.
  * Removed by supabase/scripts/cleanup-dev-data.sql (S14). Run: npx tsx scripts/seed-dev-users.mts
+ * Only some of them: npx tsx scripts/seed-dev-users.mts john
  */
 import { createClient } from "@supabase/supabase-js";
 
@@ -16,13 +17,18 @@ const db = createClient(url, key, { auth: { persistSession: false, autoRefreshTo
 const USERS = [
   { email: "noa@dev.cfpp.local", name: "Noa (dev)", admin: false },
   { email: "amit@dev.cfpp.local", name: "Amit (dev)", admin: false },
+  { email: "john@dev.cfpp.local", name: "John (dev)", admin: false },
   { email: "admin@dev.cfpp.local", name: "Admin (dev)", admin: true },
 ];
+
+const only = process.argv.slice(2);
+const selected = only.length ? USERS.filter((u) => only.includes(u.email.split("@")[0]!)) : USERS;
+if (only.length && selected.length !== new Set(only).size) throw new Error(`Unknown dev user in: ${only.join(", ")}`);
 
 const { data: list, error: listErr } = await db.auth.admin.listUsers({ perPage: 200 });
 if (listErr) throw listErr;
 
-for (const u of USERS) {
+for (const u of selected) {
   const existing = list.users.find((x) => x.email === u.email);
   let id: string;
   if (existing) {

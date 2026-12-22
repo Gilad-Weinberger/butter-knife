@@ -8,6 +8,7 @@ import { sessionCookies } from "./cookies";
 export const DEV_USERS = {
   noa: "noa@dev.cfpp.local",
   amit: "amit@dev.cfpp.local",
+  john: "john@dev.cfpp.local",
   admin: "admin@dev.cfpp.local",
 } as const;
 export type DevUser = keyof typeof DEV_USERS;

@@ -40,7 +40,7 @@ Handlers query Supabase with `session.db`, a client that carries the user's toke
 
 - Google: `/api/auth/login` starts PKCE (the verifier is kept in an HttpOnly cookie), `/api/auth/callback` exchanges the code.
 - Email + password: `/api/auth/signup` and `/api/auth/password-login` (email confirmation is off in Supabase).
-- Dev: `/api/auth/dev-login?as=noa|amit|admin`, only when `NODE_ENV=development` and `ALLOW_DEV_LOGIN=1`.
+- Dev: `/api/auth/dev-login?as=noa|amit|john|admin`, only when `NODE_ENV=development` and `ALLOW_DEV_LOGIN=1`.
 - New users (no `profiles.onboarded_at`) are sent to `/app/onboarding/language`.
 
 Supabase tokens never reach JavaScript; there is no `NEXT_PUBLIC_SUPABASE_*`.
