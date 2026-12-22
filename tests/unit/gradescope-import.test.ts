@@ -78,6 +78,10 @@ describe("primaryLink", () => {
     expect(primaryLink(item("m", { parts: [part("a"), part("b")] }))?.site).toBe("moodle");
     expect(primaryLink(gs("g"))?.site).toBe("gradescope");
     expect(primaryLink(gs("g", { parts: [part("a"), part("b")] }))).toBeNull(); // joined questions share no page
-    expect(primaryLink(item("p", { source: "grpp" }))).toBeNull();
+  });
+  it("opens grades.cs homework at its link, or at the site when it has none", () => {
+    expect(primaryLink(item("p", { source: "grpp" }))).toEqual({ url: "https://x.example/p", site: "grpp" });
+    expect(primaryLink(item("p", { source: "grpp", url: null }))).toEqual({ url: "https://grades.cs.technion.ac.il/", site: "grpp" });
+    expect(primaryLink(item("t", { source: "task", url: null }))).toBeNull();
   });
 });

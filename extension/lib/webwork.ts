@@ -43,21 +43,27 @@ export const MAX_TOOLS = 12;
 const MOODLE_HOST_RE = /^moodle\d{2}\.technion\.ac\.il$/i;
 const TECHNION_RE = /(^|\.)technion\.ac\.il$/i;
 
+/** A Moodle LTI launch link (or, when allowed, the fixture's), or null. */
+export function parseLtiLaunch(raw: string, opts: { allowFixture: boolean }): URL | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const real = u.protocol === "https:" && !u.port && MOODLE_HOST_RE.test(u.hostname);
+  const fixture = opts.allowFixture && u.origin === FIXTURE_ORIGIN;
+  return (real || fixture) && u.pathname === "/mod/lti/launch.php" && /^\d+$/.test(u.searchParams.get("id") ?? "") ? u : null;
+}
+
 /** The tools to open: Moodle LTI launch links with a 6-digit course number, at most 12. */
 export function parseTools(raw: unknown, opts: { allowFixture: boolean }): WebworkToolIn[] | null {
   if (!Array.isArray(raw) || raw.length > 50) return null;
   const out: WebworkToolIn[] = [];
   for (const t of raw as Array<Record<string, unknown>>) {
     if (!t || typeof t.launchUrl !== "string" || typeof t.courseNumber !== "string" || !/^\d{6}$/.test(t.courseNumber)) continue;
-    let u: URL;
-    try {
-      u = new URL(t.launchUrl);
-    } catch {
-      continue;
-    }
-    const real = u.protocol === "https:" && !u.port && MOODLE_HOST_RE.test(u.hostname);
-    const fixture = opts.allowFixture && u.origin === FIXTURE_ORIGIN;
-    if ((!real && !fixture) || u.pathname !== "/mod/lti/launch.php" || !/^\d+$/.test(u.searchParams.get("id") ?? "")) continue;
+    const u = parseLtiLaunch(t.launchUrl, opts);
+    if (!u) continue;
     out.push({ launchUrl: u.toString(), courseNumber: t.courseNumber, courseName: typeof t.courseName === "string" ? t.courseName.slice(0, 200) : "" });
     if (out.length >= MAX_TOOLS) break;
   }
@@ -147,6 +153,12 @@ function parseSetItems(fragment: string, base?: URL): WebworkSetOut[] {
     sets.push({ name, opensLocal: open?.local ?? null, dueLocal: due.local!, progress: null, successRate: null, url: setUrl(a[1] ?? "", base) });
   }
   return sets;
+}
+
+/** The page of the set with this name (case and spacing ignored), or undefined. */
+export function findSetUrl(sets: readonly WebworkSetOut[], name: string): string | undefined {
+  const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+  return sets.find((s) => key(s.name) === key(name))?.url;
 }
 
 function setUrl(attrs: string, base?: URL): string | undefined {

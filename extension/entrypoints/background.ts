@@ -1,8 +1,10 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
-import { autoForm, hostAllowed, parseSetPage, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
+import { autoForm, findSetUrl, hostAllowed, parseLtiLaunch, parseSetPage, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
 import {
   GRPP_HOME,
+  grppHomeworkUrl,
+  grppSession,
   isExpired,
   isLaunchRequest,
   parseGrppLink,
@@ -114,13 +116,13 @@ const MAX_PAGE_CHARS = 3_000_000;
 
 /**
  * Opens one Moodle LTI activity with the student's own session (cookies) and follows the
- * launch form to WebWork. Returns its sets, or null when the activity isn't WebWork (no set
- * list) or leaves Technion hosts. Nothing is stored; only the parsed sets are returned.
+ * launch form to WebWork. Returns its sets with their page links, or null when the activity
+ * isn't WebWork (no set list) or leaves Technion hosts. Nothing is stored.
  */
-async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
+async function launchSets(launchUrl: string, signal?: AbortSignal): Promise<WebworkSetOut[] | null> {
   const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
-  let url = new URL(tool.launchUrl);
-  let init: RequestInit = { credentials: "include", redirect: "follow" };
+  let url = new URL(launchUrl);
+  let init: RequestInit = { credentials: "include", redirect: "follow", signal };
   for (let hop = 0; hop < MAX_HOPS; hop++) {
     if (!hostAllowed(url, opts)) return null;
     const res = await fetch(url, init);
@@ -128,18 +130,61 @@ async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
     if (!hostAllowed(landed, opts) || !res.ok) return null;
     const html = (await res.text()).slice(0, MAX_PAGE_CHARS);
     const fragment = setListFragment(html);
-    if (fragment) return withProgress(parseSets(fragment, landed));
+    if (fragment) return parseSets(fragment, landed);
     const form = autoForm(html, landed);
     if (!form) return null;
     url = form.action;
     if (form.method === "GET") {
       for (const [k, v] of form.fields) url.searchParams.set(k, v);
-      init = { credentials: "include", redirect: "follow" };
+      init = { credentials: "include", redirect: "follow", signal };
     } else {
-      init = { credentials: "include", redirect: "follow", method: "POST", body: new URLSearchParams(form.fields) };
+      init = { credentials: "include", redirect: "follow", signal, method: "POST", body: new URLSearchParams(form.fields) };
     }
   }
   return null;
+}
+
+/** One activity's sets with the student's progress; the set page links are dropped (withProgress). */
+async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
+  const sets = await launchSets(tool.launchUrl);
+  return sets && withProgress(sets);
+}
+
+const OPEN_SET_TIMEOUT_MS = 6000;
+
+/** Where "Open in WeBWorK" goes: the set's own page, or the Moodle launch when it can't be found. */
+async function webworkSetPage(launchUrl: string, setName: string): Promise<string> {
+  try {
+    const url = findSetUrl((await launchSets(launchUrl, AbortSignal.timeout(OPEN_SET_TIMEOUT_MS))) ?? [], setName);
+    return url && hostAllowed(new URL(url), { allowFixture: __CFPP_ALLOW_FIXTURE__ }) ? url : launchUrl;
+  } catch {
+    return launchUrl;
+  }
+}
+
+/**
+ * Where "Open in grades.cs" goes: the course's homework page with the session of a grades.cs tab
+ * that is already signed in, or the course's login page. The session stays in this function.
+ */
+async function grppPage(courseUrl: string): Promise<string> {
+  const tabs = await browser.tabs.query({ url: `${GRPP_HOME}*` });
+  tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+  for (const tab of tabs) {
+    let session = grppSession(tab.url);
+    if (!session && tab.id !== undefined) {
+      // Right after the login the address may have no session, but the page's links do (grpp.content.ts).
+      const link: unknown = await browser.tabs.sendMessage(tab.id, { type: "grpp.link" }).catch(() => null);
+      session = typeof link === "string" ? grppSession(link) : null;
+    }
+    if (session) return grppHomeworkUrl(courseUrl, session);
+  }
+  return courseUrl;
+}
+
+/** Opens a page for the student, next to the Cheesefork++ tab that asked. */
+async function openFor(sender: Sender, page: Promise<string>, fallback: string): Promise<void> {
+  const url = await page.catch(() => fallback);
+  await browser.tabs.create({ url, active: true, openerTabId: sender.tab?.id, index: sender.tab ? sender.tab.index + 1 : undefined });
 }
 
 /** At most this many set pages per course in one walk. */
@@ -335,6 +380,19 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
       const id = crypto.randomUUID();
       await saveAttempt(id, { kind: "grpp", tabId: tab.id, launchUrl: GRPP_HOME, startedAt: Date.now(), relaunches: 0, returnTo, result: null });
       return { ok: true, attemptId: id };
+    }
+
+    case "grpp.open": {
+      await openFor(sender, grppPage(req.url), req.url);
+      return { ok: true };
+    }
+
+    case "webwork.open": {
+      const launch = parseLtiLaunch(req.launchUrl, { allowFixture: __CFPP_ALLOW_FIXTURE__ })?.toString();
+      if (!launch) return { ok: false, error: "bad_launch_url" };
+      // Answer at once: finding the set takes a few page loads, and the page must not open its own link meanwhile.
+      void openFor(sender, webworkSetPage(launch, req.setName), launch).catch(() => undefined);
+      return { ok: true };
     }
 
     case "config.set": {

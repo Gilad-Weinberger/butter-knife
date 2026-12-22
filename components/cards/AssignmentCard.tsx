@@ -2,6 +2,7 @@
 import { CalendarPlus, ChevronDown, ExternalLink, Eye, EyeOff, GripVertical, Target } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { useOpenLink } from "@/components/item/use-open-link";
 import { useSendState } from "@/components/item/use-send-state";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { courseVars } from "@/components/ui/course-style";
@@ -55,6 +56,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const synced = item.progressSynced;
   const ti = useTranslations("item");
   const link = primaryLink(item);
+  const openLink = useOpenLink();
   const openLabel = link && isNamedSite(link.site) ? ti("openSource", { site: ti(`source.${link.site}`) }) : ti("openLink");
   const linkClass =
     "relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.cfpp-card-open:focus-visible]:opacity-100 hover:bg-paper hover:text-ink focus-visible:opacity-100 focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
@@ -151,14 +153,17 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
       </div>
       <div className="flex flex-col items-center justify-between">
         {link ? (
-          // Opens the assignment's own page (Moodle, WeBWorK or Gradescope) in a new tab.
+          // Opens the assignment's own page (Moodle, grades.cs, WeBWorK or Gradescope) in a new tab.
           <a
             ref={noDragRef}
             href={link.url}
             target="_blank"
             rel="noopener noreferrer"
             draggable={false}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              openLink(e, link, item.title);
+            }}
             aria-label={openLabel}
             title={openLabel}
             className={linkClass}

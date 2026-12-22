@@ -15,6 +15,7 @@ import { isOpen } from "@/shared/domain/status";
 import { GradescopePartOf, GradescopeParts } from "./GradescopeSection";
 import { EstimateControl, StatusControl } from "./ItemControls";
 import { SuggestedSlots } from "./SuggestedSlots";
+import { useOpenLink } from "./use-open-link";
 
 const SECTION_TITLE = "text-meta font-bold tracking-wide text-muted uppercase";
 
@@ -83,6 +84,8 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
   const tc = useTranslations("card");
   const locale = useLocale();
   const courseName = item.course ? (locale === "en" && item.course.nameEn ? item.course.nameEn : item.course.nameHe) : tc("personal");
+  const link = primaryLink(item);
+  const openLink = useOpenLink();
   const iconBtn = "grid size-8 shrink-0 place-items-center rounded-pill text-muted hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
   return (
     <div className={`flex items-center gap-2 px-5 pt-4 pb-2 ${mode === "peek" ? "sticky top-0 z-10 bg-surface" : "sm:px-8"}`}>
@@ -97,8 +100,8 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
       </span>
       <span className="shrink-0 rounded-pill bg-paper px-2.5 py-1 text-meta text-muted">{t(`source.${item.source}`)}</span>
       <span className="ms-auto flex gap-0.5">
-        {primaryLink(item) && (
-          <a href={primaryLink(item)!.url} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={openLabel(t, item)} title={openLabel(t, item)}>
+        {link && (
+          <a href={link.url} onClick={(e) => openLink(e, link, item.title)} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={openLabel(t, item)} title={openLabel(t, item)}>
             <ExternalLink className="size-4" />
           </a>
         )}
@@ -125,6 +128,8 @@ function openLabel(t: ReturnType<typeof useTranslations<"item">>, item: ItemDeta
 
 function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" }) {
   const t = useTranslations("item");
+  const link = primaryLink(item);
+  const openLink = useOpenLink();
   return (
     <div className="flex items-start gap-3 pt-2">
       {/* Notion-style page icon beside the title (shared/domain/item-icon.ts). */}
@@ -132,10 +137,11 @@ function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" })
         {itemIcon(item.id, item.course?.number)}
       </span>
       <h1 className={`min-w-0 font-display font-black ${mode === "page" ? "text-display" : "text-title"}`} dir="auto">
-        {primaryLink(item) ? (
+        {link ? (
           // The title opens the assignment's own page (Moodle, grades.cs or WeBWorK) in a new tab.
           <a
-            href={primaryLink(item)!.url}
+            href={link.url}
+            onClick={(e) => openLink(e, link, item.title)}
             target="_blank"
             rel="noopener noreferrer"
             title={openLabel(t, item)}

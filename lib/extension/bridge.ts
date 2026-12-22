@@ -164,6 +164,22 @@ export function readGradescope(courses: readonly string[], signal?: AbortSignal)
   return runAttempt({ type: "gradescope.read", courses }, signal);
 }
 
+const OPEN_TIMEOUT_MS = 3000;
+
+/**
+ * Has the extension open an assignment's own page in a new tab, with the session the student already
+ * has in this browser: grades.cs's homework page, or a WeBWorK set. False when it isn't installed
+ * or is older than 0.8.0: the caller opens the plain link.
+ */
+export async function openThroughExtension(target: { type: "grpp.open"; url: string } | { type: "webwork.open"; launchUrl: string; setName: string }): Promise<boolean> {
+  if (!activeId) await detectExtension();
+  if (!activeId) return false;
+  return call(activeId, target, OPEN_TIMEOUT_MS).then(
+    () => true,
+    () => false,
+  );
+}
+
 /**
  * Tells the extension which semester to sync, so its 30-minute background WebWork sync
  * works with no app tab open, and whether Gradescope is connected (its own 6-hour sync). Extensions before 0.4.0 answer bad_request: ignored.

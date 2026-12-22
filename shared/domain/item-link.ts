@@ -1,9 +1,21 @@
+import { displayToSap } from "./course-number";
+import { SEMESTER_CODE_RE } from "./semester";
+
+const GRPP_HOME = "https://grades.cs.technion.ac.il/";
+
 /**
- * The link an item's open button and title use. grades.cs (GR++) links only reach the course's
- * home page, not the assignment, so they are not shown.
+ * grades.cs (GR++) for one course: its login page with the course and semester filled in. The
+ * homework page itself needs the student's session in the address (?COOKIE=…), which only the
+ * extension may use, inside their browser (docs/adr/0004).
  */
+export function grppCourseUrl(courseNumber: string | null | undefined, semester: string): string {
+  const sap = courseNumber ? displayToSap(courseNumber) : null;
+  return sap && SEMESTER_CODE_RE.test(semester) ? `${GRPP_HOME}${sap}/${semester}/` : GRPP_HOME;
+}
+
+/** The link an item's open button and title use. A grades.cs homework without one opens the site itself. */
 export function itemLink(item: { source: string; url: string | null }): string | null {
-  return item.source === "grpp" ? null : item.url;
+  return item.url ?? (item.source === "grpp" ? GRPP_HOME : null);
 }
 
 /**
@@ -20,4 +32,5 @@ export function primaryLink(item: { source: string; url: string | null; parts: R
 }
 
 /** Sites with a name to show in "Open in …". */
-export const isNamedSite = (site: string): site is "moodle" | "webwork" | "gradescope" => site === "moodle" || site === "webwork" || site === "gradescope";
+export const isNamedSite = (site: string): site is "moodle" | "grpp" | "webwork" | "gradescope" =>
+  site === "moodle" || site === "grpp" || site === "webwork" || site === "gradescope";

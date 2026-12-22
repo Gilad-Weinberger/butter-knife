@@ -512,6 +512,7 @@
     "openFull": "Open full page",
     "openSource": "Open in {site}",
     "openLink": "Open link",
+    "opening": "Opening in {site}…",
     "backToCalendar": "Back to calendar",
     "notFound": "This item doesn't exist or isn't yours.",
     "due": "Due",

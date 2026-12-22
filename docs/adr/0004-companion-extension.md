@@ -19,6 +19,15 @@ Connecting Moodle's submitted tracking means getting the `moodlemobile://token=�
 - **What the extension keeps:** nothing. Links and sets are held in session storage until read once, then deleted. It never sends cookies, passwords or pages anywhere: it uses the browser's own Technion session to open Moodle, WebWork and GR++, and returns only the Moodle link, the GR++ link, or the parsed sets to the Cheesefork++ page. Permissions: `webRequest`, `storage`, hosts `https://*.technion.ac.il/*` and `https://www.gradescope.com/*`; a content script on grades.cs only.
 - **Onboarding** asks "with or without the extension?" after CheeseFork (`components/onboarding/steps.ts`, saved in `prefs.onboardingPath`). "Without" is the existing Moodle step. Settings uses the automatic connect when the extension answers a ping.
 
+## Opening an assignment (0.8.0)
+
+A plain link stops short of the assignment on two sites, because both put the student's session in the address: grades.cs (`…/hw.html?COOKIE=…`) shows its login page, and WebWork (through Moodle) shows the course's set list. Those sessions must never reach our page, server or database, so the page sends only the plain link and the extension finishes the way:
+
+- `grpp.open`: takes the session from an open grades.cs tab (its address, else a link on the page) and opens the course's `hw.html` with it. With no signed-in tab it opens `/{8-digit course}/{semester}/`, the login page for that course. It never opens `hw.html` without a session: grades.cs blocks an address after repeated errors.
+- `webwork.open`: follows the Moodle launch, finds the set by name in the set list and opens its page. After 6 s or any failure it opens the Moodle launch itself.
+
+The answer to the page is only `ok`. Without the extension, or with an older one, the page opens the plain link.
+
 ## WebWork and GR++ (docs/ingestion.md)
 
 - The "with the extension" onboarding step starts everything by itself once the extension is added, in order: Moodle (one sign-in), WebWork (nothing to click), GR++ (sign in, then Settings → Auto-update; or "I don't take CS courses"). Only what didn't connect gets its manual step afterwards (`stepsFor(path, needs)` in `components/onboarding/steps.ts`).

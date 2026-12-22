@@ -1,6 +1,6 @@
 {
   "name": "cheesefork-plus-plus-extension",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "description": "Cheesefork++ companion: connects Moodle, WeBWorK, grades.cs and Gradescope for you, so you never copy a link by hand.",

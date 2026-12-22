@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { autoForm, hostAllowed, parseSetPage, parseSets, parseTools, setListFragment } from "../lib/webwork";
+import { autoForm, findSetUrl, hostAllowed, parseLtiLaunch, parseSetPage, parseSets, parseTools, setListFragment } from "../lib/webwork";
 
 const strict = { allowFixture: false };
 
@@ -28,6 +28,19 @@ describe("parseTools", () => {
   });
   it("caps the list at 12", () => {
     expect(parseTools(Array.from({ length: 20 }, () => ok), strict)).toHaveLength(12);
+  });
+});
+
+describe("opening one set", () => {
+  const list = readFileSync(path.join(__dirname, "fixtures", "ww-set-list.html"), "utf8");
+  const sets = parseSets(setListFragment(list)!, new URL("https://webwork.technion.ac.il/webwork2/01040031_2627a"));
+  it("finds the set's page by name", () => {
+    expect(findSetUrl(sets, " hw04 ")).toBe("https://webwork.technion.ac.il/webwork2/01040031_2627a/HW04?effectiveUser=student");
+    expect(findSetUrl(sets, "HW99")).toBeUndefined();
+  });
+  it("starts only from a Moodle launch link", () => {
+    expect(parseLtiLaunch("https://moodle26.technion.ac.il/mod/lti/launch.php?id=1", strict)?.hostname).toBe("moodle26.technion.ac.il");
+    for (const u of ["x", "https://evil.example/mod/lti/launch.php?id=1", "http://localhost:4010/mod/lti/launch.php?id=1"]) expect(parseLtiLaunch(u, strict)).toBeNull();
   });
 });
 

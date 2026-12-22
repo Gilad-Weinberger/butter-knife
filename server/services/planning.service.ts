@@ -15,6 +15,7 @@ import type {
 import { rankFocus, suggestedSessionMinutes } from "@/shared/domain/focus";
 import { checkNotesDoc } from "@/shared/domain/notes";
 import { foldParts, groupState, isSeparated, joinedItem, joinQuestions, joinSettings, toPart, withParts, type JoinSettings, type PartRow } from "@/shared/domain/item-parts";
+import { grppCourseUrl } from "@/shared/domain/item-link";
 import { findFreeSlots } from "@/shared/domain/slots";
 import { applyCoupling, IGNORED, statusForProgress, type Status } from "@/shared/domain/status";
 import type { Session } from "../auth/session";
@@ -125,6 +126,11 @@ export async function cardAssignmentIds(session: Session, id: string): Promise<s
   return group.length ? group.map((r) => r.assignmentId) : [id];
 }
 
+/** grades.cs links are built here, never taken from the calendar feed: those could carry a session. */
+function assignmentUrl(a: Pick<AssignmentRow, "source" | "url" | "semester">, course: EnrolledCourse | undefined): string | null {
+  return a.source === "grpp" ? grppCourseUrl(course?.number, a.semester) : a.url;
+}
+
 export async function listItems(session: Session, semesterParam?: string): Promise<ItemsData> {
   const semester = await resolveSemester(session, semesterParam);
   if (!semester) return { items: [], focus: [] };
@@ -178,7 +184,7 @@ export async function listItems(session: Session, semesterParam?: string): Promi
       canonicalDueAt: a.due_at,
       extended: personal !== null && personal !== a.due_at,
       opensAt: a.opens_at,
-      url: a.url,
+      url: assignmentUrl(a, byCourse.get(a.course_id)),
       status: (st?.status ?? "not_started") as Status,
       progress: st?.progress ?? 0,
       progressSynced: isProgressSynced(a),
@@ -359,7 +365,7 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
     canonicalDueAt: a.due_at,
     extended: personal !== null && personal !== a.due_at,
     opensAt: a.opens_at,
-    url: a.url,
+    url: assignmentUrl(a, course),
     status: (state?.status ?? "not_started") as Status,
     progress: state?.progress ?? 0,
     progressSynced: isProgressSynced(a),

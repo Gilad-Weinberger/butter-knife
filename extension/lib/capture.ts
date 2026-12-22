@@ -102,6 +102,23 @@ export function findGrppLink(texts: readonly string[], opts: { allowFixture: boo
   return null;
 }
 
+/** A course on grades.cs, as the app links it: /{8-digit course}/{semester}/. */
+const GRPP_COURSE_RE = /^https:\/\/grades\.cs\.technion\.ac\.il\/\d{8}\/\d{4}0[1-3]\/$/;
+
+/**
+ * The student's grades.cs session in a page address (`?COOKIE=…`), exactly as written there.
+ * It is only ever used to open another grades.cs page in this browser: never stored or sent.
+ */
+export function grppSession(raw: string | undefined): string | null {
+  if (!raw?.startsWith(GRPP_HOME)) return null;
+  return /[?&]COOKIE=([^&#\s"'<>]{1,500})/.exec(raw)?.[1] ?? null;
+}
+
+/** The course's homework page, signed in. Without a session it is a 404, so open the course link then. */
+export function grppHomeworkUrl(courseUrl: string, session: string): string {
+  return `${courseUrl}hw.html?COOKIE=${session}`;
+}
+
 export function isExpired(startedAt: number, now = Date.now()): boolean {
   return now - startedAt > ATTEMPT_TTL_MS;
 }
@@ -112,6 +129,8 @@ export type Request =
   | { type: "ping" }
   | { type: "capture.start"; launchUrl: string }
   | { type: "grpp.start" }
+  | { type: "grpp.open"; url: string }
+  | { type: "webwork.open"; launchUrl: string; setName: string }
   | { type: "webwork.start"; tools: unknown }
   | { type: "gradescope.list"; signIn: boolean }
   | { type: "gradescope.read"; courses: string[] }
@@ -138,6 +157,10 @@ export function parseRequest(msg: unknown): Request | null {
       return typeof m.launchUrl === "string" ? { type: "capture.start", launchUrl: m.launchUrl } : null;
     case "grpp.start":
       return { type: "grpp.start" };
+    case "grpp.open":
+      return typeof m.url === "string" && GRPP_COURSE_RE.test(m.url) ? { type: "grpp.open", url: m.url } : null;
+    case "webwork.open":
+      return typeof m.launchUrl === "string" && typeof m.setName === "string" && m.setName.length <= 300 ? { type: "webwork.open", launchUrl: m.launchUrl, setName: m.setName } : null;
     case "webwork.start":
       return Array.isArray(m.tools) ? { type: "webwork.start", tools: m.tools } : null;
     case "gradescope.list":

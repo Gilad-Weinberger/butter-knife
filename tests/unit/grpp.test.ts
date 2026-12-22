@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderTemplate } from "@/dev/fixture-server/render";
+import { grppCourseUrl } from "@/shared/domain/item-link";
 import { checkFeedUrl, grppCalendarUrl, maskFeedUrl } from "@/server/ingest/feed-url";
 import { GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "@/server/ingest/grpp";
 import { parseIcs } from "@/server/ingest/ics";
@@ -55,6 +56,15 @@ describe("GR++ mapping", () => {
   it("recognizes an expired calendar password", () => {
     expect(() => assertGrppNotExpired("icspasswordexpired")).toThrow(GrppPasswordExpiredError);
     expect(() => assertGrppNotExpired("BEGIN:VCALENDAR\r\nEND:VCALENDAR")).not.toThrow();
+  });
+});
+
+describe("grppCourseUrl", () => {
+  it("opens the course and semester on grades.cs", () => {
+    expect(grppCourseUrl("234129", "202601")).toBe("https://grades.cs.technion.ac.il/02340129/202601/");
+  });
+  it("falls back to the home page", () => {
+    for (const [n, s] of [[null, "202601"], ["23412", "202601"], ["234129", "202604"]] as const) expect(grppCourseUrl(n, s)).toBe("https://grades.cs.technion.ac.il/");
   });
 });
 

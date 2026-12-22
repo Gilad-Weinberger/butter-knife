@@ -118,6 +118,7 @@ The student's GR++ calendar, `https://grades.cs.technion.ac.il/cal/{uid}/{calend
 - Date-only events are due at 23:59 Asia/Jerusalem. Titles matching `app_config.grpp_ban_list` are dropped.
 - `icspasswordexpired` in the body sets the feed `expired`.
 - Polled every 60 minutes.
+- Links are built when items are read (`grppCourseUrl`), not taken from the feed: the course's login page, `/{8-digit course}/{semester}/`. The homework page needs the student's session in its address, so only the extension opens it (docs/adr/0004, "Opening an assignment").
 
 The parser follows the PRD. Check it against one real export before relying on it.
 
