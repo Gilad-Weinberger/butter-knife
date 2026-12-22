@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useMe } from "@/lib/api-client/queries";
+import { GradescopeAutoSync } from "@/components/extension/GradescopeAutoSync";
 import { WebworkAutoSync } from "@/components/extension/WebworkAutoSync";
 import { GuestProvider } from "@/lib/guest";
 import { UserMenu } from "./UserMenu";
@@ -47,6 +48,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
         {children}
       </main>
       {!guest && <WebworkAutoSync />}
+      {!guest && <GradescopeAutoSync />}
     </div>
   );
 }

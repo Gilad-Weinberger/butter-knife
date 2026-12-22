@@ -25,6 +25,7 @@ import {
   type WorkBlock,
 } from "@/shared/contracts/planning";
 import { SemestersResponse, type SemestersData } from "@/shared/contracts/semesters";
+import { forgetGradescopeSync } from "@/lib/extension/gradescope-last-sync";
 import { applyCoupling } from "@/shared/domain/status";
 import { useGuest } from "@/lib/guest";
 import { api } from "./fetcher";
@@ -147,6 +148,15 @@ export function usePatchState(kind: ItemKind, id: string) {
       if (ctx?.prev) qc.setQueryData(qk.items, ctx.prev);
     },
     onSettled: () => invalidatePlanning(qc),
+  });
+}
+
+/** Attach a Gradescope assignment to a Moodle one, or separate it (null). */
+export function usePartOf() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, baseId }: { id: string; baseId: string | null }) => api<ItemDetail>(`/api/v1/assignments/${id}/part-of`, ItemDetailSchema, { method: "PUT", body: { baseId } }),
+    onSuccess: () => invalidatePlanning(qc),
   });
 }
 
@@ -304,6 +314,7 @@ export function usePutEnrollments() {
     mutationFn: (body: PutEnrollments) => api<Enrollment[]>("/api/v1/enrollments", z.array(EnrollmentSchema), { method: "PUT", body }),
     onSuccess: (data, body) => {
       qc.setQueryData(qk.enrollments(body.semester), data);
+      forgetGradescopeSync();
       invalidatePlanning(qc);
     },
   });

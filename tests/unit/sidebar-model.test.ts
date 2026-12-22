@@ -26,6 +26,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   progress: 0,
   progressSynced: false,
   successRate: null,
+  parts: [],
   version: 1,
   isNew: false,
   movedAt: null,

@@ -107,7 +107,7 @@ describe("GR++ link", () => {
   });
   it("parses the start message", () => {
     expect(parseRequest({ type: "grpp.start" })).toEqual({ type: "grpp.start" });
-    expect(parseRequest({ type: "config.set", semester: "202601" })).toEqual({ type: "config.set", semester: "202601" });
+    expect(parseRequest({ type: "config.set", semester: "202601" })).toEqual({ type: "config.set", semester: "202601", gradescope: false });
     expect(parseRequest({ type: "config.set", semester: "202604" })).toBeNull();
     expect(parseRequest({ type: "config.set" })).toBeNull();
   });

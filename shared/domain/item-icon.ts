@@ -8,7 +8,7 @@
  * - Status or deadline lookalikes: check marks, crosses, warning signs, clocks, calendars,
  *   bells, sirens, colored circles and flags. Status pills and due dates own those meanings.
  * - The source glyphs the PRD reserves (§6.9): mortarboard (Moodle), cheese (CheeseFork),
- *   terminal/keyboard (GR++), sigma (WebWork), calendar (Google), and their lookalikes at
+ *   terminal/keyboard (GR++), sigma (WebWork), pencil (Gradescope), calendar (Google), and their lookalikes at
  *   16px (⛰️ looks like a cheese wedge in Segoe UI Emoji).
  * - Anything negative or alarming: skulls, crying or angry faces, broken hearts, fire,
  *   bombs. A homework card is not an emergency.
@@ -59,7 +59,7 @@ export const DENY: ReadonlySet<string> = new Set([
   "✅", "☑️", "✔️", "❌", "❎", "⚠️", "❗", "❓", "🚫", "⛔", "⏰", "⏱️", "⌛", "⏳", "📅", "📆", "🗓️",
   "🔔", "🚨", "🔴", "🟢", "🟡", "🏁", "🚩",
   // reserved source glyphs, and lookalikes: ⛰️ renders as a yellow wedge on Windows (reads as cheese)
-  "🎓", "🧀", "⌨️", "Σ", "⛰️", "🏔️",
+  "🎓", "🧀", "⌨️", "Σ", "✎", "⛰️", "🏔️",
   // negative or alarming
   "💀", "☠️", "😭", "😡", "💔", "🤮", "🪦", "🔥", "💣", "🧨",
   // hand gestures
@@ -98,7 +98,7 @@ export function itemIcon(id: string, courseNumber?: string | null): string {
 }
 
 /** The glyph the PRD reserves for each source (§6.9), or null for manual items and tasks. */
-export const SOURCE_ICONS = { moodle: "🎓", grpp: "⌨️", webwork: "Σ" } as const;
+export const SOURCE_ICONS = { moodle: "🎓", grpp: "⌨️", webwork: "Σ", gradescope: "✎" } as const;
 
 export function sourceIcon(source: string): string | null {
   return (SOURCE_ICONS as Record<string, string>)[source] ?? null;

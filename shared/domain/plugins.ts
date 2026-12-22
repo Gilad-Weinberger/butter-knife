@@ -3,10 +3,10 @@
  * (the API and database keep the word "feed"). Pure, so the list, the detail page and the
  * sidebar agree on what is connected and what needs fixing.
  */
-export const PLUGIN_IDS = ["moodle", "cheesefork", "grpp", "webwork"] as const;
+export const PLUGIN_IDS = ["moodle", "cheesefork", "grpp", "webwork", "gradescope"] as const;
 export type PluginId = (typeof PLUGIN_IDS)[number];
 
-type FeedKind = "moodle" | "grpp" | "cheesefork" | "ics" | "extension" | "moodle_ws";
+type FeedKind = "moodle" | "grpp" | "cheesefork" | "ics" | "extension" | "moodle_ws" | "gradescope";
 type FeedStatus = "ok" | "degraded" | "broken" | "expired" | "disabled";
 interface FeedLike {
   kind: FeedKind;
@@ -19,6 +19,7 @@ export const PLUGIN_FEED_KINDS: Record<PluginId, readonly FeedKind[]> = {
   cheesefork: ["cheesefork"],
   grpp: ["grpp"],
   webwork: ["extension"],
+  gradescope: ["gradescope"],
 };
 
 export type PluginState = "available" | "ok" | "attention" | "broken";

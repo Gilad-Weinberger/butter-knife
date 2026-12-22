@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GradescopeChoicesSchema } from "./gradescope";
 import { SEMESTER_CODE_RE } from "../domain/semester";
 
 export const LOCALES = ["he", "en"] as const;
@@ -16,6 +17,8 @@ export const PrefsSchema = z
     onboardingPath: z.enum(["with", "without"]).optional(),
     /** Plugins the student disconnected that would otherwise come back by themselves (WeBWorK syncs from the extension). */
     disabledPlugins: z.array(z.enum(["webwork"])).max(4).optional(),
+    /** Gradescope courses the student matched by hand, or chose not to import (null). */
+    gradescopeCourses: GradescopeChoicesSchema.optional(),
     shabbatMode: z.boolean().optional(),
     quietHours: z.object({ from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
   })

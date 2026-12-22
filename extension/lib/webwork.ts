@@ -10,6 +10,7 @@
  * dates after it are its open/due times.
  */
 import { FIXTURE_ORIGIN } from "./config";
+import { decode, stripTags } from "./html";
 
 export interface WebworkToolIn {
   launchUrl: string;
@@ -68,21 +69,6 @@ export function hostAllowed(url: URL, opts: { allowFixture: boolean }): boolean 
   if (url.protocol === "https:" && TECHNION_RE.test(url.hostname)) return true;
   return opts.allowFixture && url.origin === FIXTURE_ORIGIN;
 }
-
-const decode = (s: string) =>
-  s
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)));
-
-const stripTags = (html: string) =>
-  decode(html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " "))
-    .replace(/\s+/g, " ")
-    .trim();
 
 /** An auto-submitting form (the LTI launch): its action, method and fields. */
 export function autoForm(html: string, base: URL): { action: URL; method: "GET" | "POST"; fields: Array<[string, string]> } | null {

@@ -13,13 +13,23 @@ export const CourseRefSchema = z.object({
 });
 export type CourseRef = z.infer<typeof CourseRefSchema>;
 
+/** A Gradescope assignment that belongs to a Moodle one: often one per question. */
+export const ItemPartSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  url: z.string().nullable(),
+  submitted: z.boolean(),
+  dueAt: z.string(),
+});
+export type ItemPart = z.infer<typeof ItemPartSchema>;
+
 /** A sidebar card: an assignment from a feed, or a custom task. */
 export const ItemSchema = z.object({
   kind: z.enum(["assignment", "task"]),
   id: z.uuid(),
   title: z.string(),
   course: CourseRefSchema.nullable(),
-  source: z.enum(["moodle", "grpp", "webwork", "manual", "task"]),
+  source: z.enum(["moodle", "grpp", "webwork", "gradescope", "manual", "task"]),
   dueAt: z.string().nullable(),
   canonicalDueAt: z.string().nullable(),
   extended: z.boolean(),
@@ -37,6 +47,8 @@ export const ItemSchema = z.object({
   removed: z.boolean(),
   plannedMinutes: z.number().int(),
   estimateHours: z.number().nullable(),
+  /** Gradescope assignments merged into this Moodle one. dueAt and status then follow them. */
+  parts: z.array(ItemPartSchema),
 });
 export type Item = z.infer<typeof ItemSchema>;
 
@@ -70,6 +82,8 @@ export const ItemDetailSchema = ItemSchema.extend({
   notesVersion: z.number().int(),
   suggestedSessionMinutes: z.number().int(),
   pulse: z.record(z.string(), z.unknown()).nullable(),
+  /** A Gradescope assignment merged into this Moodle one. */
+  partOf: z.object({ id: z.uuid(), title: z.string() }).nullable(),
 });
 export type ItemDetail = z.infer<typeof ItemDetailSchema>;
 

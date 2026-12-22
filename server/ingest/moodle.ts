@@ -15,7 +15,7 @@ import type { IcsEvent } from "./ics";
 export interface AssignmentItem {
   course_number: string;
   course_name: string;
-  source: "moodle" | "webwork" | "grpp";
+  source: "moodle" | "webwork" | "grpp" | "gradescope";
   external_id: string;
   title: string;
   description_html: string | null;

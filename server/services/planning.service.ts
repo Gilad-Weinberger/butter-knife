@@ -4,6 +4,7 @@ import type {
   CreateTaskBody,
   Item,
   ItemDetail,
+  ItemPart,
   ItemsData,
   Notes,
   PatchState,
@@ -13,6 +14,7 @@ import type {
 } from "@/shared/contracts/planning";
 import { rankFocus, suggestedSessionMinutes } from "@/shared/domain/focus";
 import { checkNotesDoc } from "@/shared/domain/notes";
+import { foldParts, toPart, withParts, type PartRow } from "@/shared/domain/item-parts";
 import { findFreeSlots } from "@/shared/domain/slots";
 import { applyCoupling, IGNORED, statusForProgress, type Status } from "@/shared/domain/status";
 import type { Session } from "../auth/session";
@@ -58,6 +60,16 @@ export function notYetOpen(a: Pick<AssignmentRow, "source" | "opens_at">, now: n
   return a.source === "webwork" && a.opens_at !== null && Date.parse(a.opens_at) > now;
 }
 
+/** The student's own Gradescope rows: which of those assignments are theirs, submitted, and part of which Moodle one. */
+async function gradescopeRows(session: Session, filter: { assignmentId?: string; baseId?: string } = {}): Promise<PartRow[]> {
+  let q = session.db.from("gradescope_items").select("assignment_id, base_id, submitted").eq("user_id", session.userId);
+  if (filter.assignmentId) q = q.eq("assignment_id", filter.assignmentId);
+  if (filter.baseId) q = q.eq("base_id", filter.baseId);
+  const { data, error } = await q;
+  if (error) throw fromDbError(error, "Assignment");
+  return data.map((r) => ({ assignmentId: r.assignment_id, baseId: r.base_id, submitted: r.submitted }));
+}
+
 export async function listItems(session: Session, semesterParam?: string): Promise<ItemsData> {
   const semester = await resolveSemester(session, semesterParam);
   if (!semester) return { items: [], focus: [] };
@@ -95,7 +107,7 @@ export async function listItems(session: Session, semesterParam?: string): Promi
     planned.set(key, (planned.get(key) ?? 0) + minutesBetween(b.starts_at, b.ends_at));
   }
 
-  const items: Item[] = [];
+  let items: Item[] = [];
   for (const a of assignmentsRes.data ?? []) {
     if (notYetOpen(a, now)) continue; // a WebWork set appears once it opens
     if (byCourse.get(a.course_id)?.mutedSources.includes(a.source)) continue; // source turned off for this course
@@ -122,8 +134,11 @@ export async function listItems(session: Session, semesterParam?: string): Promi
       removed: a.removed_at !== null,
       plannedMinutes: planned.get(a.id) ?? 0,
       estimateHours: estimates.get(a.id) ?? null,
+      parts: [],
     });
   }
+  // Gradescope: only what the student's own account reported, parts folded into their Moodle card.
+  if (items.some((i) => i.source === "gradescope")) items = foldParts(items, await gradescopeRows(session));
   for (const t of tasksRes.data ?? []) {
     const course = t.course_id ? byCourse.get(t.course_id) : undefined;
     if (t.course_id && !course) continue; // a task for a course in another semester (or hidden)
@@ -169,6 +184,7 @@ function taskItem(
     removed: false,
     plannedMinutes,
     estimateHours: t.estimate_hours === null ? null : Number(t.estimate_hours),
+    parts: [],
   };
 }
 
@@ -263,6 +279,7 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
       notesVersion: state?.notes_version ?? 0,
       suggestedSessionMinutes: suggestedSessionMinutes(null, base.estimateHours),
       pulse: null,
+      partOf: null,
     };
   }
 
@@ -276,11 +293,12 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
   ]);
   if (!course) throw notFound("Assignment"); // enrolled but hidden, or not enrolled
   if (course.mutedSources.includes(a.source)) throw notFound("Assignment"); // its source is off for this course
+  const { parts, partOf } = await partsOf(session, a, course);
   const personal = overrideRes.data?.due_at ?? null;
   const estimate = estimateRes.data ? Number(estimateRes.data.hours) : null;
   const pulse = (pulseRes.data ?? null) as Record<string, unknown> | null;
   const crowdMedian = typeof pulse?.hoursMedian === "number" ? pulse.hoursMedian : null;
-  return {
+  const detail: ItemDetail = {
     kind: "assignment",
     id: a.id,
     title: a.title,
@@ -307,6 +325,40 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
     notesVersion: state?.notes_version ?? 0,
     suggestedSessionMinutes: suggestedSessionMinutes(crowdMedian, estimate),
     pulse,
+    parts: [],
+    partOf,
+  };
+  return withParts(detail, parts);
+}
+
+/** The Gradescope side of one assignment: a Moodle one's parts, or the Moodle one a part belongs to. */
+async function partsOf(session: Session, a: AssignmentRow, course: EnrolledCourse): Promise<{ parts: ItemPart[]; partOf: ItemDetail["partOf"] }> {
+  const none = { parts: [], partOf: null };
+  const db = session.db;
+  if (a.source === "gradescope") {
+    const [row] = await gradescopeRows(session, { assignmentId: a.id });
+    if (!row) throw notFound("Assignment"); // a classmate's account reported it, not this student's
+    if (!row.baseId || course.mutedSources.includes("moodle")) return none;
+    const { data } = await db.from("assignments").select("id, title").eq("id", row.baseId).is("removed_at", null).maybeSingle();
+    return { parts: [], partOf: data };
+  }
+  // Without the Gradescope plugin no row can exist, so most students skip the extra lookups.
+  if (a.source !== "moodle" || a.removed_at || course.mutedSources.includes("gradescope")) return none;
+  const { count } = await db.from("feeds").select("id", { count: "exact", head: true }).eq("user_id", session.userId).eq("semester", a.semester).eq("host", "www.gradescope.com");
+  if (!count) return none;
+  const rows = await gradescopeRows(session, { baseId: a.id });
+  if (rows.length === 0) return none;
+  const ids = rows.map((r) => r.assignmentId);
+  const [res, overrides] = await Promise.all([
+    db.from("assignments").select("id, title, url, due_at").in("id", ids).is("removed_at", null),
+    db.from("user_assignment_overrides").select("assignment_id, due_at").eq("user_id", session.userId).in("assignment_id", ids),
+  ]);
+  if (res.error) throw fromDbError(res.error, "Assignment");
+  const personal = new Map((overrides.data ?? []).map((o) => [o.assignment_id, o.due_at]));
+  const submitted = new Map(rows.map((r) => [r.assignmentId, r.submitted]));
+  return {
+    parts: res.data.map((p) => toPart({ id: p.id, title: p.title, url: p.url, dueAt: personal.get(p.id) ?? p.due_at, canonicalDueAt: p.due_at }, submitted.get(p.id) ?? false)),
+    partOf: null,
   };
 }
 
@@ -382,9 +434,9 @@ export async function patchState(session: Session, ref: Ref, patch: PatchState, 
     return { ...base, version: currentVersion, coupled: [], suggestions: [], estimateHours };
   }
   const result = applyCoupling(base, { status: patch.status, progress: patch.progress });
-  // Changing a state a sync set (Moodle poll, GR++ submitted marker) means "you got it wrong":
+  // Changing a state a sync set (Moodle poll, GR++ submitted marker, Gradescope) means "you got it wrong":
   // the sync leaves it alone from now on.
-  const overridesAuto = current?.status_source === "auto_moodle" || current?.status_source === "auto_grpp" || current?.status_source === "manual_over_auto";
+  const overridesAuto = current?.status_source === "auto_moodle" || current?.status_source === "auto_grpp" || current?.status_source === "manual_over_auto" || (current?.status_source === "auto_extension" && !synced);
   const row = await writeState(session, ref, current, {
     status: result.status,
     progress: result.progress,

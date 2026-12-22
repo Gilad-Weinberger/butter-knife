@@ -143,6 +143,25 @@ When it runs:
 
 The set-list and Grades parsers follow the PRD's description of the pages. Check them against a real WebWork page.
 
+## Gradescope (through the companion extension)
+
+Why and how carefully: docs/adr/0004. Code: `server/ingest/gradescope.ts`, `shared/domain/gradescope-match.ts`, `extension/lib/gradescope.ts`, `lib/extension/gradescope-sync.ts`.
+
+1. The extension reads `/account`: the student's courses, with their terms. Signed out: it says so, or (when the student clicked Connect) opens Gradescope's sign-in in a tab and closes it once `/account` is readable.
+2. `POST /api/v1/gradescope/courses`: the server answers `read` (a course number the student is enrolled in, and a term that fits the semester) and `ask` (everything else). The student's answers are kept in `prefs.gradescopeCourses`: Gradescope course id → course number, or `null` for "don't import".
+3. The extension reads the `read` course pages: at most 12, one at a time, 1 s apart.
+4. `POST /api/v1/gradescope/import`: titles, dates and submitted or not, never grades. The matching is checked again. They become `source = gradescope` assignments (external id `gs:{course}:{assignment}`) on the student's own `gradescope` feed, which the server never polls. Assignments without a due date, or due outside the semester (plus 30 days for exams), are skipped. A course whose page couldn't be read keeps what it had.
+
+**One homework, several parts.** After each import, every Gradescope assignment looks for its Moodle homework: same course, same homework number ("HW 3 Q1", "תרגיל בית 3"), deadlines within 48 hours, the same dry/wet, and exactly one candidate. Attached parts are hidden from the lists and appear as `parts` on the Moodle item, whose deadline becomes the next unsubmitted part's. "Part of…" and "Separate" on the item page (`PUT /api/v1/assignments/{id}/part-of`) override the matching for good (`origin = manual`).
+
+**Status** (`ingest_apply_gradescope_status`, `status_source = auto_extension`): all parts in → Submitted; some → In progress with their share; none → undoes only what this sync set. It never lowers a status set by the student or by Moodle, and never touches Ignored.
+
+When it runs: when connecting, when the app opens and from the extension's own alarm (`gs-sync`), both at most every 6 hours, and from the sidebar's refresh button. Disconnecting deletes the feed, and `gradescope_items` with it.
+
+**Dev.** `WXT_GRADESCOPE_FIXTURE=1 npm run ext:build:dev` builds an extension that reads the fixture server's Gradescope (`dev/fixture-server/gradescope.ts`) instead of gradescope.com.
+
+The parsers follow an open-source client's description of the pages. Check them against real Gradescope pages.
+
 ## Local development
 
 No Docker here, so dev data lives in the shared Supabase project, tagged `@dev.cfpp.local`. Fixtures use **fake** course numbers (`99xxxx`, names prefixed `בדיקה:`) so they never touch real courses' shared assignments.

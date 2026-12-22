@@ -4,6 +4,8 @@ import { Loader2, Play, Puzzle, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GradescopeCoursePicker } from "@/components/connect/GradescopeCoursePicker";
+import { gradescopeError, useGradescopeConnect } from "@/components/connect/use-gradescope-connect";
 import { Button } from "@/components/ui/Button";
 import { qk, useActiveSemester, useCreateFeed, useFeeds, useMe, usePatchMe } from "@/lib/api-client/queries";
 import { EXTENSION_STORE_URL, ExtensionError, captureGrppLink } from "@/lib/extension/bridge";
@@ -37,13 +39,15 @@ function useStartOnce(when: boolean, fn: () => void) {
 /**
  * The "with the extension" path. Each step says what it will do; nothing opens until the
  * student clicks "Start connecting". Then, in order: Moodle (one sign-in) → WebWork (in the
- * background) → GR++ (sign in, then Settings → Auto-update). Each tab closes by itself and the
+ * background) → GR++ (sign in, then Settings → Auto-update) → Gradescope (in the background, or one
+ * sign-in; it has no by-hand version, so a failure only points to Settings). Each tab closes by itself and the
  * extension brings this tab back. Whatever doesn't connect here gets its manual step next (see steps.ts).
  */
 export function ExtensionStep() {
   const t = useTranslations("onboarding.extension");
   const to = useTranslations("onboarding");
   const tg = useTranslations("onboarding.grpp");
+  const tgs = useTranslations("plugins.gradescope");
   const router = useRouter();
   const qc = useQueryClient();
   const semester = useActiveSemester();
@@ -57,6 +61,7 @@ export function ExtensionStep() {
   const [moodle, setMoodle] = useState<Attempt>("idle");
   const [webworkRun, setWebwork] = useState<WebworkState>(null);
   const [grpp, setGrpp] = useState<Attempt>("idle");
+  const gradescope = useGradescopeConnect(semester);
   // Nothing opens until the student asks: the tabs then open one after another.
   const [started, setStarted] = useState(false);
 
@@ -64,6 +69,7 @@ export function ExtensionStep() {
   const moodleConnected = Boolean(moodleDone) || live("moodle_ws");
   const grppConnected = live("grpp");
   const grppSkipped = (me.data?.prefs.skippedOnboardingSteps ?? []).includes("grpp");
+  const gsSkipped = (me.data?.prefs.skippedOnboardingSteps ?? []).includes("gradescope");
   const ready = Boolean(ext.installed && semester && feeds.data && me.data);
 
   // Without Moodle there is nothing to read WebWork with: that counts as finished.
@@ -71,7 +77,11 @@ export function ExtensionStep() {
   const moodleFinished = moodleConnected || moodle === "failed";
   const webworkFinished = webwork !== null && webwork !== "running";
   const grppFinished = grppConnected || grppSkipped || grpp === "failed";
-  const allFinished = moodleFinished && webworkFinished && grppFinished;
+  const gsRun = gradescope.state;
+  const gsConnected = (gsRun !== null && gsRun !== "running" && gsRun.status === "ok") || (gsRun === null && live("gradescope"));
+  const gsError = gradescopeError(gsRun);
+  const gsFinished = gsConnected || (gsSkipped && gsRun !== "running") || gsError !== null;
+  const allFinished = moodleFinished && webworkFinished && grppFinished && gsFinished;
   const missing = [needs.moodle && moodleFinished ? t("summary.moodle") : null, needs.grpp && grppFinished ? t("summary.grpp") : null].filter(Boolean);
 
   // 2. WebWork: as soon as Moodle is connected; without Moodle there is nothing to read it with.
@@ -89,15 +99,23 @@ export function ExtensionStep() {
   };
   useStartOnce(started && ready && moodleConnected, () => void runWebwork());
 
+  // 4. Gradescope: last, so the courses from CheeseFork and Moodle are there to match with.
+  useStartOnce(started && ready && moodleFinished && webworkFinished && grppFinished && !gsSkipped && !live("gradescope"), () => void gradescope.run());
+
   const next = () => router.push(`/app/onboarding/${nextStep("extension", "with", needs)}`);
   const withoutIt = async () => {
     await patch.mutateAsync({ prefs: { onboardingPath: "without" } }).catch(() => undefined);
     router.push("/app/onboarding/moodle");
   };
-  const skipGrpp = async () => {
+  const skipStep = async (step: "grpp" | "gradescope") => {
     const skipped = new Set(me.data?.prefs.skippedOnboardingSteps ?? []);
-    skipped.add("grpp");
+    skipped.add(step);
     await patch.mutateAsync({ prefs: { skippedOnboardingSteps: [...skipped] } }).catch(() => undefined);
+  };
+  const skipGrpp = () => skipStep("grpp");
+  const skipGradescope = () => {
+    gradescope.cancel();
+    void skipStep("gradescope");
   };
 
   const tm = useTranslations("onboarding.moodle.status");
@@ -124,6 +142,9 @@ export function ExtensionStep() {
         : grpp === "failed"
           ? "failed"
           : "active";
+
+  const gsState: TaskState = gsConnected ? "done" : gsRun === "running" ? "active" : gsSkipped ? "skipped" : gsError ? "failed" : "pending";
+  const gsAsk = gsRun !== null && gsRun !== "running" && gsRun.status === "ok" ? gsRun.ask.filter((a) => !a.otherTerm) : [];
 
   return (
     <OnboardingFrame
@@ -196,7 +217,6 @@ export function ExtensionStep() {
         />
 
         <TaskRow
-          last
           state={grppState}
           title={t("grppTitle")}
           status={
@@ -223,6 +243,50 @@ export function ExtensionStep() {
             ) : undefined
           }
         />
+
+        <TaskRow
+          last
+          state={gsState}
+          title="Gradescope"
+          status={
+            gsState === "done"
+              ? gsRun !== null && gsRun !== "running" && gsRun.status === "ok" && gsRun.courses > 0
+                ? t("gradescope.ok", { assignments: gsRun.assignments, courses: gsRun.courses })
+                : t("gradescope.connected")
+              : gsState === "active"
+                ? t("gradescope.running")
+                : gsState === "skipped"
+                  ? t("gradescope.skipped")
+                  : gsState === "failed"
+                    ? `${tgs(`error.${gsError ?? "failed"}`)} ${t("gradescope.later")}`
+                    : t("plan.gradescope")
+          }
+          extra={
+            gsState === "done" ? undefined : (
+              <span className="flex flex-wrap items-center gap-3">
+                {gsState === "failed" && (
+                  <button type="button" onClick={() => void gradescope.run()} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                    <RotateCcw className="size-3.5" aria-hidden />
+                    {t("webwork.retry")}
+                  </button>
+                )}
+                {gsState !== "skipped" && gsState !== "failed" && (
+                  <button type="button" onClick={skipGradescope} className="text-meta text-muted underline">
+                    {t("gradescope.notMine")}
+                  </button>
+                )}
+              </span>
+            )
+          }
+          details={
+            gsState === "done" && gsAsk.length > 0 && semester ? (
+              <div className="grid gap-3">
+                <p className="text-meta">{tgs("match.body")}</p>
+                <GradescopeCoursePicker courses={gsAsk} semester={semester} onSaved={() => void gradescope.run()} />
+              </div>
+            ) : undefined
+          }
+        />
       </TaskList>
 
       {!started && (
@@ -237,7 +301,7 @@ export function ExtensionStep() {
 
       {allFinished && (
         <p className="mt-6 rounded-tile bg-paper p-3 text-meta" role="status">
-          {missing.length ? t("summary.next", { items: missing.join(", ") }) : t("summary.all")}
+          {missing.length ? t("summary.next", { items: missing.join(", ") }) : t(gsError && !gsConnected ? "summary.gradescopeLater" : "summary.all")}
         </p>
       )}
     </OnboardingFrame>

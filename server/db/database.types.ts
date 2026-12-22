@@ -725,6 +725,66 @@ export type Database = {
           },
         ]
       }
+      gradescope_items: {
+        Row: {
+          assignment_id: string
+          base_id: string | null
+          feed_id: string
+          origin: string
+          seen_at: string
+          submitted: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          base_id?: string | null
+          feed_id: string
+          origin?: string
+          seen_at?: string
+          submitted?: boolean
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          base_id?: string | null
+          feed_id?: string
+          origin?: string
+          seen_at?: string
+          submitted?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gradescope_items_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gradescope_items_base_id_fkey"
+            columns: ["base_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gradescope_items_feed_id_fkey"
+            columns: ["feed_id"]
+            isOneToOne: false
+            referencedRelation: "feeds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gradescope_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ics_out_tokens: {
         Row: {
           created_at: string
@@ -1637,6 +1697,10 @@ export type Database = {
         Args: { p_feed_id: string; p_items: Json }
         Returns: Json
       }
+      ingest_apply_gradescope_status: {
+        Args: { p_feed_id: string; p_items: Json }
+        Returns: Json
+      }
       ingest_apply_grpp_status: {
         Args: { p_feed_id: string; p_pending: string[]; p_submitted: string[] }
         Returns: Json
@@ -1670,7 +1734,7 @@ export type Database = {
       }
     }
     Enums: {
-      assignment_source: "moodle" | "grpp" | "webwork" | "manual"
+      assignment_source: "moodle" | "grpp" | "webwork" | "manual" | "gradescope"
       assignment_status:
         | "not_started"
         | "stuck"
@@ -1685,6 +1749,7 @@ export type Database = {
         | "ics"
         | "extension"
         | "moodle_ws"
+        | "gradescope"
       feed_status: "ok" | "degraded" | "broken" | "expired" | "disabled"
       insight_tag: "tip" | "pitfall" | "resource" | "clarification" | "errata"
       user_role: "user" | "verified" | "moderator" | "admin"
@@ -1815,7 +1880,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      assignment_source: ["moodle", "grpp", "webwork", "manual"],
+      assignment_source: ["moodle", "grpp", "webwork", "manual", "gradescope"],
       assignment_status: [
         "not_started",
         "stuck",
@@ -1831,6 +1896,7 @@ export const Constants = {
         "ics",
         "extension",
         "moodle_ws",
+        "gradescope",
       ],
       feed_status: ["ok", "degraded", "broken", "expired", "disabled"],
       insight_tag: ["tip", "pitfall", "resource", "clarification", "errata"],

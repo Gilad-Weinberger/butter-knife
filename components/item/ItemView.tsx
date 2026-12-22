@@ -10,8 +10,9 @@ import { describeDue, formatDateTime } from "@/lib/format";
 import { announce } from "@/lib/stores/toast";
 import type { ItemDetail } from "@/shared/contracts/planning";
 import { itemIcon } from "@/shared/domain/item-icon";
-import { itemLink } from "@/shared/domain/item-link";
+import { isNamedSite, primaryLink } from "@/shared/domain/item-link";
 import { isOpen } from "@/shared/domain/status";
+import { GradescopePartOf, GradescopeParts } from "./GradescopeSection";
 import { EstimateControl, StatusControl } from "./ItemControls";
 import { SuggestedSlots } from "./SuggestedSlots";
 
@@ -48,6 +49,12 @@ export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: stri
         <TitleBlock item={item} mode={mode} />
         {item.removed && item.kind === "assignment" && <RemovedBanner item={item} />}
         <Properties item={item} />
+        {item.parts.length > 0 && (
+          <Section id="parts" title={t("source.gradescope")}>
+            <GradescopeParts item={item} />
+          </Section>
+        )}
+        {item.source === "gradescope" && !item.removed && <GradescopePartOf item={item} />}
         {item.descriptionHtml && (
           <Section id="desc" title={t("description")}>
             <Description html={item.descriptionHtml} />
@@ -90,8 +97,8 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
       </span>
       <span className="shrink-0 rounded-pill bg-paper px-2.5 py-1 text-meta text-muted">{t(`source.${item.source}`)}</span>
       <span className="ms-auto flex gap-0.5">
-        {itemLink(item) && (
-          <a href={itemLink(item)!} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={openLabel(t, item)} title={openLabel(t, item)}>
+        {primaryLink(item) && (
+          <a href={primaryLink(item)!.url} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={openLabel(t, item)} title={openLabel(t, item)}>
             <ExternalLink className="size-4" />
           </a>
         )}
@@ -112,7 +119,8 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
 
 /** "Open in Moodle / grades.cs / WeBWorK", or a plain "Open link" for other sources. */
 function openLabel(t: ReturnType<typeof useTranslations<"item">>, item: ItemDetail): string {
-  return item.source === "moodle" || item.source === "webwork" ? t("openSource", { site: t(`source.${item.source}`) }) : t("openLink");
+  const site = primaryLink(item)?.site ?? "";
+  return isNamedSite(site) ? t("openSource", { site: t(`source.${site}`) }) : t("openLink");
 }
 
 function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" }) {
@@ -124,10 +132,10 @@ function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" })
         {itemIcon(item.id, item.course?.number)}
       </span>
       <h1 className={`min-w-0 font-display font-black ${mode === "page" ? "text-display" : "text-title"}`} dir="auto">
-        {itemLink(item) ? (
+        {primaryLink(item) ? (
           // The title opens the assignment's own page (Moodle, grades.cs or WeBWorK) in a new tab.
           <a
-            href={itemLink(item)!}
+            href={primaryLink(item)!.url}
             target="_blank"
             rel="noopener noreferrer"
             title={openLabel(t, item)}

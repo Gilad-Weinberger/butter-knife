@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { defineConfig } from "wxt";
 import { FIXTURE_ORIGIN, MANIFEST_KEY, appOrigins, toMatchPattern } from "./lib/config";
+import { GRADESCOPE_ORIGIN } from "./lib/gradescope";
 
 /**
  * Cheesefork++ companion extension (docs/adr/0004). Three builds:
@@ -40,11 +41,11 @@ export default defineConfig({
     const moodleHosts = ["https://*.technion.ac.il/*", ...(dev ? [toMatchPattern(FIXTURE_ORIGIN)] : [])];
     return {
       name: "Cheesefork++",
-      description: "Connects Moodle to Cheesefork++ for you, so you never copy a link by hand.",
+      description: "Connects Moodle, WeBWorK, grades.cs and Gradescope to Cheesefork++ for you, so you never copy a link by hand.",
       ...(store ? {} : { key: MANIFEST_KEY }),
       permissions: ["webRequest", "storage", "alarms"],
-      // Moodle/WebWork for the walk, and the app itself for the background WebWork sync.
-      host_permissions: [...new Set([...moodleHosts, ...origins.map(toMatchPattern)])],
+      // Moodle/WebWork for the walk, the student's own Gradescope pages, and the app itself for the background WebWork sync.
+      host_permissions: [...new Set([...moodleHosts, toMatchPattern(GRADESCOPE_ORIGIN), ...origins.map(toMatchPattern)])],
       externally_connectable: { matches: [...new Set(origins.map(toMatchPattern))] },
     };
   },
@@ -61,6 +62,7 @@ export default defineConfig({
     define: {
       __CFPP_ORIGINS__: JSON.stringify(settings(env.mode).origins),
       __CFPP_ALLOW_FIXTURE__: JSON.stringify(env.mode === "development"),
+      __CFPP_GRADESCOPE_FIXTURE__: JSON.stringify(env.mode === "development" && envFor(env.mode, "WXT_GRADESCOPE_FIXTURE") === "1" ? FIXTURE_ORIGIN : ""),
     },
   }),
 });

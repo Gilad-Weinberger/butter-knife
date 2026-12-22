@@ -6,7 +6,7 @@ const set = { name: "HW1", opensLocal: null, dueLocal: "2026-12-22T23:59", progr
 describe("parseConfig", () => {
   const allowed = new Set(["http://localhost:3000"]);
   it("keeps a valid semester from an allowed origin", () => {
-    expect(parseConfig({ semester: "202601", origin: "http://localhost:3000" }, allowed)).toEqual({ semester: "202601", origin: "http://localhost:3000" });
+    expect(parseConfig({ semester: "202601", origin: "http://localhost:3000" }, allowed)).toEqual({ semester: "202601", origin: "http://localhost:3000", gradescope: false });
   });
   it("drops bad semesters, other origins and junk", () => {
     expect(parseConfig({ semester: "2026", origin: "http://localhost:3000" }, allowed)).toBeNull();

@@ -1,5 +1,5 @@
 "use client";
-import { CalendarDays, CodeXml, GraduationCap, Sigma, type LucideIcon } from "lucide-react";
+import { CalendarDays, CodeXml, GraduationCap, PencilLine, Sigma, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Feed } from "@/shared/contracts/feeds";
 import type { PluginId, PluginState } from "@/shared/domain/plugins";
@@ -10,6 +10,7 @@ const ICONS: Record<PluginId, { icon: LucideIcon; tint: string }> = {
   cheesefork: { icon: CalendarDays, tint: "bg-sky text-sky-ink" },
   grpp: { icon: CodeXml, tint: "bg-(--status-stuck-bg) text-(--status-stuck-ink)" },
   webwork: { icon: Sigma, tint: "bg-(--status-final-bg) text-(--status-final-ink)" },
+  gradescope: { icon: PencilLine, tint: "bg-accent-soft text-accent-ink" },
 };
 
 export function PluginIcon({ id, large = false }: { id: PluginId; large?: boolean }) {

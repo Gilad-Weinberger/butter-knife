@@ -138,6 +138,24 @@ Response `data`:
             ]
           }
         },
+        "gradescopeCourses": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -284,6 +302,24 @@ Body:
             ]
           }
         },
+        "gradescopeCourses": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -425,6 +461,24 @@ Response `data`:
             "type": "string",
             "enum": [
               "webwork"
+            ]
+          }
+        },
+        "gradescopeCourses": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{6}$"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -596,6 +650,8 @@ Response `data`:
 | POST | `/api/v1/moodle-status/finish` | Submitted tracking: connect from the pasted sign-in link; keeps only the token (Vault) and sets up the Moodle calendar if missing |
 | GET | `/api/v1/webwork/tools` | WebWork via the companion extension: the LTI activities in the student's Moodle courses (read with their Moodle token), for the extension to open |
 | POST | `/api/v1/webwork/import` | WebWork via the companion extension: the sets the extension read, stored as assignments on the student's `extension` feed |
+| POST | `/api/v1/gradescope/courses` | Gradescope via the companion extension: the student's course list, answered with the courses to read and the ones they must match |
+| POST | `/api/v1/gradescope/import` | Gradescope via the companion extension: titles, dates and submitted or not, stored on the student's `gradescope` feed |
 
 ### GET `/api/v1/feeds`
 
@@ -623,7 +679,8 @@ Response `data`:
           "cheesefork",
           "ics",
           "extension",
-          "moodle_ws"
+          "moodle_ws",
+          "gradescope"
         ]
       },
       "semester": {
@@ -846,7 +903,8 @@ Response `data`:
             "cheesefork",
             "ics",
             "extension",
-            "moodle_ws"
+            "moodle_ws",
+            "gradescope"
           ]
         },
         "semester": {
@@ -961,7 +1019,8 @@ Response `data`:
         "cheesefork",
         "ics",
         "extension",
-        "moodle_ws"
+        "moodle_ws",
+        "gradescope"
       ]
     },
     "semester": {
@@ -1126,7 +1185,8 @@ Response `data`:
             "cheesefork",
             "ics",
             "extension",
-            "moodle_ws"
+            "moodle_ws",
+            "gradescope"
           ]
         },
         "semester": {
@@ -1423,6 +1483,276 @@ Response `data`:
 }
 ```
 
+### POST `/api/v1/gradescope/courses`
+
+Gradescope via the companion extension: the student's course list, answered with the courses to read and the ones they must match.
+
+`connect: true` creates the connection; otherwise `connected: false` until it exists. At most 12 courses to read. Rate limit 20 / 10 min.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "semester": {
+      "type": "string",
+      "pattern": "^\\d{4}0[1-3]$"
+    },
+    "connect": {
+      "type": "boolean"
+    },
+    "courses": {
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "shortName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "fullName": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "fullName",
+          "term"
+        ]
+      }
+    }
+  },
+  "required": [
+    "semester",
+    "courses"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "connected": {
+      "type": "boolean"
+    },
+    "read": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "courseNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "courseNumber"
+        ]
+      }
+    },
+    "ask": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "term": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "otherTerm": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "term",
+          "otherTerm"
+        ]
+      }
+    }
+  },
+  "required": [
+    "connected",
+    "read",
+    "ask"
+  ]
+}
+```
+
+### POST `/api/v1/gradescope/import`
+
+Gradescope via the companion extension: titles, dates and submitted or not, stored on the student's `gradescope` feed.
+
+No grades. The course matching is checked again on the server. Rate limit 20 / 10 min.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "semester": {
+      "type": "string",
+      "pattern": "^\\d{4}0[1-3]$"
+    },
+    "courses": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\d{1,12}$"
+          },
+          "shortName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "fullName": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "term": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignments": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^\\d{1,12}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                },
+                "opensAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "submitted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "opensAt",
+                "dueAt",
+                "submitted"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "fullName",
+          "term",
+          "assignments"
+        ]
+      }
+    }
+  },
+  "required": [
+    "semester",
+    "courses"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "assignments": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "courses": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "assignments",
+    "courses"
+  ]
+}
+```
+
 ## Courses
 
 | Method | Path | What |
@@ -1632,7 +1962,8 @@ Response `data`:
           "enum": [
             "moodle",
             "webwork",
-            "grpp"
+            "grpp",
+            "gradescope"
           ]
         }
       },
@@ -1643,7 +1974,8 @@ Response `data`:
           "enum": [
             "moodle",
             "webwork",
-            "grpp"
+            "grpp",
+            "gradescope"
           ]
         }
       }
@@ -1703,14 +2035,15 @@ Body:
             ]
           },
           "mutedSources": {
-            "maxItems": 3,
+            "maxItems": 4,
             "type": "array",
             "items": {
               "type": "string",
               "enum": [
                 "moodle",
                 "webwork",
-                "grpp"
+                "grpp",
+                "gradescope"
               ]
             }
           }
@@ -1820,7 +2153,8 @@ Response `data`:
           "enum": [
             "moodle",
             "webwork",
-            "grpp"
+            "grpp",
+            "gradescope"
           ]
         }
       },
@@ -1831,7 +2165,8 @@ Response `data`:
           "enum": [
             "moodle",
             "webwork",
-            "grpp"
+            "grpp",
+            "gradescope"
           ]
         }
       }
@@ -1861,6 +2196,7 @@ Response `data`:
 | PUT | `/api/v1/assignments/{id}/notes` | Save my notes |
 | GET | `/api/v1/assignments/{id}/suggested-slots` | The 3 nearest free slots before the deadline |
 | POST | `/api/v1/assignments/{id}/keep-as-task` | Copy a removed assignment into a personal task, with notes |
+| PUT | `/api/v1/assignments/{id}/part-of` | Attach my Gradescope assignment to a Moodle one of the same course, or separate it (`null`) |
 | POST | `/api/v1/tasks` | Create a personal task |
 | PATCH | `/api/v1/tasks/{id}` | Rename or re-date a task |
 | DELETE | `/api/v1/tasks/{id}` | Delete a task |
@@ -1966,6 +2302,7 @@ Response `data`:
               "moodle",
               "grpp",
               "webwork",
+              "gradescope",
               "manual",
               "task"
             ]
@@ -2055,6 +2392,41 @@ Response `data`:
               "number",
               "null"
             ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "submitted": {
+                  "type": "boolean"
+                },
+                "dueAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "url",
+                "submitted",
+                "dueAt"
+              ]
+            }
           }
         },
         "required": [
@@ -2077,7 +2449,8 @@ Response `data`:
           "movedAt",
           "removed",
           "plannedMinutes",
-          "estimateHours"
+          "estimateHours",
+          "parts"
         ]
       }
     },
@@ -2355,6 +2728,7 @@ Response `data`:
         "moodle",
         "grpp",
         "webwork",
+        "gradescope",
         "manual",
         "task"
       ]
@@ -2444,6 +2818,41 @@ Response `data`:
         "number",
         "null"
       ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "submitted",
+          "dueAt"
+        ]
+      }
     },
     "descriptionHtml": {
       "type": [
@@ -2567,6 +2976,30 @@ Response `data`:
           "type": "null"
         }
       ]
+    },
+    "partOf": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -2590,12 +3023,14 @@ Response `data`:
     "removed",
     "plannedMinutes",
     "estimateHours",
+    "parts",
     "descriptionHtml",
     "versions",
     "blocks",
     "notesVersion",
     "suggestedSessionMinutes",
-    "pulse"
+    "pulse",
+    "partOf"
   ]
 }
 ```
@@ -2932,6 +3367,7 @@ Response `data`:
         "moodle",
         "grpp",
         "webwork",
+        "gradescope",
         "manual",
         "task"
       ]
@@ -3021,6 +3457,41 @@ Response `data`:
         "number",
         "null"
       ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "submitted",
+          "dueAt"
+        ]
+      }
     }
   },
   "required": [
@@ -3043,7 +3514,417 @@ Response `data`:
     "movedAt",
     "removed",
     "plannedMinutes",
-    "estimateHours"
+    "estimateHours",
+    "parts"
+  ]
+}
+```
+
+### PUT `/api/v1/assignments/{id}/part-of`
+
+Attach my Gradescope assignment to a Moodle one of the same course, or separate it (`null`).
+
+Later syncs keep the choice. Answers with the Moodle assignment, or the separated one.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "baseId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "baseId"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "assignment",
+        "task"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "course": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "number": {
+              "type": "string"
+            },
+            "nameHe": {
+              "type": "string"
+            },
+            "nameEn": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "colorIndex": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "id",
+            "number",
+            "nameHe",
+            "nameEn",
+            "colorIndex"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "moodle",
+        "grpp",
+        "webwork",
+        "gradescope",
+        "manual",
+        "task"
+      ]
+    },
+    "dueAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "canonicalDueAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "extended": {
+      "type": "boolean"
+    },
+    "opensAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "not_started",
+        "stuck",
+        "in_progress",
+        "final_touches",
+        "submitted",
+        "ignored"
+      ]
+    },
+    "progress": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "progressSynced": {
+      "type": "boolean"
+    },
+    "successRate": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "isNew": {
+      "type": "boolean"
+    },
+    "movedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "removed": {
+      "type": "boolean"
+    },
+    "plannedMinutes": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "estimateHours": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "submitted",
+          "dueAt"
+        ]
+      }
+    },
+    "descriptionHtml": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "oldValue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newValue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detectedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "oldValue",
+          "newValue",
+          "detectedAt"
+        ]
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "assignmentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taskId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startsAt": {
+            "type": "string"
+          },
+          "endsAt": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "assignmentId",
+          "taskId",
+          "startsAt",
+          "endsAt",
+          "note",
+          "done"
+        ]
+      }
+    },
+    "notesVersion": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "suggestedSessionMinutes": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "pulse": {
+      "anyOf": [
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "partOf": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "id",
+    "title",
+    "course",
+    "source",
+    "dueAt",
+    "canonicalDueAt",
+    "extended",
+    "opensAt",
+    "url",
+    "status",
+    "progress",
+    "progressSynced",
+    "successRate",
+    "version",
+    "isNew",
+    "movedAt",
+    "removed",
+    "plannedMinutes",
+    "estimateHours",
+    "parts",
+    "descriptionHtml",
+    "versions",
+    "blocks",
+    "notesVersion",
+    "suggestedSessionMinutes",
+    "pulse",
+    "partOf"
   ]
 }
 ```
@@ -3179,6 +4060,7 @@ Response `data`:
         "moodle",
         "grpp",
         "webwork",
+        "gradescope",
         "manual",
         "task"
       ]
@@ -3268,6 +4150,41 @@ Response `data`:
         "number",
         "null"
       ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "submitted",
+          "dueAt"
+        ]
+      }
     }
   },
   "required": [
@@ -3290,7 +4207,8 @@ Response `data`:
     "movedAt",
     "removed",
     "plannedMinutes",
-    "estimateHours"
+    "estimateHours",
+    "parts"
   ]
 }
 ```
@@ -3421,6 +4339,7 @@ Response `data`:
         "moodle",
         "grpp",
         "webwork",
+        "gradescope",
         "manual",
         "task"
       ]
@@ -3510,6 +4429,41 @@ Response `data`:
         "number",
         "null"
       ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "submitted",
+          "dueAt"
+        ]
+      }
     }
   },
   "required": [
@@ -3532,7 +4486,8 @@ Response `data`:
     "movedAt",
     "removed",
     "plannedMinutes",
-    "estimateHours"
+    "estimateHours",
+    "parts"
   ]
 }
 ```
@@ -3618,6 +4573,7 @@ Response `data`:
         "moodle",
         "grpp",
         "webwork",
+        "gradescope",
         "manual",
         "task"
       ]
@@ -3707,6 +4663,41 @@ Response `data`:
         "number",
         "null"
       ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submitted": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "submitted",
+          "dueAt"
+        ]
+      }
     },
     "descriptionHtml": {
       "type": [
@@ -3830,6 +4821,30 @@ Response `data`:
           "type": "null"
         }
       ]
+    },
+    "partOf": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -3853,12 +4868,14 @@ Response `data`:
     "removed",
     "plannedMinutes",
     "estimateHours",
+    "parts",
     "descriptionHtml",
     "versions",
     "blocks",
     "notesVersion",
     "suggestedSessionMinutes",
-    "pulse"
+    "pulse",
+    "partOf"
   ]
 }
 ```

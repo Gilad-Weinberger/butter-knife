@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { invalidatePlanning } from "@/lib/api-client/queries";
 import { sendSyncConfig } from "@/lib/extension/bridge";
+import { useGradescopeReady } from "@/lib/extension/use-gradescope-ready";
 import { useWebworkReady } from "@/lib/extension/use-webwork-ready";
 import { WEBWORK_SYNC_KEY, syncWebwork } from "@/lib/extension/webwork-sync";
 
@@ -26,15 +27,17 @@ function lastSync(): number {
  */
 export function WebworkAutoSync() {
   const { ready, installed, semester } = useWebworkReady();
+  const gradescope = useGradescopeReady();
   const qc = useQueryClient();
   const ran = useRef(false);
   const configured = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!installed || !semester || configured.current === semester) return;
-    configured.current = semester;
-    void sendSyncConfig(semester);
-  }, [installed, semester]);
+    const config = `${semester}:${gradescope.connected}`;
+    if (!installed || !semester || !gradescope.loaded || configured.current === config) return;
+    configured.current = config;
+    void sendSyncConfig(semester, gradescope.connected);
+  }, [installed, semester, gradescope.connected, gradescope.loaded]);
 
   useEffect(() => {
     if (ran.current || !ready || !semester) return;

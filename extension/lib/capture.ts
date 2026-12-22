@@ -9,6 +9,7 @@
  * other sign-in is refused there.
  */
 import { FIXTURE_ORIGIN } from "./config";
+import { parseCourseIds } from "./gradescope";
 
 /** Below the server's 10-minute attempt lifetime, so a captured link is always still usable. */
 export const ATTEMPT_TTL_MS = 9 * 60 * 1000;
@@ -112,7 +113,9 @@ export type Request =
   | { type: "capture.start"; launchUrl: string }
   | { type: "grpp.start" }
   | { type: "webwork.start"; tools: unknown }
-  | { type: "config.set"; semester: string }
+  | { type: "gradescope.list"; signIn: boolean }
+  | { type: "gradescope.read"; courses: string[] }
+  | { type: "config.set"; semester: string; gradescope: boolean }
   | { type: "capture.poll"; attemptId: string }
   | { type: "capture.cancel"; attemptId: string };
 
@@ -137,9 +140,15 @@ export function parseRequest(msg: unknown): Request | null {
       return { type: "grpp.start" };
     case "webwork.start":
       return Array.isArray(m.tools) ? { type: "webwork.start", tools: m.tools } : null;
+    case "gradescope.list":
+      return { type: "gradescope.list", signIn: m.signIn === true };
+    case "gradescope.read": {
+      const courses = parseCourseIds(m.courses);
+      return courses ? { type: "gradescope.read", courses } : null;
+    }
     case "config.set":
       // The app's SEMESTER_CODE_RE (shared/domain/semester.ts), e.g. "202601".
-      return typeof m.semester === "string" && /^\d{4}0[1-3]$/.test(m.semester) ? { type: "config.set", semester: m.semester } : null;
+      return typeof m.semester === "string" && /^\d{4}0[1-3]$/.test(m.semester) ? { type: "config.set", semester: m.semester, gradescope: m.gradescope === true } : null;
     case "capture.poll":
     case "capture.cancel":
       return typeof m.attemptId === "string" && /^[0-9a-f-]{36}$/.test(m.attemptId) ? { type: m.type, attemptId: m.attemptId } : null;

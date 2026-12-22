@@ -241,18 +241,18 @@
       "unsupported": "התוסף עובד ב-Chrome או ב-Edge במחשב. כאן אפשר להתחבר בלעדיו.",
       "with": {
         "title": "עם התוסף לכרום של ⁦Cheesefork++⁩",
-        "body": "מוסיפים את התוסף ל-Chrome ומתחברים פעם אחת למודל ופעם אחת ל-grades.cs. הוא מחבר בשבילך את מודל (דדליינים ומה שכבר הוגש), WebWork ו-grades.cs, בלי להעתיק כלום.",
+        "body": "מוסיפים את התוסף ל-Chrome ומתחברים פעם אחת לכל אתר. הוא מחבר בשבילך את מודל (דדליינים ומה שכבר הוגש), WebWork, ‏grades.cs ו-Gradescope, בלי להעתיק כלום.",
         "data": "אנחנו שומרים מפתח גישה מוצפן למודל. התוסף עצמו לא שומר כלום."
       },
       "without": {
         "title": "בלי התוסף לכרום",
-        "body": "מעתיקים ידנית את קישור לוח השנה של מודל, או קישור התחברות. נלווה כל לחיצה.",
+        "body": "מעתיקים ידנית את קישור לוח השנה של מודל, או קישור התחברות. נלווה כל לחיצה. ל-Gradescope צריך את התוסף.",
         "data": "אנחנו שומרים את הקישור או מפתח הגישה, מוצפנים."
       }
     },
     "extension": {
       "title": "הוספת התוסף לכרום",
-      "sub": "התוסף מחבר בשבילך את מודל, WebWork ו-grades.cs. מוסיפים אותו, ומתחילים כשנוח לך.",
+      "sub": "התוסף מחבר בשבילך את מודל, WebWork, ‏grades.cs ו-Gradescope. מוסיפים אותו, ומתחילים כשנוח לך.",
       "installTitle": "הוספת התוסף לכרום של ⁦Cheesefork++⁩",
       "installBody": "זה נפתח בלשונית חדשה. אחרי ההוספה חוזרים לכאן: הדף מזהה את זה לבד.",
       "get": "להורדת התוסף",
@@ -283,7 +283,8 @@
       "plan": {
         "moodle": "תיפתח לשונית של מודל. מתחברים, והיא נסגרת לבד ומחזירה אותך לכאן.",
         "webwork": "נקרא ברקע, בלי לשונית, אחרי שמודל מחובר.",
-        "grpp": "תיפתח לשונית של grades.cs. מתחברים ונכנסים להגדרות ← עדכון אוטומטי, והיא נסגרת לבד ומחזירה אותך לכאן."
+        "grpp": "תיפתח לשונית של grades.cs. מתחברים ונכנסים להגדרות ← עדכון אוטומטי, והיא נסגרת לבד ומחזירה אותך לכאן.",
+        "gradescope": "נקרא ברקע. אם צריך להתחבר, תיפתח לשונית: מתחברים, והיא נסגרת לבד."
       },
       "startNote": "הלשוניות נפתחות אחת אחרי השנייה, רק אחרי הלחיצה. כל אחת נסגרת לבד כשמסיימים.",
       "start": "להתחיל לחבר",
@@ -299,7 +300,16 @@
         "moodle": "מודל",
         "grpp": "grades.cs",
         "next": "בשלב הבא נחבר ידנית את מה שלא הצליח כאן: {items}.",
-        "all": "הכל מוכן. כל מה שהתוסף יכול לחבר מחובר."
+        "all": "הכל מוכן. כל מה שהתוסף יכול לחבר מחובר.",
+        "gradescopeLater": "הכל מוכן חוץ מ-Gradescope. אפשר להמשיך."
+      },
+      "gradescope": {
+        "running": "קוראים את Gradescope. אם נפתחה לשונית חדשה, מתחברים בה והיא נסגרת לבד.",
+        "ok": "{assignments, plural, =0 {מחובר. עוד אין תרגילים} one {תרגיל אחד} other {# תרגילים}} {courses, plural, one {מקורס אחד} other {מ-# קורסים}}.",
+        "connected": "Gradescope מחובר.",
+        "skipped": "דילגת. אפשר לחבר את Gradescope אחר כך בהגדרות.",
+        "later": "אפשר לחבר אותו אחר כך בהגדרות.",
+        "notMine": "אני לא משתמש/ת ב-Gradescope"
       }
     },
     "grpp": {
@@ -358,7 +368,8 @@
     "feedSource": {
       "moodle": "מודל",
       "grpp": "grades.cs",
-      "webwork": "WeBWorK"
+      "webwork": "WeBWorK",
+      "gradescope": "Gradescope"
     }
   },
   "status": {
@@ -397,7 +408,7 @@
     "feedBroken": "אחד התוספים הפסיק לעבוד.",
     "feedDegraded": "יש בעיה באחד התוספים.",
     "fixFeed": "לתיקון",
-    "refreshSources": "רענון WeBWorK ו-grades.cs",
+    "refreshSources": "רענון WeBWorK, ‏grades.cs ו-Gradescope",
     "refreshFailed": "הרענון לא הצליח. נסו שוב בעוד רגע.",
     "refreshRateLimited": "יותר מדי רענונים. נסו שוב בעוד כמה דקות.",
     "filterCount": "{label}: {count, plural, =0 {אין} one {פריט אחד} two {שני פריטים} other {# פריטים}}",
@@ -434,12 +445,16 @@
     "source": {
       "moodle": "Moodle",
       "grpp": "grades.cs",
-      "webwork": "WeBWork"
+      "webwork": "WeBWork",
+      "gradescope": "Gradescope"
     },
     "syncedFromWebwork": "מסונכרן מ-WeBWorK",
     "successRate": "ציון: {pct}%",
     "ignore": "התעלמות",
-    "restore": "שחזור"
+    "restore": "שחזור",
+    "parts": "Gradescope {done}/{total}",
+    "partSubmitted": "הוגש",
+    "partOpen": "לא הוגש"
   },
   "calendar": {
     "label": "יומן",
@@ -478,7 +493,8 @@
       "grpp": "grades.cs",
       "webwork": "WeBWorK",
       "manual": "ידני",
-      "task": "משימה אישית"
+      "task": "משימה אישית",
+      "gradescope": "Gradescope"
     },
     "change": {
       "due_at": "הדדליין השתנה",
@@ -520,7 +536,18 @@
     "showMore": "הצגת עוד",
     "showLess": "הצגת פחות",
     "history": "{count, plural, one {היסטוריה (שינוי אחד)} other {היסטוריה (# שינויים)}}",
-    "ignoredHint": "בהתעלמות: מוסתר מהיומן ומהפוקוס."
+    "ignoredHint": "בהתעלמות: מוסתר מהיומן ומהפוקוס.",
+    "gradescope": {
+      "submitted": "הוגש",
+      "notSubmitted": "לא הוגש",
+      "separate": "להפריד",
+      "separateOne": "להפריד את {title}",
+      "moodleDue": "במודל מופיע דדליין אחר: {when}.",
+      "partOf": "חלק מ-{title}",
+      "pick": "זה חלק מתרגיל במודל?",
+      "standalone": "לא, זה תרגיל בפני עצמו",
+      "failed": "השמירה נכשלה. אפשר לנסות שוב."
+    }
   },
   "notes": {
     "label": "ההערות שלי",
@@ -599,7 +626,8 @@
       "ics": "יומן (ICS)",
       "grpp": "grades.cs",
       "moodle_ws": "Moodle (מעקב הגשות)",
-      "extension": "WeBWorK (דרך התוסף לכרום)"
+      "extension": "WeBWorK (דרך התוסף לכרום)",
+      "gradescope": "Gradescope (דרך התוסף לכרום)"
     },
     "feedStatus": {
       "ok": "תקין",
@@ -668,7 +696,7 @@
     "extension": {
       "title": "התוסף לכרום",
       "installed": "מותקן (גרסה {version}). הוא מחבר תוספים בשבילך.",
-      "missing": "מחבר את מודל, WeBWorK ו-grades.cs בלי להעתיק כלום.",
+      "missing": "מחבר את מודל, WeBWorK, ‏grades.cs ו-Gradescope בלי להעתיק כלום.",
       "unsupported": "עובד ב-Chrome או ב-Edge במחשב.",
       "get": "להורדת התוסף לכרום"
     },
@@ -715,6 +743,42 @@
       "openMoodle": "לתוסף של Moodle",
       "start": "חיבור WeBWorK",
       "notReady": "כדי לעדכן, פותחים את ⁦Cheesefork++⁩ בדפדפן שמותקן בו התוסף לכרום, כשמעקב ההגשות של מודל פעיל."
+    },
+    "gradescope": {
+      "name": "Gradescope",
+      "short": "תרגילים שמגישים ב-Gradescope",
+      "about": "תרגילים מהקורסים שלך ב-Gradescope, שהתוסף לכרום קורא.",
+      "f1": "מכניס ליומן את הדדליינים מ-Gradescope, עם קישור ישיר לכל תרגיל.",
+      "f2": "מסמן מה כבר הוגש. תרגיל שמופיע גם במודל הופך לכרטיס אחד.",
+      "data": "התוסף לכרום קורא את Gradescope בדפדפן שלך ושולח אלינו רק את שמות הקורסים, שמות התרגילים, התאריכים והאם הוגשו. הסיסמה והציונים לא מגיעים אלינו.",
+      "needExtension": "התוסף לכרום של ⁦Cheesefork++⁩",
+      "needDesktop": "הוא עובד ב-Chrome או ב-Edge במחשב.",
+      "signInNote": "אם צריך להתחבר, Gradescope ייפתח בלשונית חדשה. מתחברים כרגיל, והיא נסגרת לבד.",
+      "start": "חיבור Gradescope",
+      "running": "קוראים את Gradescope…",
+      "cancel": "ביטול",
+      "notReady": "כדי לעדכן, פותחים את ⁦Cheesefork++⁩ בדפדפן שמותקן בו התוסף לכרום.",
+      "signedOut": "צריך להתחבר ל-Gradescope בדפדפן הזה.",
+      "signIn": "התחברות ל-Gradescope",
+      "retry": "לנסות שוב",
+      "error": {
+        "closed": "ההתחברות ל-Gradescope לא הושלמה.",
+        "timeout": "Gradescope לא ענה בזמן.",
+        "failed": "לא הצלחנו לקרוא את Gradescope.",
+        "oldExtension": "קודם צריך לעדכן את התוסף לכרום: הגרסה הזאת לא יודעת לקרוא את Gradescope."
+      },
+      "match": {
+        "title": "הקורסים שלך",
+        "body": "איזה מהקורסים שלך הוא כל אחד מאלה?",
+        "automatic": "זוהו לפי מספר קורס: {list}.",
+        "none": "אין קורסים ב-Gradescope הסמסטר.",
+        "noCourses": "רשימת הקורסים שלך עוד ריקה. אחרי שמוסיפים קורסים, אפשר להתאים אותם בהגדרות ← תוספים ← Gradescope.",
+        "later": "להחליט אחר כך",
+        "never": "לא לייבא",
+        "otherTerms": "{count, plural, one {קורס אחד מסמסטר אחר} other {# קורסים מסמסטרים אחרים}}",
+        "save": "שמירה",
+        "saveFailed": "השמירה נכשלה. אפשר לנסות שוב."
+      }
     }
   },
   "legal": {

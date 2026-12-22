@@ -11,12 +11,14 @@
  *   /status/500.ics      an upstream error
  *   /cal/{uid}/{pw}      GR++ calendar (grpp.ics); /cal/expired/{pw} answers "icspasswordexpired"
  *   /grpp/settings       a fake GR++ Settings → Auto-update page showing the calendar link
+ *   /login, /account, /courses/{id}  a stand-in Gradescope for the extension: see gradescope.ts
  *   Moodle sign-in, web service and calendar export for submitted tracking: see moodle-ws.ts
  * Only the fixture server's own origin is allowed by the app, and only when APP_ENV=development.
  */
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { handleGradescope } from "./gradescope";
 import { handleMoodle } from "./moodle-ws";
 import { renderTemplate } from "./render";
 
@@ -30,6 +32,8 @@ const server = createServer(async (req, res) => {
   try {
     const moodle = await handleMoodle(req, res, url, `http://localhost:${PORT}`);
     if (moodle !== false) return log(moodle);
+    const gradescope = handleGradescope(req, res, url);
+    if (gradescope !== false) return log(gradescope);
     if (url.pathname === "/grpp/settings") {
       // A fake GR++ Settings → Auto-update page: the calendar link at the bottom, added a moment
       // after load (like a page that renders late), for the extension's GR++ page script.

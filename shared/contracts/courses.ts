@@ -19,7 +19,7 @@ export const CourseSearchQuery = z.object({
 });
 
 /** Sources a course's assignments can come from, and so the ones a student can mute per course. */
-export const FEED_SOURCES = ["moodle", "webwork", "grpp"] as const;
+export const FEED_SOURCES = ["moodle", "webwork", "grpp", "gradescope"] as const;
 export const FeedSourceSchema = z.enum(FEED_SOURCES);
 export type FeedSource = z.infer<typeof FeedSourceSchema>;
 

@@ -44,7 +44,7 @@ async function allowList(): Promise<Record<string, string[]>> {
   return getConfig<Record<string, string[]>>("allowed_hosts", {});
 }
 
-async function semesterWindow(code: string | null): Promise<{ from: Date; to: Date }> {
+export async function semesterWindow(code: string | null): Promise<{ from: Date; to: Date }> {
   const fallback = { from: new Date(Date.now() - 30 * 86_400_000), to: new Date(Date.now() + 180 * 86_400_000) };
   if (!code) return fallback;
   const { data } = await adminDb().from("semesters").select("starts_on, ends_on").eq("code", code).maybeSingle();
@@ -238,8 +238,8 @@ export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {})
   const db = adminDb();
   const log = logger.child({ feed: feed.id.slice(0, 8), kind: feed.kind });
   if (feed.kind === "moodle_ws") return processStatusFeed(feed, log);
-  if (feed.kind === "extension") {
-    // Filled by the companion extension (server/ingest/webwork.ts); there is nothing to fetch.
+  if (feed.kind === "extension" || feed.kind === "gradescope") {
+    // Filled by the companion extension (server/ingest/webwork.ts, gradescope.ts); there is nothing to fetch.
     await db.from("feeds").update({ next_poll_at: inMinutes(30 * 24 * 60), lease_until: null }).eq("id", feed.id);
     return { feedId: feed.id, result: "skipped" };
   }
