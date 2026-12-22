@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink, Link2, Loader2 } from "lucide-react";
+import { ExternalLink, Link2, Loader2, Puzzle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState, type ReactNode } from "react";
 import { MOODLE_GUIDE } from "@/components/onboarding/feed-guides";
@@ -7,8 +7,10 @@ import { ScreenshotGuide, type GuideStep } from "@/components/onboarding/Screens
 import { Button } from "@/components/ui/Button";
 import { ApiError } from "@/lib/api-client/fetcher";
 import { previewFeed, useActiveSemester, useCreateFeed, useSemesters } from "@/lib/api-client/queries";
+import { useExtension } from "@/lib/extension/use-extension";
 import type { FeedPreview, UserFeedKind } from "@/shared/contracts/feeds";
 import { FormError, PreviewBox } from "./ConnectParts";
+import { cheeseforkProblem, useCheeseforkConnect } from "./use-cheesefork-connect";
 
 type Hint = "notUrl" | "wrongHost" | "pageNotExport" | "otherYear" | null;
 
@@ -43,6 +45,8 @@ export function useFeedLinkForm(kind: Extract<UserFeedKind, "moodle" | "cheesefo
   const semester = useActiveSemester();
   const sems = useSemesters();
   const create = useCreateFeed();
+  const ext = useExtension();
+  const cheesefork = useCheeseforkConnect(semester);
   const [url, setUrl] = useState("");
   const [preview, setPreview] = useState<FeedPreview | null>(null);
   const [checking, setChecking] = useState(false);
@@ -90,7 +94,18 @@ export function useFeedLinkForm(kind: Extract<UserFeedKind, "moodle" | "cheesefo
     setError(null);
   };
 
-  return { kind, url, edit, preview, checking, connecting: create.isPending, error, hint, blocking, moodleHost, check, connect, canCheck: Boolean(url.trim() && !blocking && !checking && semester) };
+  const auto = {
+    /** Only CheeseFork: Moodle's automatic way is its own form (MoodleAutoConnect). */
+    available: kind === "cheesefork" && ext.installed === true && Boolean(semester),
+    state: cheesefork.state,
+    cancel: cheesefork.cancel,
+    run: async () => {
+      edit("");
+      if ((await cheesefork.run()) === "ok") onConnected();
+    },
+  };
+
+  return { auto, kind, url, edit, preview, checking, connecting: create.isPending, error, hint, blocking, moodleHost, check, connect, canCheck: Boolean(url.trim() && !blocking && !checking && semester) };
 }
 export type FeedLinkForm = ReturnType<typeof useFeedLinkForm>;
 
@@ -123,6 +138,7 @@ export function FeedLinkFields({ form }: { form: FeedLinkForm }) {
 
   return (
     <>
+      {form.auto.available && <CheeseforkAuto auto={form.auto} />}
       {kind === "moodle" && moodleHost && (
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <a
@@ -160,6 +176,44 @@ export function FeedLinkFields({ form }: { form: FeedLinkForm }) {
       <p id={`${inputId}-hint`} role="status" className={`mt-2 min-h-5 text-meta ${blocking ? "text-overdue-ink" : "text-muted"}`}>
         {hint ? t(`hints.${hint}`) : t("privacy")}
       </p>
+    </>
+  );
+}
+
+/** "Get it for me": the extension reads the link from CheeseFork. The by-hand way stays below it. */
+function CheeseforkAuto({ auto }: { auto: FeedLinkForm["auto"] }) {
+  const t = useTranslations("onboarding.cheesefork.auto");
+  const problem = cheeseforkProblem(auto.state);
+  return (
+    <>
+      <div className="mb-5 grid gap-2 rounded-tile bg-paper p-4">
+        <p className="font-semibold">{t("title")}</p>
+        <p className="text-meta">{t("body")}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          {auto.state === "running" ? (
+            <>
+              <span className="inline-flex h-10 items-center gap-2 font-semibold" role="status">
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+                {t("running")}
+              </span>
+              <button type="button" className="text-meta text-muted underline" onClick={auto.cancel}>
+                {t("cancel")}
+              </button>
+            </>
+          ) : (
+            <Button onClick={() => void auto.run()}>
+              <Puzzle className="size-4" aria-hidden />
+              {t("start")}
+            </Button>
+          )}
+        </div>
+        {problem && (
+          <p role="alert" className="rounded-tile bg-overdue-tint p-3 text-meta text-overdue-ink">
+            {t(`error.${problem}`)}
+          </p>
+        )}
+      </div>
+      <p className="mb-2 text-meta font-semibold text-muted">{t("orByHand")}</p>
     </>
   );
 }

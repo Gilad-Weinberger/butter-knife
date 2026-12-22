@@ -2,19 +2,20 @@
 import { ChevronRight, Puzzle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { useActiveSemester, useDeleteFeed, useFeeds, useSemesters } from "@/lib/api-client/queries";
+import { useActiveSemester, useDeleteFeed, useFeeds, useMe, useSemesters } from "@/lib/api-client/queries";
 import { EXTENSION_STORE_URL } from "@/lib/extension/bridge";
 import { useExtension } from "@/lib/extension/use-extension";
 import { toast, toastError } from "@/lib/stores/toast";
-import { PLUGIN_IDS, pluginOfFeed, pluginState, type PluginId, type PluginState } from "@/shared/domain/plugins";
+import { pluginOfFeed, pluginState, visiblePlugins, type PluginId, type PluginState } from "@/shared/domain/plugins";
 import { DisconnectButton, FeedRow } from "./FeedRow";
 import { PluginIcon, PluginStatus } from "./plugin-style";
 
 export function PluginList({ headingId }: { headingId: string }) {
   const t = useTranslations("plugins");
   const semester = useActiveSemester();
+  const me = useMe();
   const feeds = useFeeds();
-  const rows = PLUGIN_IDS.map((id) => ({ id, state: pluginState(id, feeds.data ?? [], semester) }));
+  const rows = visiblePlugins(me.data?.faculty ?? null, feeds.data ?? [], semester).map((id) => ({ id, state: pluginState(id, feeds.data ?? [], semester) }));
   const connected = rows.filter((r) => r.state !== "available");
   const available = rows.filter((r) => r.state === "available");
   return (
@@ -32,7 +33,7 @@ export function PluginList({ headingId }: { headingId: string }) {
             {t("retry")}
           </button>
         </div>
-      ) : feeds.isPending || !semester ? (
+      ) : feeds.isPending || me.isPending || !semester ? (
         <div className="h-72 animate-pulse rounded-card bg-surface" />
       ) : (
         <>

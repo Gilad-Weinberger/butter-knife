@@ -65,6 +65,9 @@ select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-0000000
 
 select pg_temp.v('A sees only own profile', 'select count(*) from public.profiles', '1');
 select pg_temp.t('A updates own display_name', $q$update public.profiles set display_name = 'A2' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'ok:1');
+select pg_temp.t('A updates own faculty', $q$update public.profiles set faculty = 'computer_science' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'ok:1');
+select pg_temp.t('A cannot store a malformed faculty', $q$update public.profiles set faculty = 'Not A Code' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:23514');
+select pg_temp.t('A cannot update B faculty', $q$update public.profiles set faculty = 'other' where id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, 'ok:0');
 select pg_temp.t('A cannot change own role', $q$update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:42501');
 select pg_temp.t('A cannot verify themselves', $q$update public.profiles set technion_verified_at = now() where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:42501');
 select pg_temp.t('A cannot update B profile', $q$update public.profiles set display_name = 'x' where id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, 'ok:0');

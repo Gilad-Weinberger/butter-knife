@@ -383,10 +383,12 @@ Each flow is written as numbered steps with what the **user does** and how the *
 | A1 | Lands on `/`, clicks **"Start with Google"** | Google OAuth through Supabase. Basic scopes only (`openid email profile`), no calendar scope yet. |
 | A2 | Chooses a language (Hebrew is preselected) | Sets `profiles.locale` and switches `dir` instantly. |
 | A3 | Confirms the semester | The current semester is detected from `semesters` by date ("Winter 2026–27 · 202601"). A dropdown covers edge cases. |
+| A3a | Picks a **faculty** | Sets `profiles.faculty`. It decides which tools are offered: GR++ only to Computer Science. |
+| A3b | Picks the **tools to connect** (Moodle and CheeseFork are preselected, plus GR++ for Computer Science) | Saves `prefs.onboardingTools`. The next steps deal only with these; with none picked, onboarding goes straight to the courses. |
 | A4 | **Connect Moodle**: a 3-step illustrated card: ① "Open your Moodle calendar export" (button deep-links to `https://{moodle_host}/calendar/export.php`) ② "Choose **All events** + **Recent and next 60 days** → **Get calendar URL** → Copy" (with an annotated screenshot) ③ "Paste the link here" | Live validation as the user pastes:<br>• host on the allow-list,<br>• path `export_execute.php`,<br>• `userid` and `authtoken` present.<br>The server then fetches the URL once (≤ 5 s): **"Found 23 events in 6 courses ✓"** plus a course list with colors. |
 | A5 | **CheeseFork** (optional): pastes their CheeseFork calendar URL, or clicks "I don't use CheeseFork" | Parses lessons and exams: **"Found 6 courses, 14 weekly lessons, 6 exams ✓"**. |
 | A6 | **Confirm courses**: a checklist merging the Moodle and CheeseFork courses, with an "add course" search over the SAP catalog | Creates `enrollments` with their sources. |
-| A7 | **GR++** (shown only if a CS course, 234xxx/236xxx, is enrolled): pastes the GR++ calendar link or password | Validates by fetching. Detects the expired marker. |
+| A7 | **GR++** (shown only to Computer Science students who picked it): pastes the GR++ calendar link or password | Validates by fetching. Detects the expired marker. |
 | A8 | **Google Calendar** (recommended, skippable): "Show your Google Calendar and add work blocks to it" | Incremental OAuth for calendar scopes. The user picks overlay calendars and we create a **"Cheesefork++"** secondary calendar. |
 | A9 | **Done**: the calendar fills in. Cards fan into the sidebar with the headline "YOU HAVE 14 OPEN ASSIGNMENTS". A 3-step coachmark: ① drag a card ② set a status ③ open a card. | `profiles.onboarded_at` is set. The analytics event `onboarding_completed` fires. |
 

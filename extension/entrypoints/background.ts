@@ -16,6 +16,7 @@ import {
   type Request,
   type Response,
 } from "@/lib/capture";
+import { CHEESEFORK_FIXTURE_HOME, CHEESEFORK_HOME, cheeseforkPage, readCheeseforkLink, type CheeseforkReport } from "@/lib/cheesefork";
 import {
   GRADESCOPE_ORIGIN,
   GS_ALARM,
@@ -36,6 +37,8 @@ declare const __CFPP_ORIGINS__: string[];
 declare const __CFPP_ALLOW_FIXTURE__: boolean;
 /** Development only: the fixture server instead of gradescope.com (WXT_GRADESCOPE_FIXTURE=1). */
 declare const __CFPP_GRADESCOPE_FIXTURE__: string;
+/** Development only: the fixture's CheeseFork page instead of cheesefork.cf (WXT_CHEESEFORK_FIXTURE=1). */
+declare const __CFPP_CHEESEFORK_FIXTURE__: boolean;
 
 /**
  * The service worker. It only talks to the Cheesefork++ page (externally_connectable) and only
@@ -47,9 +50,12 @@ interface Attempt {
   /**
    * moodle: read the token link from launch.php. grpp: the GR++ page script finds the calendar
    * link. webwork: a background walk through the LTI launches, no tab (tabId -1). gradescope: the
-   * student's own pages, read in the background; a tab only when they have to sign in.
+   * student's own pages, read in the background; a tab only when they have to sign in. cheesefork:
+   * the CheeseFork page script opens the Export window and finds the calendar link.
    */
-  kind: "moodle" | "grpp" | "webwork" | "gradescope";
+  kind: "moodle" | "grpp" | "webwork" | "gradescope" | "cheesefork";
+  /** cheesefork: the semester whose schedule was asked for. */
+  semester?: string;
   tabId: number;
   launchUrl: string;
   startedAt: number;
@@ -382,6 +388,19 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
       return { ok: true, attemptId: id };
     }
 
+    case "cheesefork.start": {
+      // Signed out, the student signs in there; cheesefork.content.ts does the rest.
+      const returnTo = returnTarget(sender);
+      const url = cheeseforkPage(req.semester, __CFPP_CHEESEFORK_FIXTURE__ ? CHEESEFORK_FIXTURE_HOME : CHEESEFORK_HOME);
+      const id = crypto.randomUUID();
+      // The attempt is saved before the page loads: its script asks about it right away.
+      const tab = await browser.tabs.create({ url: "about:blank", active: true, openerTabId: returnTo?.tabId });
+      if (tab.id === undefined) return { ok: false, error: "internal" };
+      await saveAttempt(id, { kind: "cheesefork", semester: req.semester, tabId: tab.id, launchUrl: url, startedAt: Date.now(), relaunches: 0, returnTo, result: null });
+      await browser.tabs.update(tab.id, { url });
+      return { ok: true, attemptId: id };
+    }
+
     case "grpp.open": {
       await openFor(sender, grppPage(req.url), req.url);
       return { ok: true };
@@ -539,6 +558,31 @@ export default defineBackground(() => {
       await closeTab(tabId, found.attempt.returnTo);
     })();
     return undefined;
+  });
+
+  // The CheeseFork page script: is this the tab we opened, then the link it found (or why not).
+  browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    const m = msg as CheeseforkReport | { type: "cheesefork.asked" } | null;
+    const tabId = sender.tab?.id;
+    if (sender.id !== browser.runtime.id || tabId === undefined) return undefined;
+    if (m?.type !== "cheesefork.asked" && m?.type !== "cheesefork.found" && m?.type !== "cheesefork.none") return undefined;
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      const semester = found?.attempt.kind === "cheesefork" && !found.attempt.result ? found.attempt.semester : undefined;
+      if (m.type === "cheesefork.asked") return sendResponse(semester !== undefined);
+      sendResponse(null);
+      if (!found || !semester) return;
+      let result: Attempt["result"];
+      if (m.type === "cheesefork.none") {
+        result = { state: "data", data: { reason: m.reason === "empty" ? "empty" : "failed" } };
+      } else {
+        const read = readCheeseforkLink(m.link, semester, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+        result = read?.state === "link" ? read : { state: "data", data: { reason: read ? "other_semester" : "failed" } };
+      }
+      await saveAttempt(found.id, { ...found.attempt, result });
+      await closeTab(tabId, found.attempt.returnTo);
+    })();
+    return true; // the answer comes asynchronously
   });
 
   // The Technion sign-in sometimes ends on Moodle's home page: open the launch link again.

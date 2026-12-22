@@ -129,6 +129,7 @@ export type Request =
   | { type: "ping" }
   | { type: "capture.start"; launchUrl: string }
   | { type: "grpp.start" }
+  | { type: "cheesefork.start"; semester: string }
   | { type: "grpp.open"; url: string }
   | { type: "webwork.open"; launchUrl: string; setName: string }
   | { type: "webwork.start"; tools: unknown }
@@ -147,6 +148,9 @@ export type Response =
   | ({ ok: true } & PollResult)
   | { ok: false; error: "bad_request" | "bad_launch_url" | "forbidden" | "internal" };
 
+/** The app's SEMESTER_CODE_RE (shared/domain/semester.ts), e.g. "202601". */
+const SEMESTER_RE = /^\d{4}0[1-3]$/;
+
 export function parseRequest(msg: unknown): Request | null {
   if (!msg || typeof msg !== "object") return null;
   const m = msg as Record<string, unknown>;
@@ -157,6 +161,8 @@ export function parseRequest(msg: unknown): Request | null {
       return typeof m.launchUrl === "string" ? { type: "capture.start", launchUrl: m.launchUrl } : null;
     case "grpp.start":
       return { type: "grpp.start" };
+    case "cheesefork.start":
+      return typeof m.semester === "string" && SEMESTER_RE.test(m.semester) ? { type: "cheesefork.start", semester: m.semester } : null;
     case "grpp.open":
       return typeof m.url === "string" && GRPP_COURSE_RE.test(m.url) ? { type: "grpp.open", url: m.url } : null;
     case "webwork.open":
@@ -170,8 +176,7 @@ export function parseRequest(msg: unknown): Request | null {
       return courses ? { type: "gradescope.read", courses } : null;
     }
     case "config.set":
-      // The app's SEMESTER_CODE_RE (shared/domain/semester.ts), e.g. "202601".
-      return typeof m.semester === "string" && /^\d{4}0[1-3]$/.test(m.semester) ? { type: "config.set", semester: m.semester, gradescope: m.gradescope === true } : null;
+      return typeof m.semester === "string" && SEMESTER_RE.test(m.semester) ? { type: "config.set", semester: m.semester, gradescope: m.gradescope === true } : null;
     case "capture.poll":
     case "capture.cancel":
       return typeof m.attemptId === "string" && /^[0-9a-f-]{36}$/.test(m.attemptId) ? { type: m.type, attemptId: m.attemptId } : null;

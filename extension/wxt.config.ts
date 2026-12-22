@@ -41,7 +41,7 @@ export default defineConfig({
     const moodleHosts = ["https://*.technion.ac.il/*", ...(dev ? [toMatchPattern(FIXTURE_ORIGIN)] : [])];
     return {
       name: "Cheesefork++",
-      description: "Connects Moodle, WeBWorK, grades.cs and Gradescope to Cheesefork++ for you, so you never copy a link by hand.",
+      description: "Connects CheeseFork, Moodle, WeBWorK, grades.cs and Gradescope to Cheesefork++ for you, so you never copy a link by hand.",
       ...(store ? {} : { key: MANIFEST_KEY }),
       permissions: ["webRequest", "storage", "alarms"],
       // Moodle/WebWork for the walk, the student's own Gradescope pages, and the app itself for the background WebWork sync.
@@ -50,11 +50,12 @@ export default defineConfig({
     };
   },
   hooks: {
-    // Development only: the GR++ page script also runs on the fixture GR++ pages (/grpp/…).
+    // Development only: the page scripts also run on the fixture's GR++ (/grpp/…) and CheeseFork pages.
     "build:manifestGenerated": (wxt, manifest) => {
       if (wxt.config.mode !== "development") return;
       for (const cs of manifest.content_scripts ?? []) {
         if (cs.matches?.some((m) => m.startsWith("https://grades.cs.technion.ac.il/"))) cs.matches.push("http://localhost/grpp/*");
+        if (cs.matches?.some((m) => m.startsWith("https://cheesefork.cf/"))) cs.matches.push("http://localhost/cheesefork*");
       }
     },
   },
@@ -63,6 +64,7 @@ export default defineConfig({
       __CFPP_ORIGINS__: JSON.stringify(settings(env.mode).origins),
       __CFPP_ALLOW_FIXTURE__: JSON.stringify(env.mode === "development"),
       __CFPP_GRADESCOPE_FIXTURE__: JSON.stringify(env.mode === "development" && envFor(env.mode, "WXT_GRADESCOPE_FIXTURE") === "1" ? FIXTURE_ORIGIN : ""),
+      __CFPP_CHEESEFORK_FIXTURE__: JSON.stringify(env.mode === "development" && envFor(env.mode, "WXT_CHEESEFORK_FIXTURE") === "1"),
     },
   }),
 });

@@ -9,6 +9,7 @@ import { captureGrppLink, ExtensionError } from "@/lib/extension/bridge";
 import { useExtension } from "@/lib/extension/use-extension";
 import type { FeedPreview } from "@/shared/contracts/feeds";
 import { FormError, PreviewBox } from "./ConnectParts";
+import { GrppPath } from "./GrppPath";
 
 const GRPP_ORIGIN = "https://grades.cs.technion.ac.il";
 const LINK_RE = /^https:\/\/grades\.cs\.technion\.ac\.il\/cal\/[^/\s]+\/[^/\s]+\/?$/i;
@@ -140,7 +141,7 @@ export function GrppFields({ form }: { form: GrppForm }) {
       {form.canFetch && (
         <div className="mb-5 grid gap-2 rounded-tile bg-paper p-4">
           <p className="font-semibold">{t("autoTitle")}</p>
-          <p className="text-meta">{t.rich("autoBody", { b })}</p>
+          <GrppPath />
           <div className="flex flex-wrap items-center gap-3">
             {fetching ? (
               <>

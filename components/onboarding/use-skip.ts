@@ -9,11 +9,11 @@ export function useSkip(step: OnboardingStepId) {
   const router = useRouter();
   const me = useMe();
   const patch = usePatchMe();
-  const { path, needs } = useOnboardingFlow();
+  const flow = useOnboardingFlow();
   return async () => {
     const skipped = new Set(me.data?.prefs.skippedOnboardingSteps ?? []);
     skipped.add(step);
     await patch.mutateAsync({ prefs: { skippedOnboardingSteps: [...skipped] } }).catch(() => undefined);
-    router.push(`/app/onboarding/${nextStep(step, path, needs)}`);
+    router.push(`/app/onboarding/${nextStep(step, flow)}`);
   };
 }

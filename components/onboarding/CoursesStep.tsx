@@ -47,7 +47,7 @@ export function CoursesStep() {
       step="courses"
       wide
       title={t("coursesTitle")}
-      subtitle={t("coursesSub")}
+      subtitle={enrollments.data?.length === 0 ? t("coursesSubEmpty") : t("coursesSub")}
       footer={
         <Button onClick={save} disabled={put.isPending || !semester || enrollments.isPending}>
           {t("continue")}

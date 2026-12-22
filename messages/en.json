@@ -213,7 +213,23 @@
       "step2": "Click \"Export\" and choose \"Calendar link\".",
       "step3": "Copy the link and paste it here.",
       "label": "CheeseFork calendar link",
-      "placeholder": "https://files.cheesefork.cf/…"
+      "placeholder": "https://files.cheesefork.cf/…",
+      "auto": {
+        "title": "Get the link automatically",
+        "body": "CheeseFork opens in a new tab. The extension clicks Export, takes the link and closes the tab. If you're signed out, sign in there first. Changed your schedule? Do this again to update it.",
+        "start": "Get it for me",
+        "running": "Getting your schedule from CheeseFork. If it asks, sign in there…",
+        "cancel": "Cancel",
+        "orByHand": "Or by hand:",
+        "error": {
+          "empty": "Your CheeseFork schedule for this semester is empty. Build it there, then try again.",
+          "otherSemester": "CheeseFork doesn't have this semester yet.",
+          "closed": "The CheeseFork tab was closed before we got the link.",
+          "timeout": "CheeseFork took too long to answer.",
+          "oldExtension": "Update the Chrome extension first: this version can't read CheeseFork.",
+          "failed": "We couldn't get your CheeseFork link."
+        }
+      }
     },
     "coursesTitle": "Are these your courses?",
     "coursesSub": "We found them in your links. Remove a course, or add one from the catalog.",
@@ -235,24 +251,25 @@
       "openExportHint": "Jumps straight to step 4. Or follow all the steps:"
     },
     "method": {
-      "title": "How should we connect Moodle?",
+      "title": "How should we connect them?",
       "sub": "You can change this later in Settings.",
       "recommended": "Recommended",
       "unsupported": "The extension works in Chrome or Edge on a computer. Here you can connect without it.",
       "with": {
         "title": "With the Cheesefork++ Chrome extension",
-        "body": "Add our Chrome extension and sign in once to each site. It connects Moodle (deadlines and what you've submitted), WebWork, grades.cs and Gradescope for you, with nothing to copy.",
-        "data": "We keep an encrypted Moodle access key. The extension itself keeps nothing."
+        "body": "Add our Chrome extension and sign in once to each site. It connects these for you, with nothing to copy: {tools}.",
+        "data": "We keep the links and access key it finds, encrypted. The extension itself keeps nothing."
       },
       "without": {
         "title": "Without the extension",
-        "body": "Copy your Moodle calendar link, or a sign-in link, by hand. We'll walk you through every click. Gradescope needs the extension.",
-        "data": "We keep the link or access key you give us, encrypted."
+        "body": "Copy a link from each site by hand, and we'll walk you through every click: {tools}.",
+        "data": "We keep the link or access key you give us, encrypted.",
+        "missing": "Won't be connected without the extension: {tools}."
       }
     },
     "extension": {
       "title": "Add the extension",
-      "sub": "The extension connects Moodle, WebWork, grades.cs and Gradescope for you. Add it, then start when you're ready.",
+      "sub": "It connects the tools you picked. Add it, then start when you're ready.",
       "installTitle": "Add the Cheesefork++ Chrome extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
@@ -276,17 +293,19 @@
         "retry": "Try again"
       },
       "grpp": {
-        "body": "grades.cs opens in a new tab: sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
         "connecting": "Connecting grades.cs…",
         "retry": "Try again"
       },
       "plan": {
         "moodle": "Opens Moodle in a new tab. Sign in, and it closes by itself and brings you back here.",
         "webwork": "Read in the background, with no tab, once Moodle is connected.",
-        "grpp": "Opens grades.cs in a new tab. Sign in and go to Settings → Auto-update, and it closes by itself and brings you back here.",
-        "gradescope": "Read in the background. If you're signed out, it opens in a new tab: sign in, and it closes by itself."
+        "grpp": "Opens grades.cs in a new tab.",
+        "gradescope": "Read in the background. If you're signed out, it opens in a new tab: sign in, and it closes by itself.",
+        "cheesefork": "Opens CheeseFork in a new tab and takes your calendar link from its Export window. If you're signed out, sign in there. It closes by itself."
       },
-      "startNote": "Tabs open one at a time, only after you click. Each closes by itself when it's done.",
+      "handsOff": "Don't touch the computer while it connects.",
+      "handsOffGrpp": "Don't touch the computer while it connects, except on the grades.cs site.",
+      "startNote": "Tabs open and close by themselves. Only if a site asks you to sign in, sign in there.",
       "start": "Start connecting",
       "state": {
         "pending": "Waiting",
@@ -297,11 +316,9 @@
       },
       "laterByHand": "We'll help you connect it by hand in the next step.",
       "summary": {
-        "moodle": "Moodle",
-        "grpp": "grades.cs",
         "next": "Next, we'll connect by hand what didn't work here: {items}.",
         "all": "All set. Everything the extension could connect is connected.",
-        "gradescopeLater": "Everything except Gradescope is ready. You can continue."
+        "later": "Not connected yet: {items}. You can continue and add it later in Settings."
       },
       "gradescope": {
         "running": "Reading Gradescope. If it opened in a new tab, sign in there and it closes by itself.",
@@ -310,6 +327,9 @@
         "skipped": "Skipped. You can connect Gradescope later in Settings.",
         "later": "You can connect it later in Settings.",
         "notMine": "I don't use Gradescope"
+      },
+      "cheesefork": {
+        "connected": "CheeseFork is connected."
       }
     },
     "grpp": {
@@ -325,7 +345,6 @@
       "useLink": "Paste the calendar link instead",
       "useFields": "No link? Type your user ID and calendar password instead",
       "privacy": "We keep the calendar link encrypted and show only a masked version. You can disconnect it anytime in Settings.",
-      "notCs": "I don't take CS courses",
       "errors": {
         "auth": "grades.cs didn't accept this. Check the link (or the user ID and calendar password), or renew the password on grades.cs.",
         "timeout": "That took too long. Try again.",
@@ -336,12 +355,33 @@
       "s2": "Go to <b>Settings</b> → <b>Auto-update</b>.",
       "s3": "The link is at the <b>bottom of the page</b>. Copy it and paste it here.",
       "autoTitle": "Get the link automatically",
-      "autoBody": "We'll open grades.cs in a new tab. Sign in, then go to <b>Settings</b> → <b>Auto-update</b>. The extension takes the link from the bottom of the page and closes the tab.",
       "auto": "Get the link from grades.cs",
       "autoWaiting": "Waiting for the grades.cs Auto-update page…",
       "cancel": "Cancel",
-      "orByHand": "Or copy it by hand:"
-    }
+      "orByHand": "Or copy it by hand:",
+      "path": {
+        "title": "In the grades.cs tab, go to the Auto-update page. Signing in isn't enough.",
+        "signIn": "Sign in",
+        "settings": "Settings",
+        "autoUpdate": "Auto-update",
+        "then": "The extension takes the link from that page, and the tab closes by itself."
+      }
+    },
+    "faculty": {
+      "title": "Which faculty are you in?",
+      "sub": "We use it to offer you the right tools. You can change it later in Settings.",
+      "search": "Search faculties"
+    },
+    "tools": {
+      "title": "What should we connect?",
+      "sub": "Pick the tools you use. We'll connect only these.",
+      "connected": "Already connected",
+      "needsExtension": "Needs the Chrome extension",
+      "needsMoodle": "Needs the Chrome extension and Moodle",
+      "later": "You can add or disconnect tools any time in Settings.",
+      "none": "Continue without connecting"
+    },
+    "coursesSubEmpty": "Add your courses from the catalog."
   },
   "courses": {
     "none": "No courses yet. Search to add one.",
@@ -673,7 +713,9 @@
     "deleteConfirm": "To confirm, type {word}",
     "deleteFinal": "Delete forever",
     "deleteFailed": "Couldn't delete the account.",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "faculty": "Faculty",
+    "facultyNone": "Choose a faculty"
   },
   "plugins": {
     "title": "Plugins",
@@ -702,7 +744,7 @@
     "extension": {
       "title": "Chrome extension",
       "installed": "Installed (version {version}). It connects plugins for you.",
-      "missing": "Connects Moodle, WeBWorK, grades.cs and Gradescope with nothing to copy.",
+      "missing": "Connects your tools with nothing to copy.",
       "unsupported": "Works in Chrome or Edge on a computer.",
       "get": "Get the extension"
     },
@@ -726,7 +768,7 @@
       "about": "The schedule you built in CheeseFork, on your calendar.",
       "f1": "Shows the lectures and tutorials you picked, with their rooms.",
       "f2": "Adds your exam dates.",
-      "data": "We keep your calendar link encrypted, show only a masked version, and use it only to read your schedule."
+      "data": "We keep your calendar link encrypted, show only a masked version, and use it only to read your schedule. If the Chrome extension gets the link for you, it reads only that link from CheeseFork."
     },
     "grpp": {
       "name": "grades.cs",
@@ -805,7 +847,7 @@
       "sections": [
         {
           "h": "What we store",
-          "p": "Your account: email, display name and, if you sign in with Google, your profile picture.\nYour preferences: language, theme and semester.\nThe calendar export links you connect (Moodle, CheeseFork). They are stored encrypted in a secrets vault and only ever shown masked.\nWhat those links contain: assignments, deadlines, lessons and exams of your courses.\nWhat you add: status, progress, estimates, notes, planned work blocks and personal tasks."
+          "p": "Your account: email, display name and, if you sign in with Google, your profile picture.\nYour preferences: language, theme, semester, faculty and the tools you chose to connect.\nThe calendar export links you connect (Moodle, CheeseFork). They are stored encrypted in a secrets vault and only ever shown masked.\nWhat those links contain: assignments, deadlines, lessons and exams of your courses.\nWhat you add: status, progress, estimates, notes, planned work blocks and personal tasks."
         },
         {
           "h": "What we never store",
@@ -897,11 +939,31 @@
       "s3": "Click <b>Load unpacked</b> and pick the folder <code>extension/.output/chrome-mv3-dev</code>.",
       "s4": "Come back to this tab. It shows <b>installed</b> within a few seconds.",
       "dataTitle": "What it does with your data",
-      "d1": "It only opens the Moodle sign-in you ask for, reads the one link Moodle sends back, and closes the tab.",
+      "d1": "It opens only the sites you ask it to connect. From Moodle, CheeseFork and grades.cs it takes just the link to your account, and closes the tab.",
       "d2": "It talks only to Cheesefork++. It never reads your password, your cookies or other pages.",
       "d3": "It stores nothing: the link goes straight to Cheesefork++, which keeps only an encrypted access key you can disconnect in Settings.",
       "store": "Add to Chrome from the Chrome Web Store",
       "devTitle": "For developers: load your local build"
     }
+  },
+  "faculties": {
+    "computer_science": "Computer Science",
+    "data_decision_sciences": "Data and Decision Sciences",
+    "electrical_computer_engineering": "Electrical and Computer Engineering",
+    "mechanical_engineering": "Mechanical Engineering",
+    "aerospace_engineering": "Aerospace Engineering",
+    "civil_environmental_engineering": "Civil and Environmental Engineering",
+    "biomedical_engineering": "Biomedical Engineering",
+    "chemical_engineering": "Chemical Engineering",
+    "materials_science": "Materials Science and Engineering",
+    "biotechnology_food": "Biotechnology and Food Engineering",
+    "mathematics": "Mathematics",
+    "physics": "Physics",
+    "chemistry": "Chemistry",
+    "biology": "Biology",
+    "medicine": "Medicine",
+    "architecture_town_planning": "Architecture and Town Planning",
+    "education_science_technology": "Education in Science and Technology",
+    "other": "Other"
   }
 }

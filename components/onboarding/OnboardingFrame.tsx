@@ -24,9 +24,9 @@ export function OnboardingFrame({
   wide?: boolean;
 }) {
   const t = useTranslations("onboarding");
-  const { path, needs } = useOnboardingFlow();
-  const { index, total, list } = progressOf(step, path, needs);
-  const back = prevStep(step, path, needs);
+  const flow = useOnboardingFlow();
+  const { index, total, list } = progressOf(step, flow);
+  const back = prevStep(step, flow);
   return (
     <section aria-labelledby="ob-title" className={`mx-auto my-6 w-full ${wide ? "max-w-2xl" : "max-w-xl"} self-start rounded-card bg-surface p-6 shadow-md sm:p-8`}>
       <div className="flex items-center gap-3">

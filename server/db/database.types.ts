@@ -1234,6 +1234,7 @@ export type Database = {
           current_semester: string | null
           deleted_at: string | null
           display_name: string
+          faculty: string | null
           grammatical_gender: string | null
           id: string
           integrity_ack_at: string | null
@@ -1252,6 +1253,7 @@ export type Database = {
           current_semester?: string | null
           deleted_at?: string | null
           display_name: string
+          faculty?: string | null
           grammatical_gender?: string | null
           id: string
           integrity_ack_at?: string | null
@@ -1269,6 +1271,7 @@ export type Database = {
           current_semester?: string | null
           deleted_at?: string | null
           display_name?: string
+          faculty?: string | null
           grammatical_gender?: string | null
           id?: string
           integrity_ack_at?: string | null

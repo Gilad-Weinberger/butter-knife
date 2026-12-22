@@ -34,8 +34,8 @@ cron (/api/cron/ingest, Bearer CRON_SECRET)
 ## Parsing
 
 - **ICS (`ics.ts`)**: line unfolding, text unescaping, `TZID` and floating times read as Asia/Jerusalem, all-day dates, `RRULE` expansion in wall-clock time (so DST changes keep 10:30 at 10:30), `EXDATE`, `RDATE`, `RECURRENCE-ID` overrides. Expansion is limited to the semester window.
-- **Moodle (`moodle.ts`)**: the external id is the UID before `@`. An "opens" event is paired with its due event by course + title stem (Hebrew and English patterns). The course number is the first 6- or 8-digit number in `CATEGORIES`/`SUMMARY`. 8-digit numbers are normalized (`02340114` → `234114`). Descriptions become sanitized HTML (escaped text, https links only).
-- **CheeseFork (`cheesefork.ts`)**: `SUMMARY` is `<type + group> - <course name>`. Exams (`מועד א'`, …) become kind `exam`. The course is matched by number when present, else by exact Hebrew name in that semester's catalog.
+- **Moodle (`moodle.ts`)**: the external id is the UID before `@`. An "opens" event is paired with its due event by course + title stem (Hebrew and English patterns; Hebrew Moodle puts "נפתח ב", "תאריך הגשה" or "יש להגיש את" in front of the name). The course number is the first 6- or 8-digit number in `CATEGORIES`/`SUMMARY`. 8-digit numbers are normalized (`02340114` → `234114`). Descriptions become sanitized HTML (escaped text, https links only).
+- **CheeseFork (`cheesefork.ts`)**: `SUMMARY` is `<type + group> - <course name>`. Exams (`מועד א'`, …) become kind `exam`. The course is matched by number when present, else by exact Hebrew name in that semester's catalog. With the companion extension the link is fetched for the student (docs/adr/0004, "CheeseFork"). CheeseFork rewrites the file only when Export is opened, so polling alone does not see later schedule changes.
 
 A course the catalog doesn't know yet becomes a stub (`courses.origin = 'feed'`), which the next catalog import upgrades. Courses in a feed are auto-enrolled with a color that avoids the user's other courses.
 
@@ -181,4 +181,5 @@ npm run cron:local   # polls /api/cron/ingest every 30 s
 - `/login-page.ics` returns HTML (an auth failure); `/status/503.ics` returns that status.
 - Only `http://localhost:4010` is allowed over http, and only when `APP_ENV=development`.
 - In onboarding, paste for example `http://localhost:4010/moodle-noa.ics?userid=1&authtoken=dev` and `http://localhost:4010/cheesefork.ics`.
+- CheeseFork through the extension: build it with `WXT_CHEESEFORK_FIXTURE=1 npm run ext:build:dev`, and it opens the fake page at `http://localhost:4010/cheesefork` (`/cheesefork/logout`, `/cheesefork/mode/empty`).
 - `supabase/scripts/cleanup-dev-data.sql` removes all dev users, their feeds and orphaned fixture courses. Run it only with the owner's approval.

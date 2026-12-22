@@ -16,8 +16,8 @@ Connecting Moodle's submitted tracking means getting the `moodlemobile://token=�
 - **The page talks to the extension, not the reverse.** The app calls `chrome.runtime.sendMessage(EXTENSION_ID, …)` (`lib/extension/bridge.ts`). `externally_connectable` lists only our origins (`WXT_CFPP_ORIGINS` at build time; the local dev servers by default). The worker also checks `sender.origin` against the exact list. Chrome doesn't even expose `chrome.runtime` to other sites.
 - **Moodle capture reuses the server flow unchanged.** The page gets the launch link from `POST /api/v1/moodle-status/start` and sends `capture.start {launchUrl}`. The extension accepts only `https://moodleNN.technion.ac.il/admin/tool/mobile/launch.php` with a passport and `urlscheme=moodlemobile`. It opens the link in a tab and observes (never blocks or changes) `webRequest.onHeadersReceived` for that tab. When the `Location` header is a `moodlemobile://token=…` link, it closes the tab. The page polls `capture.poll` every 1.5 s, gets the link once, and posts it to `POST /api/v1/moodle-status/finish` as if pasted. The server still checks the signature against the passport in its cookie, so a link from any other sign-in is refused.
 - **MV3 worker lifetime.** The worker stops when idle, so the attempt lives in `chrome.storage.session` (memory only) and the page polls instead of waiting on one long message. An attempt times out after 9 minutes, below the server's 10-minute attempt cookie. If the Technion sign-in lands on Moodle's home page instead of `launch.php`, the extension reopens the launch link (at most twice).
-- **What the extension keeps:** nothing. Links and sets are held in session storage until read once, then deleted. It never sends cookies, passwords or pages anywhere: it uses the browser's own Technion session to open Moodle, WebWork and GR++, and returns only the Moodle link, the GR++ link, or the parsed sets to the Cheesefork++ page. Permissions: `webRequest`, `storage`, hosts `https://*.technion.ac.il/*` and `https://www.gradescope.com/*`; a content script on grades.cs only.
-- **Onboarding** asks "with or without the extension?" after CheeseFork (`components/onboarding/steps.ts`, saved in `prefs.onboardingPath`). "Without" is the existing Moodle step. Settings uses the automatic connect when the extension answers a ping.
+- **What the extension keeps:** nothing. Links and sets are held in session storage until read once, then deleted. It never sends cookies, passwords or pages anywhere: it uses the browser's own Technion session to open Moodle, WebWork and GR++, and returns only the Moodle link, the GR++ link, the CheeseFork link, or the parsed sets to the Cheesefork++ page. Permissions: `webRequest`, `storage`, hosts `https://*.technion.ac.il/*` and `https://www.gradescope.com/*`; content scripts on grades.cs and cheesefork.cf only.
+- **Onboarding** asks for the faculty and the tools to connect (`profiles.faculty`, `prefs.onboardingTools`), then "with or without the extension?" (`components/onboarding/steps.ts`, saved in `prefs.onboardingPath`). Both paths connect only the picked tools; "without" is one by-hand step per tool. Settings uses the automatic connect when the extension answers a ping.
 
 ## Opening an assignment (0.8.0)
 
@@ -28,9 +28,20 @@ A plain link stops short of the assignment on two sites, because both put the st
 
 The answer to the page is only `ok`. Without the extension, or with an older one, the page opens the plain link.
 
+## CheeseFork (0.9.0)
+
+CheeseFork keeps a signed-in student's calendar at a fixed address, `https://files.cheesefork.cf/{user}/{semester}.ics`, but writes the file only when they open its Export window. So `cheesefork.start {semester}` opens CheeseFork in a tab, and its page script (`extension/entrypoints/cheesefork.content.ts`) presses Export and reads the link from that window.
+
+- The script does nothing unless the worker confirms the tab belongs to a running attempt. Opening CheeseFork normally never triggers it.
+- It waits until the student is signed in and the schedule has loaded. Signed out, Export would download a file instead, and an unloaded schedule would overwrite their calendar with an empty one.
+- It never reads CheeseFork's sign-in tokens or browser storage.
+- Only a link for the asked semester is accepted. Otherwise the page gets a reason: `empty`, `other_semester` or `failed`.
+- A schedule changed later reaches us only after another Export: the student connects again (Settings → Plugins → CheeseFork).
+- It depends on CheeseFork's page markup (`#page-loader`, `#top-navbar-logout`, `#top-navbar-export`, `.calendar-link-placeholder`). If that changes, it times out and the by-hand link still works.
+
 ## WebWork and GR++ (docs/ingestion.md)
 
-- The "with the extension" onboarding step starts everything by itself once the extension is added, in order: Moodle (one sign-in), WebWork (nothing to click), GR++ (sign in, then Settings → Auto-update; or "I don't take CS courses"). Only what didn't connect gets its manual step afterwards (`stepsFor(path, needs)` in `components/onboarding/steps.ts`).
+- The "with the extension" onboarding step connects the picked tools once the student clicks "Start connecting", in order: CheeseFork, Moodle (one sign-in), WebWork (nothing to click), GR++ (Computer Science students only; sign in, then Settings → Auto-update), Gradescope. Only what didn't connect gets its manual step afterwards (`stepsFor(flow)` in `components/onboarding/steps.ts`).
 - Why WebWork goes through the extension: checked against real Moodle (2026-12), the student's token can list LTI activities (`mod_lti_get_ltis_by_courses`) but `mod_lti_get_tool_launch_data` doesn't answer with JSON, so the server can't launch WebWork itself.
 - **WebWork:** the server lists the Moodle LTI activities with the student's WS token; the extension opens them with the student's own session and reads the set lists; the page relays the sets to `POST /api/v1/webwork/import` with its normal session. The extension never talks to our API itself, so it needs no token of its own and no new table. Sync runs in onboarding and when the app opens (every 6 h at most).
 - **GR++:** the extension opens GR++ (`grpp.start`); its page script on grades.cs reports the calendar link only to the tab the attempt opened, and the background closes it. The server then polls the ICS like any feed.

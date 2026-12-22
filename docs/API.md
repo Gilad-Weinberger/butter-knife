@@ -101,6 +101,36 @@ Response `data`:
         "null"
       ]
     },
+    "faculty": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "computer_science",
+            "data_decision_sciences",
+            "electrical_computer_engineering",
+            "mechanical_engineering",
+            "aerospace_engineering",
+            "civil_environmental_engineering",
+            "biomedical_engineering",
+            "chemical_engineering",
+            "materials_science",
+            "biotechnology_food",
+            "mathematics",
+            "physics",
+            "chemistry",
+            "biology",
+            "medicine",
+            "architecture_town_planning",
+            "education_science_technology",
+            "other"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "prefs": {
       "type": "object",
       "properties": {
@@ -127,6 +157,20 @@ Response `data`:
             "with",
             "without"
           ]
+        },
+        "onboardingTools": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "moodle",
+              "cheesefork",
+              "grpp",
+              "webwork",
+              "gradescope"
+            ]
+          }
         },
         "disabledPlugins": {
           "maxItems": 4,
@@ -212,6 +256,7 @@ Response `data`:
     "role",
     "technionVerified",
     "currentSemester",
+    "faculty",
     "prefs",
     "onboardedAt",
     "flags"
@@ -271,6 +316,29 @@ Body:
       "type": "string",
       "pattern": "^\\d{4}0[1-3]$"
     },
+    "faculty": {
+      "type": "string",
+      "enum": [
+        "computer_science",
+        "data_decision_sciences",
+        "electrical_computer_engineering",
+        "mechanical_engineering",
+        "aerospace_engineering",
+        "civil_environmental_engineering",
+        "biomedical_engineering",
+        "chemical_engineering",
+        "materials_science",
+        "biotechnology_food",
+        "mathematics",
+        "physics",
+        "chemistry",
+        "biology",
+        "medicine",
+        "architecture_town_planning",
+        "education_science_technology",
+        "other"
+      ]
+    },
     "prefs": {
       "type": "object",
       "properties": {
@@ -297,6 +365,20 @@ Body:
             "with",
             "without"
           ]
+        },
+        "onboardingTools": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "moodle",
+              "cheesefork",
+              "grpp",
+              "webwork",
+              "gradescope"
+            ]
+          }
         },
         "disabledPlugins": {
           "maxItems": 4,
@@ -439,6 +521,36 @@ Response `data`:
         "null"
       ]
     },
+    "faculty": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "computer_science",
+            "data_decision_sciences",
+            "electrical_computer_engineering",
+            "mechanical_engineering",
+            "aerospace_engineering",
+            "civil_environmental_engineering",
+            "biomedical_engineering",
+            "chemical_engineering",
+            "materials_science",
+            "biotechnology_food",
+            "mathematics",
+            "physics",
+            "chemistry",
+            "biology",
+            "medicine",
+            "architecture_town_planning",
+            "education_science_technology",
+            "other"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "prefs": {
       "type": "object",
       "properties": {
@@ -465,6 +577,20 @@ Response `data`:
             "with",
             "without"
           ]
+        },
+        "onboardingTools": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "moodle",
+              "cheesefork",
+              "grpp",
+              "webwork",
+              "gradescope"
+            ]
+          }
         },
         "disabledPlugins": {
           "maxItems": 4,
@@ -550,6 +676,7 @@ Response `data`:
     "role",
     "technionVerified",
     "currentSemester",
+    "faculty",
     "prefs",
     "onboardedAt",
     "flags"

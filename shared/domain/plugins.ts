@@ -1,3 +1,5 @@
+import type { Faculty } from "./faculty";
+
 /**
  * Settings → Plugins: the sites a student can connect. A plugin groups one or more feeds
  * (the API and database keep the word "feed"). Pure, so the list, the detail page and the
@@ -21,6 +23,47 @@ export const PLUGIN_FEED_KINDS: Record<PluginId, readonly FeedKind[]> = {
   webwork: ["extension"],
   gradescope: ["gradescope"],
 };
+
+/** Plugins with nothing to paste: only the Chrome extension can connect them. */
+export const EXTENSION_ONLY: readonly PluginId[] = ["webwork", "gradescope"];
+
+/** The plugins offered to a student: grades.cs is only for Computer Science. */
+export function availablePlugins(faculty: Faculty | null): PluginId[] {
+  return PLUGIN_IDS.filter((id) => id !== "grpp" || faculty === "computer_science");
+}
+
+/**
+ * The plugins Settings shows: the offered ones, plus grades.cs when it is already connected
+ * (it must stay reachable to disconnect) or while the faculty isn't known (accounts from before it).
+ */
+export function visiblePlugins(faculty: Faculty | null, feeds: readonly FeedLike[], semester: string | null): PluginId[] {
+  const offered = availablePlugins(faculty);
+  return PLUGIN_IDS.filter((id) => offered.includes(id) || faculty === null || pluginFeeds(id, feeds, semester).length > 0);
+}
+
+/** Ticked before the student chooses. */
+export function defaultTools(faculty: Faculty | null): PluginId[] {
+  const offered = availablePlugins(faculty);
+  return (["moodle", "cheesefork", "grpp"] as const).filter((id) => offered.includes(id));
+}
+
+/** The tools onboarding connects: the saved choice (or the defaults), minus what the faculty isn't offered. */
+export function selectedTools(saved: readonly PluginId[] | undefined, faculty: Faculty | null): PluginId[] {
+  const offered = availablePlugins(faculty);
+  return (saved ?? defaultTools(faculty)).filter((id) => offered.includes(id));
+}
+
+/** Ticks or unticks a tool. WeBWorK is read through Moodle, so it can't be picked without it. */
+export function toggleTool(tools: readonly PluginId[], id: PluginId): PluginId[] {
+  const next = new Set(tools);
+  if (next.delete(id)) {
+    if (id === "moodle") next.delete("webwork");
+  } else {
+    next.add(id);
+    if (id === "webwork") next.add("moodle");
+  }
+  return PLUGIN_IDS.filter((p) => next.has(p));
+}
 
 export type PluginState = "available" | "ok" | "attention" | "broken";
 

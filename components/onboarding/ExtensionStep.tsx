@@ -3,7 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Play, Puzzle, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cheeseforkProblem, useCheeseforkConnect } from "@/components/connect/use-cheesefork-connect";
+import { GrppPath } from "@/components/connect/GrppPath";
 import { GradescopeCoursePicker } from "@/components/connect/GradescopeCoursePicker";
 import { gradescopeError, useGradescopeConnect } from "@/components/connect/use-gradescope-connect";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +15,7 @@ import { useExtension } from "@/lib/extension/use-extension";
 import { useWebworkSwitch } from "@/lib/extension/use-webwork-switch";
 import { syncWebwork, type WebworkSyncResult } from "@/lib/extension/webwork-sync";
 import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
+import type { PluginId } from "@/shared/domain/plugins";
 import { MoodleAutoConnect } from "./MoodleAutoConnect";
 import { OnboardingFrame } from "./OnboardingFrame";
 import { TaskList, TaskRow, type TaskState } from "./TaskList";
@@ -38,7 +41,8 @@ function useStartOnce(when: boolean, fn: () => void) {
 
 /**
  * The "with the extension" path. Each step says what it will do; nothing opens until the
- * student clicks "Start connecting". Then, in order: Moodle (one sign-in) → WebWork (in the
+ * student clicks "Start connecting". Then, in order and only for the tools they picked: CheeseFork
+ * (its Export window, or a sign-in first) → Moodle (one sign-in) → WebWork (in the
  * background) → GR++ (sign in, then Settings → Auto-update) → Gradescope (in the background, or one
  * sign-in; it has no by-hand version, so a failure only points to Settings). Each tab closes by itself and the
  * extension brings this tab back. Whatever doesn't connect here gets its manual step next (see steps.ts).
@@ -46,26 +50,37 @@ function useStartOnce(when: boolean, fn: () => void) {
 export function ExtensionStep() {
   const t = useTranslations("onboarding.extension");
   const to = useTranslations("onboarding");
-  const tg = useTranslations("onboarding.grpp");
   const tgs = useTranslations("plugins.gradescope");
+  const tp = useTranslations("plugins");
+  const tcf = useTranslations("onboarding.cheesefork.auto");
   const router = useRouter();
   const qc = useQueryClient();
   const semester = useActiveSemester();
   const me = useMe();
   const feeds = useFeeds();
   const patch = usePatchMe();
-  const { needs } = useOnboardingFlow();
+  const flow = useOnboardingFlow();
+  const { tools } = flow;
   const ext = useExtension(2000);
   const webworkSwitch = useWebworkSwitch();
   const [moodleDone, setMoodleDone] = useState<MoodleStatusFinish | null>(null);
   const [moodle, setMoodle] = useState<Attempt>("idle");
   const [webworkRun, setWebwork] = useState<WebworkState>(null);
   const [grpp, setGrpp] = useState<Attempt>("idle");
+  const cheesefork = useCheeseforkConnect(semester);
   const gradescope = useGradescopeConnect(semester);
   // Nothing opens until the student asks: the tabs then open one after another.
   const [started, setStarted] = useState(false);
+  // Next keeps a left step mounted, hidden: coming back (maybe with other tools) asks again.
+  useEffect(() => () => setStarted(false), []);
 
   const live = (kind: string) => Boolean(feeds.data?.some((f) => f.kind === kind && f.semester === semester && f.status !== "broken" && f.status !== "expired"));
+  // A tool the student didn't pick has no row, never runs, and nothing waits for it.
+  const picked = (id: PluginId) => tools.includes(id);
+  const lastPicked = (["gradescope", "grpp", "webwork", "moodle", "cheesefork"] as const).find(picked);
+  const cfConnected = cheesefork.state === "ok" || (cheesefork.state === null && live("cheesefork"));
+  const cfProblem = cheeseforkProblem(cheesefork.state);
+  const cfFinished = !picked("cheesefork") || cfConnected || cfProblem !== null;
   const moodleConnected = Boolean(moodleDone) || live("moodle_ws");
   const grppConnected = live("grpp");
   const grppSkipped = (me.data?.prefs.skippedOnboardingSteps ?? []).includes("grpp");
@@ -74,17 +89,39 @@ export function ExtensionStep() {
 
   // Without Moodle there is nothing to read WebWork with: that counts as finished.
   const webwork: WebworkState = webworkRun ?? (moodle === "failed" && !moodleConnected ? { status: "no-moodle" } : null);
-  const moodleFinished = moodleConnected || moodle === "failed";
-  const webworkFinished = webwork !== null && webwork !== "running";
-  const grppFinished = grppConnected || grppSkipped || grpp === "failed";
+  const moodleFinished = !picked("moodle") || moodleConnected || moodle === "failed";
+  const webworkFinished = !picked("webwork") || (webwork !== null && webwork !== "running");
+  const grppFinished = !picked("grpp") || grppConnected || grppSkipped || grpp === "failed";
   const gsRun = gradescope.state;
   const gsConnected = (gsRun !== null && gsRun !== "running" && gsRun.status === "ok") || (gsRun === null && live("gradescope"));
   const gsError = gradescopeError(gsRun);
-  const gsFinished = gsConnected || (gsSkipped && gsRun !== "running") || gsError !== null;
-  const allFinished = moodleFinished && webworkFinished && grppFinished && gsFinished;
-  const missing = [needs.moodle && moodleFinished ? t("summary.moodle") : null, needs.grpp && grppFinished ? t("summary.grpp") : null].filter(Boolean);
+  const gsFinished = !picked("gradescope") || gsConnected || (gsSkipped && gsRun !== "running") || gsError !== null;
+  const allFinished = cfFinished && moodleFinished && webworkFinished && grppFinished && gsFinished;
+  // The feeds list catches up a moment after connecting: what connected here isn't missing.
+  const connectedHere: Partial<Record<PluginId, boolean>> = { cheesefork: cfConnected, moodle: moodleConnected, grpp: grppConnected };
+  const needs = flow.needs.filter((id) => !connectedHere[id]);
+  const missing = needs.map((id) => tp(`${id}.name`));
+  // Didn't work, and there is no by-hand step for it.
+  const later = [
+    cfProblem === "empty" ? "cheesefork" : null,
+    picked("webwork") && webworkRun !== null && webworkRun !== "running" && (webworkRun.status === "failed" || webworkRun.status === "timeout") ? "webwork" : null,
+    picked("gradescope") && gsError && !gsConnected ? "gradescope" : null,
+  ].filter((id) => id !== null) as PluginId[];
 
-  // 2. WebWork: as soon as Moodle is connected; without Moodle there is nothing to read it with.
+  const skipStep = async (step: "cheesefork" | "grpp" | "gradescope") => {
+    const skipped = new Set(me.data?.prefs.skippedOnboardingSteps ?? []);
+    skipped.add(step);
+    await patch.mutateAsync({ prefs: { skippedOnboardingSteps: [...skipped] } }).catch(() => undefined);
+  };
+
+  // 1. CheeseFork: first, so its courses are there for the rest. An empty schedule has nothing to
+  // connect by hand either, so it counts as skipped.
+  const runCheesefork = async () => {
+    if ((await cheesefork.run()) === "empty") await skipStep("cheesefork");
+  };
+  useStartOnce(started && ready && picked("cheesefork") && !live("cheesefork"), () => void runCheesefork());
+
+  // 3. WebWork: as soon as Moodle is connected; without Moodle there is nothing to read it with.
   const runWebwork = async () => {
     if (!semester) return;
     setWebwork("running");
@@ -97,20 +134,15 @@ export function ExtensionStep() {
       setWebwork({ status: "failed" });
     }
   };
-  useStartOnce(started && ready && moodleConnected, () => void runWebwork());
+  useStartOnce(started && ready && picked("webwork") && cfFinished && moodleConnected, () => void runWebwork());
 
-  // 4. Gradescope: last, so the courses from CheeseFork and Moodle are there to match with.
-  useStartOnce(started && ready && moodleFinished && webworkFinished && grppFinished && !gsSkipped && !live("gradescope"), () => void gradescope.run());
+  // 5. Gradescope: last, so the courses from CheeseFork and Moodle are there to match with.
+  useStartOnce(started && ready && picked("gradescope") && cfFinished && moodleFinished && webworkFinished && grppFinished && !gsSkipped && !live("gradescope"), () => void gradescope.run());
 
-  const next = () => router.push(`/app/onboarding/${nextStep("extension", "with", needs)}`);
+  const next = () => router.push(`/app/onboarding/${nextStep("extension", { ...flow, needs, path: "with" })}`);
   const withoutIt = async () => {
     await patch.mutateAsync({ prefs: { onboardingPath: "without" } }).catch(() => undefined);
-    router.push("/app/onboarding/moodle");
-  };
-  const skipStep = async (step: "grpp" | "gradescope") => {
-    const skipped = new Set(me.data?.prefs.skippedOnboardingSteps ?? []);
-    skipped.add(step);
-    await patch.mutateAsync({ prefs: { skippedOnboardingSteps: [...skipped] } }).catch(() => undefined);
+    router.push(`/app/onboarding/${nextStep("method", { ...flow, path: "without" })}`);
   };
   const skipGrpp = () => skipStep("grpp");
   const skipGradescope = () => {
@@ -122,7 +154,8 @@ export function ExtensionStep() {
   const moodleSummary = moodleDone
     ? [moodleDone.calendarCreated ? tm("doneCalendar", { count: moodleDone.assignments }) : null, tm("doneSubmitted", { count: moodleDone.submitted })].filter(Boolean).join(" ")
     : t("alreadyConnected");
-  const moodleState: TaskState = moodleConnected ? "done" : !started || !ready ? "pending" : moodle === "failed" ? "failed" : "active";
+  const cfState: TaskState = cfConnected ? "done" : cheesefork.state === "running" ? "active" : cfProblem ? "failed" : "pending";
+  const moodleState: TaskState = moodleConnected ? "done" : !started || !ready || !cfFinished ? "pending" : moodle === "failed" ? "failed" : "active";
   const webworkState: TaskState =
     webwork === "running"
       ? "active"
@@ -137,7 +170,7 @@ export function ExtensionStep() {
     ? "done"
     : grppSkipped
       ? "skipped"
-      : !started || !ready || !webworkFinished
+      : !started || !ready || !cfFinished || !moodleFinished || !webworkFinished
         ? "pending"
         : grpp === "failed"
           ? "failed"
@@ -165,8 +198,22 @@ export function ExtensionStep() {
         )
       }
     >
+      {!started && (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-tile bg-paper p-4">
+          <div className="min-w-48 flex-1">
+            <p className="font-semibold">{t(picked("grpp") ? "handsOffGrpp" : "handsOff")}</p>
+            <p className="mt-1 text-meta text-muted">{t("startNote")}</p>
+          </div>
+          <Button onClick={() => setStarted(true)} disabled={!ready}>
+            <Play className="size-4" aria-hidden />
+            {t("start")}
+          </Button>
+        </div>
+      )}
+
       <TaskList>
         <TaskRow
+          last={lastPicked === undefined}
           state={ext.installed ? "done" : "active"}
           title={t("installTitle")}
           status={ext.installed ? t("installed", { version: ext.version ?? "" }) : t("installBody")}
@@ -191,117 +238,150 @@ export function ExtensionStep() {
           }
         />
 
-        <TaskRow
-          state={moodleState}
-          title={t("moodleTitle")}
-          status={moodleState === "done" ? moodleSummary : moodleState === "pending" ? t("plan.moodle") : moodleState === "failed" ? t("laterByHand") : undefined}
-          details={
-            moodleState === "active" || moodleState === "failed" ? (
-              <MoodleAutoConnect semester={semester ?? undefined} autoStart compact manual={false} onDone={setMoodleDone} onFailed={() => setMoodle("failed")} />
-            ) : undefined
-          }
-        />
+        {picked("cheesefork") && (
+          <TaskRow
+            last={lastPicked === "cheesefork"}
+            state={cfState}
+            title={tp("cheesefork.name")}
+            status={
+              cfState === "done"
+                ? t("cheesefork.connected")
+                : cfState === "active"
+                  ? tcf("running")
+                  : cfProblem
+                    ? `${tcf(`error.${cfProblem}`)}${cfProblem === "empty" ? "" : ` ${t("laterByHand")}`}`
+                    : t("plan.cheesefork")
+            }
+            extra={
+              cfState === "active" ? (
+                <button type="button" onClick={cheesefork.cancel} className="text-meta text-muted underline">
+                  {tcf("cancel")}
+                </button>
+              ) : cfState === "failed" ? (
+                <button type="button" onClick={() => void runCheesefork()} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                  <RotateCcw className="size-3.5" aria-hidden />
+                  {t("webwork.retry")}
+                </button>
+              ) : undefined
+            }
+          />
+        )}
 
-        <TaskRow
-          state={webworkState}
-          title={t("webworkTitle")}
-          status={webworkState === "pending" ? t("plan.webwork") : <WebworkStatus state={webwork} />}
-          extra={
-            webworkState === "failed" ? (
-              <button type="button" onClick={runWebwork} className="inline-flex items-center gap-1 text-meta font-semibold underline">
-                <RotateCcw className="size-3.5" aria-hidden />
-                {t("webwork.retry")}
-              </button>
-            ) : undefined
-          }
-        />
+        {picked("moodle") && (
+          <TaskRow
+            last={lastPicked === "moodle"}
+            state={moodleState}
+            title={t("moodleTitle")}
+            status={moodleState === "done" ? moodleSummary : moodleState === "pending" ? t("plan.moodle") : moodleState === "failed" ? t("laterByHand") : undefined}
+            details={
+              moodleState === "active" || moodleState === "failed" ? (
+                <MoodleAutoConnect semester={semester ?? undefined} autoStart compact manual={false} onDone={setMoodleDone} onFailed={() => setMoodle("failed")} />
+              ) : undefined
+            }
+          />
+        )}
 
-        <TaskRow
-          state={grppState}
-          title={t("grppTitle")}
-          status={
-            grppState === "done"
-              ? t("grppConnected")
-              : grppState === "skipped"
-                ? t("grppSkipped")
-                : grppState === "pending"
-                  ? t("plan.grpp")
-                  : grppState === "failed"
-                    ? t("laterByHand")
-                    : undefined
-          }
-          extra={
-            grppState === "pending" ? (
-              <button type="button" onClick={skipGrpp} className="text-meta text-muted underline">
-                {tg("notCs")}
-              </button>
-            ) : undefined
-          }
-          details={
-            grppState === "active" || grppState === "failed" ? (
-              <GrppAutoConnect semester={semester} onFailed={() => setGrpp("failed")} onSkip={skipGrpp} />
-            ) : undefined
-          }
-        />
+        {picked("webwork") && (
+          <TaskRow
+            last={lastPicked === "webwork"}
+            state={webworkState}
+            title={t("webworkTitle")}
+            status={webworkState === "pending" ? t("plan.webwork") : <WebworkStatus state={webwork} />}
+            extra={
+              webworkState === "failed" ? (
+                <button type="button" onClick={runWebwork} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                  <RotateCcw className="size-3.5" aria-hidden />
+                  {t("webwork.retry")}
+                </button>
+              ) : undefined
+            }
+          />
+        )}
 
-        <TaskRow
-          last
-          state={gsState}
-          title="Gradescope"
-          status={
-            gsState === "done"
-              ? gsRun !== null && gsRun !== "running" && gsRun.status === "ok" && gsRun.courses > 0
-                ? t("gradescope.ok", { assignments: gsRun.assignments, courses: gsRun.courses })
-                : t("gradescope.connected")
-              : gsState === "active"
-                ? t("gradescope.running")
-                : gsState === "skipped"
-                  ? t("gradescope.skipped")
-                  : gsState === "failed"
-                    ? `${tgs(`error.${gsError ?? "failed"}`)} ${t("gradescope.later")}`
-                    : t("plan.gradescope")
-          }
-          extra={
-            gsState === "done" ? undefined : (
-              <span className="flex flex-wrap items-center gap-3">
-                {gsState === "failed" && (
-                  <button type="button" onClick={() => void gradescope.run()} className="inline-flex items-center gap-1 text-meta font-semibold underline">
-                    <RotateCcw className="size-3.5" aria-hidden />
-                    {t("webwork.retry")}
+        {picked("grpp") && (
+          <TaskRow
+            last={lastPicked === "grpp"}
+            state={grppState}
+            title={t("grppTitle")}
+            status={
+              grppState === "done"
+                ? t("grppConnected")
+                : grppState === "skipped"
+                  ? t("grppSkipped")
+                  : grppState === "pending"
+                    ? t("plan.grpp")
+                    : grppState === "failed"
+                      ? t("laterByHand")
+                      : undefined
+            }
+            extra={
+              grppState === "pending" ? (
+                <div className="mt-2 grid justify-items-start gap-2">
+                  <GrppPath />
+                  <button type="button" onClick={skipGrpp} className="text-meta text-muted underline">
+                    {to("skipForNow")}
                   </button>
-                )}
-                {gsState !== "skipped" && gsState !== "failed" && (
-                  <button type="button" onClick={skipGradescope} className="text-meta text-muted underline">
-                    {t("gradescope.notMine")}
-                  </button>
-                )}
-              </span>
-            )
-          }
-          details={
-            gsState === "done" && gsAsk.length > 0 && semester ? (
-              <div className="grid gap-3">
-                <p className="text-meta">{tgs("match.body")}</p>
-                <GradescopeCoursePicker courses={gsAsk} semester={semester} onSaved={() => void gradescope.run()} />
-              </div>
-            ) : undefined
-          }
-        />
+                </div>
+              ) : undefined
+            }
+            details={
+              grppState === "active" || grppState === "failed" ? (
+                <GrppAutoConnect semester={semester} onFailed={() => setGrpp("failed")} onSkip={skipGrpp} />
+              ) : undefined
+            }
+          />
+        )}
+
+        {picked("gradescope") && (
+          <TaskRow
+            last={lastPicked === "gradescope"}
+            state={gsState}
+            title="Gradescope"
+            status={
+              gsState === "done"
+                ? gsRun !== null && gsRun !== "running" && gsRun.status === "ok" && gsRun.courses > 0
+                  ? t("gradescope.ok", { assignments: gsRun.assignments, courses: gsRun.courses })
+                  : t("gradescope.connected")
+                : gsState === "active"
+                  ? t("gradescope.running")
+                  : gsState === "skipped"
+                    ? t("gradescope.skipped")
+                    : gsState === "failed"
+                      ? `${tgs(`error.${gsError ?? "failed"}`)} ${t("gradescope.later")}`
+                      : t("plan.gradescope")
+            }
+            extra={
+              gsState === "done" ? undefined : (
+                <span className="flex flex-wrap items-center gap-3">
+                  {gsState === "failed" && (
+                    <button type="button" onClick={() => void gradescope.run()} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                      <RotateCcw className="size-3.5" aria-hidden />
+                      {t("webwork.retry")}
+                    </button>
+                  )}
+                  {gsState !== "skipped" && gsState !== "failed" && (
+                    <button type="button" onClick={skipGradescope} className="text-meta text-muted underline">
+                      {t("gradescope.notMine")}
+                    </button>
+                  )}
+                </span>
+              )
+            }
+            details={
+              gsState === "done" && gsAsk.length > 0 && semester ? (
+                <div className="grid gap-3">
+                  <p className="text-meta">{tgs("match.body")}</p>
+                  <GradescopeCoursePicker courses={gsAsk} semester={semester} onSaved={() => void gradescope.run()} />
+                </div>
+              ) : undefined
+            }
+          />
+        )}
       </TaskList>
-
-      {!started && (
-        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-tile bg-paper p-4">
-          <p className="min-w-48 flex-1 text-meta">{t("startNote")}</p>
-          <Button onClick={() => setStarted(true)} disabled={!ready}>
-            <Play className="size-4" aria-hidden />
-            {t("start")}
-          </Button>
-        </div>
-      )}
 
       {allFinished && (
         <p className="mt-6 rounded-tile bg-paper p-3 text-meta" role="status">
-          {missing.length ? t("summary.next", { items: missing.join(", ") }) : t(gsError && !gsConnected ? "summary.gradescopeLater" : "summary.all")}
+          {missing.length ? t("summary.next", { items: missing.join(", ") }) : later.length ? t("summary.later", { items: later.map((id) => tp(`${id}.name`)).join(", ") }) : t("summary.all")}
         </p>
       )}
     </OnboardingFrame>
@@ -321,12 +401,12 @@ function WebworkStatus({ state }: { state: WebworkState }) {
 function GrppAutoConnect({ semester, onFailed, onSkip }: { semester: string | null; onFailed: () => void; onSkip: () => void }) {
   const t = useTranslations("onboarding.extension.grpp");
   const tg = useTranslations("onboarding.grpp");
+  const to = useTranslations("onboarding");
   const create = useCreateFeed();
   const [phase, setPhase] = useState<"idle" | "waiting" | "connecting">("idle");
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
-  const b = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
 
   const fail = (message: string) => {
     setError(message);
@@ -357,7 +437,7 @@ function GrppAutoConnect({ semester, onFailed, onSkip }: { semester: string | nu
 
   return (
     <div className="grid gap-2">
-      <p className="text-meta">{t.rich("body", { b })}</p>
+      <GrppPath />
       <div className="flex flex-wrap items-center gap-3">
         {phase === "idle" ? (
           <>
@@ -366,7 +446,7 @@ function GrppAutoConnect({ semester, onFailed, onSkip }: { semester: string | nu
               {t("retry")}
             </Button>
             <button type="button" onClick={onSkip} className="text-meta text-muted underline">
-              {tg("notCs")}
+              {to("skipForNow")}
             </button>
           </>
         ) : (

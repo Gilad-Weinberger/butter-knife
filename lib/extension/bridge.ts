@@ -143,6 +143,16 @@ export function captureGrppLink(signal?: AbortSignal): Promise<CaptureOutcome> {
 }
 
 /**
+ * Opens CheeseFork in a new tab through the extension, which reads the semester's calendar link
+ * from its Export window and closes the tab (the student only signs in, if they weren't). Without
+ * a link the outcome is data `{ reason }`: "empty" (no schedule), "other_semester" or "failed".
+ * Needs extension 0.9.0 or later (older ones answer bad_request).
+ */
+export function captureCheeseforkLink(semester: string, signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "cheesefork.start", semester }, signal);
+}
+
+/**
  * Has the extension open each Moodle LTI activity with the student's own session and read
  * WebWork's set lists. Resolves with the sets per course (nothing is kept by the extension).
  * Needs extension 0.2.0 or later.
