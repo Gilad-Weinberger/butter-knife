@@ -223,22 +223,29 @@ async function regroup(userId: string, feedId: string, mapping?: { numbers: Read
   return rows.filter((r) => r.base_id).length;
 }
 
-/** The student attaches a Gradescope assignment to a Moodle one of the same course, or separates it (null). */
-export async function setPartOf(userId: string, assignmentId: string, baseId: string | null): Promise<void> {
+/**
+ * The student attaches Gradescope assignments to a Moodle one of the same course, separates them
+ * (null), or hands them back to the automatic matching ("auto"). Several: the questions of one joined card.
+ */
+export async function setPartOf(userId: string, assignmentIds: string[], target: string | null): Promise<void> {
   const db = adminDb();
-  const { data: row, error } = await db
+  const { data: rows, error } = await db
     .from("gradescope_items")
     .select("feed_id, base_id, assignments!gradescope_items_assignment_id_fkey!inner(course_id)")
     .eq("user_id", userId)
-    .eq("assignment_id", assignmentId)
-    .maybeSingle();
+    .in("assignment_id", assignmentIds);
   if (error) throw fromDbError(error, "Assignment");
-  if (!row) throw notFound("Assignment");
-  if (baseId) {
-    const { data: base } = await db.from("assignments").select("id").eq("id", baseId).eq("source", "moodle").eq("course_id", row.assignments.course_id).is("removed_at", null).maybeSingle();
+  const first = rows[0];
+  if (!first || rows.length !== assignmentIds.length) throw notFound("Assignment");
+  const auto = target === "auto";
+  if (target && !auto) {
+    const { data: base } = await db.from("assignments").select("id").eq("id", target).eq("source", "moodle").eq("course_id", first.assignments.course_id).is("removed_at", null).maybeSingle();
     if (!base) throw new AppError("validation_failed", "Not a Moodle assignment of the same course", { fieldErrors: { baseId: ["unknown"] } });
   }
-  const { error: upErr } = await db.from("gradescope_items").update({ base_id: baseId, origin: "manual" }).eq("user_id", userId).eq("assignment_id", assignmentId);
+  // "auto" keeps the current base for now: regroup() below matches it again.
+  const update = auto ? { origin: "auto" } : { base_id: target, origin: "manual" };
+  const { error: upErr } = await db.from("gradescope_items").update(update).eq("user_id", userId).in("assignment_id", assignmentIds);
   if (upErr) throw fromDbError(upErr, "Assignment");
-  await regroup(userId, row.feed_id, undefined, row.base_id && row.base_id !== baseId ? [row.base_id] : []);
+  const former = auto ? [] : rows.flatMap((r) => (r.base_id && r.base_id !== target ? [r.base_id] : []));
+  await regroup(userId, first.feed_id, undefined, former);
 }

@@ -17,6 +17,7 @@ import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
 import { needsReconnect, pluginFeeds, pluginState, type PluginId } from "@/shared/domain/plugins";
 import { DisconnectButton, FeedRow } from "./FeedRow";
 import { GradescopeCourses } from "./GradescopeConnect";
+import { GradescopeJoining } from "./GradescopeJoining";
 import { PluginConnect, type MoodleWay } from "./PluginConnect";
 import { PluginIcon, PluginStatus } from "./plugin-style";
 
@@ -207,6 +208,15 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
       {id === "gradescope" && feeds.length > 0 && (
         <Card title={t("gradescope.match.title")}>
           <GradescopeCourses />
+          <a href="#plugins/moodle" className="mt-4 inline-block text-meta font-semibold underline">
+            {t("joining.link")}
+          </a>
+        </Card>
+      )}
+
+      {id === "moodle" && pluginFeeds("gradescope", query.data ?? [], semester).length > 0 && (
+        <Card title={t("joining.title")}>
+          <GradescopeJoining />
         </Card>
       )}
 

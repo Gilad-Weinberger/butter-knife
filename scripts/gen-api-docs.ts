@@ -63,7 +63,7 @@ const ROUTES: Record<string, Route[]> = {
     { method: "GET", path: "/api/v1/calendar", summary: "Lessons, exams, deadlines and work blocks in a range (≤ 62 days)", query: p.CalendarQuery, response: p.CalendarResponse, notes: "`meta.partial` is true when a layer failed." },
     ...item("assignments"),
     { method: "POST", path: "/api/v1/assignments/{id}/keep-as-task", summary: "Copy a removed assignment into a personal task, with notes", response: p.ItemSchema, notes: "Idempotency-Key supported." },
-    { method: "PUT", path: "/api/v1/assignments/{id}/part-of", summary: "Attach my Gradescope assignment to a Moodle one of the same course, or separate it (`null`)", body: gradescope.PartOfBody, response: p.ItemDetailSchema, notes: "Later syncs keep the choice. Answers with the Moodle assignment, or the separated one." },
+    { method: "PUT", path: "/api/v1/assignments/{id}/part-of", summary: "Attach my Gradescope assignment to a Moodle one of the same course, separate it (`null`), or match it automatically again (`\"auto\"`)", body: gradescope.PartOfBody, response: p.ItemDetailSchema, notes: "Later syncs keep the choice. Attaching a joined card attaches all its questions. Answers with the Moodle assignment, or this one." },
     { method: "POST", path: "/api/v1/tasks", summary: "Create a personal task", body: p.CreateTaskBody, response: p.ItemSchema, notes: "Idempotency-Key supported." },
     { method: "PATCH", path: "/api/v1/tasks/{id}", summary: "Rename or re-date a task", body: p.PatchTaskBody, response: p.ItemSchema },
     { method: "DELETE", path: "/api/v1/tasks/{id}", summary: "Delete a task", notes: "Returns 204." },

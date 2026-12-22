@@ -5,7 +5,7 @@ import { matchCourses } from "@/shared/domain/gradescope-match";
 import type { Session } from "../auth/session";
 import { createGradescopeFeed, findGradescopeFeed, importGradescope, setPartOf } from "../ingest/gradescope";
 import { getMe } from "./me.service";
-import { getItem } from "./planning.service";
+import { cardAssignmentIds, getItem } from "./planning.service";
 import { enrolledCourses } from "./semester-scope";
 
 /** The student's courses this semester and the Gradescope courses they matched by hand. */
@@ -28,8 +28,9 @@ export async function gradescopeImport(session: Session, body: GradescopeImport)
   return importGradescope(session.userId, body, enrolled, choices);
 }
 
-/** Attach to a Moodle assignment or separate; answers with the card to show next. */
+/** Attach to a Moodle assignment (a joined card: all its questions), separate, or match automatically again; answers with the card to show next. */
 export async function putPartOf(session: Session, assignmentId: string, baseId: string | null): Promise<ItemDetail> {
-  await setPartOf(session.userId, assignmentId, baseId);
-  return getItem(session, { kind: "assignment", id: baseId ?? assignmentId });
+  const attach = baseId !== null && baseId !== "auto";
+  await setPartOf(session.userId, attach ? await cardAssignmentIds(session, assignmentId) : [assignmentId], baseId);
+  return getItem(session, { kind: "assignment", id: attach ? baseId : assignmentId });
 }

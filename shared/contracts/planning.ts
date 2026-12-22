@@ -13,13 +13,15 @@ export const CourseRefSchema = z.object({
 });
 export type CourseRef = z.infer<typeof CourseRefSchema>;
 
-/** A Gradescope assignment that belongs to a Moodle one: often one per question. */
+/** One Gradescope assignment of a card that joins several: often one per question. */
 export const ItemPartSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   url: z.string().nullable(),
   submitted: z.boolean(),
   dueAt: z.string(),
+  /** The question its title names ("1", "2a"); null when the titles don't tell the parts apart. */
+  label: z.string().nullable(),
 });
 export type ItemPart = z.infer<typeof ItemPartSchema>;
 
@@ -47,7 +49,10 @@ export const ItemSchema = z.object({
   removed: z.boolean(),
   plannedMinutes: z.number().int(),
   estimateHours: z.number().nullable(),
-  /** Gradescope assignments merged into this Moodle one. dueAt and status then follow them. */
+  /**
+   * Gradescope assignments merged into this Moodle one, or the questions of one homework joined
+   * into this card (its id is then one of theirs). dueAt and status follow them.
+   */
   parts: z.array(ItemPartSchema),
 });
 export type Item = z.infer<typeof ItemSchema>;
@@ -82,8 +87,10 @@ export const ItemDetailSchema = ItemSchema.extend({
   notesVersion: z.number().int(),
   suggestedSessionMinutes: z.number().int(),
   pulse: z.record(z.string(), z.unknown()).nullable(),
-  /** A Gradescope assignment merged into this Moodle one. */
+  /** The card this Gradescope assignment is shown in: a Moodle one, or its homework's joined card. */
   partOf: z.object({ id: z.uuid(), title: z.string() }).nullable(),
+  /** A Gradescope assignment the student separated by hand: never joined automatically. */
+  separated: z.boolean(),
 });
 export type ItemDetail = z.infer<typeof ItemDetailSchema>;
 
@@ -175,6 +182,8 @@ export const CalendarItemSchema = z.object({
   label: z.string().nullable(),
   /** Lessons: who teaches this one (lecturer or TA), from the catalog. */
   staff: z.string().nullable(),
+  /** Deadlines of several Gradescope assignments: submitted or not, in order. Empty otherwise. */
+  parts: z.array(z.boolean()),
 });
 export type CalendarItem = z.infer<typeof CalendarItemSchema>;
 export const CalendarResponse = z.object({ items: z.array(CalendarItemSchema) });

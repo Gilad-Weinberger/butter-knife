@@ -47,34 +47,37 @@ describe("submittedCounts", () => {
 });
 
 describe("foldParts", () => {
-  const row = (assignmentId: string, baseId: string | null, submitted = false) => ({ assignmentId, baseId, submitted });
+  const row = (assignmentId: string, baseId: string | null, submitted = false) => ({ assignmentId, baseId, submitted, manual: false, externalId: `gs:7:${assignmentId}`, firstSeenAt: "2026-12-01T00:00:00Z" });
+  const on = { twins: true, questions: true };
   it("folds parts into their Moodle card, with the next deadline", () => {
     const out = foldParts(
       [item("m", { plannedMinutes: 30 }), gs("q2", { dueAt: "2026-12-21T10:00:00Z", plannedMinutes: 60 }), gs("q1", { dueAt: "2026-12-19T10:00:00Z" })],
       [row("q1", "m", true), row("q2", "m")],
+      on,
     );
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ id: "m", dueAt: "2026-12-21T10:00:00Z", canonicalDueAt: "2026-12-20T10:00:00Z", plannedMinutes: 90 });
     expect(out[0]!.parts.map((p) => [p.id, p.submitted])).toEqual([["q1", true], ["q2", false]]);
   });
   it("hides what only a classmate's account reported", () => {
-    expect(foldParts([gs("theirs")], [])).toEqual([]);
+    expect(foldParts([gs("theirs")], [], on)).toEqual([]);
   });
   it("shows parts on their own when the Moodle card isn't there", () => {
-    expect(foldParts([gs("q1")], [row("q1", "m")]).map((i) => i.id)).toEqual(["q1"]);
-    expect(foldParts([item("m", { removed: true }), gs("q1")], [row("q1", "m")]).map((i) => i.id)).toEqual(["m", "q1"]);
+    expect(foldParts([gs("q1")], [row("q1", "m")], on).map((i) => i.id)).toEqual(["q1"]);
+    expect(foldParts([item("m", { removed: true }), gs("q1")], [row("q1", "m")], on).map((i) => i.id)).toEqual(["m", "q1"]);
   });
   it("drops a removed part", () => {
-    expect(foldParts([item("m"), gs("q1", { removed: true })], [row("q1", "m")])[0]!.parts).toEqual([]);
+    expect(foldParts([item("m"), gs("q1", { removed: true })], [row("q1", "m")], on)[0]!.parts).toEqual([]);
   });
 });
 
 describe("primaryLink", () => {
-  const part = (id: string) => ({ id, title: id, url: `https://www.gradescope.com/${id}`, submitted: false, dueAt: "" });
+  const part = (id: string) => ({ id, title: id, url: `https://www.gradescope.com/${id}`, submitted: false, dueAt: "", label: null });
   it("opens the one Gradescope assignment, else the item's own page", () => {
     expect(primaryLink(item("m", { parts: [part("a")] }))).toEqual({ url: "https://www.gradescope.com/a", site: "gradescope" });
     expect(primaryLink(item("m", { parts: [part("a"), part("b")] }))?.site).toBe("moodle");
     expect(primaryLink(gs("g"))?.site).toBe("gradescope");
+    expect(primaryLink(gs("g", { parts: [part("a"), part("b")] }))).toBeNull(); // joined questions share no page
     expect(primaryLink(item("p", { source: "grpp" }))).toBeNull();
   });
 });

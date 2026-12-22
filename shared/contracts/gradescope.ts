@@ -84,6 +84,6 @@ export type GradescopeImportResult = z.infer<typeof GradescopeImportResultSchema
 export const GradescopeChoicesSchema = z.record(GradescopeIdSchema, z.string().regex(/^\d{6}$/).nullable()).refine((r) => Object.keys(r).length <= 100, "too many courses");
 export type GradescopeChoices = z.infer<typeof GradescopeChoicesSchema>;
 
-/** PUT /api/v1/assignments/{id}/part-of: attach a Gradescope assignment to a Moodle one, or separate it. */
-export const PartOfBody = z.object({ baseId: z.uuid().nullable() }).strict();
+/** PUT /api/v1/assignments/{id}/part-of: attach a Gradescope assignment to a Moodle one, separate it (null), or match it automatically again ("auto"). */
+export const PartOfBody = z.object({ baseId: z.union([z.uuid(), z.literal("auto")]).nullable() }).strict();
 export type PartOf = z.infer<typeof PartOfBody>;

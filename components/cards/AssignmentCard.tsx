@@ -12,7 +12,7 @@ import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
 import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
 import { isNamedSite, primaryLink } from "@/shared/domain/item-link";
-import { PartsMenu } from "./PartsMenu";
+import { PartsStrip } from "./PartsStrip";
 import { IGNORED, STATUS_SHORTCUT, WORK_STATUSES, statusForProgress, type Status } from "@/shared/domain/status";
 
 /**
@@ -116,6 +116,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           </span>
           {item.title}
         </button>
+        {item.parts.length > 1 && <PartsStrip parts={item.parts} noDrag={noDragRef} />}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">
           {due.text && (
             <time dateTime={item.dueAt ?? undefined} className={overdue ? "font-bold text-overdue-ink" : due.tone === "soon" ? "font-semibold text-ink" : "text-muted"}>
@@ -149,9 +150,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
         )}
       </div>
       <div className="flex flex-col items-center justify-between">
-        {item.parts.length > 1 ? (
-          <PartsMenu item={item} noDrag={noDragRef} buttonClass={linkClass} />
-        ) : link ? (
+        {link ? (
           // Opens the assignment's own page (Moodle, WeBWorK or Gradescope) in a new tab.
           <a
             ref={noDragRef}

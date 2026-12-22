@@ -1,19 +1,20 @@
 "use client";
 import { Check, Circle, ExternalLink } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useItems, usePartOf } from "@/lib/api-client/queries";
+import { useItems, useMe, usePartOf } from "@/lib/api-client/queries";
 import { formatDateTime } from "@/lib/format";
 import { toastError } from "@/lib/stores/toast";
 import type { ItemDetail } from "@/shared/contracts/planning";
+import { joinSettings } from "@/shared/domain/item-parts";
 
 const small = "rounded-pill px-3 py-1 text-meta font-semibold text-muted hover:bg-paper hover:text-ink disabled:opacity-50 focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
 
-/** A Moodle homework's Gradescope parts, each with its link. */
+/** A card's Gradescope parts, each with its link. */
 export function GradescopeParts({ item }: { item: ItemDetail }) {
   const t = useTranslations("item.gradescope");
   const locale = useLocale();
   const move = usePartOf();
-  const moodleDiffers = item.canonicalDueAt && item.dueAt && Date.parse(item.canonicalDueAt) !== Date.parse(item.dueAt);
+  const moodleDiffers = item.source === "moodle" && item.canonicalDueAt && item.dueAt && Date.parse(item.canonicalDueAt) !== Date.parse(item.dueAt);
   return (
     <div className="grid gap-2">
       <ul className="grid gap-1">
@@ -30,7 +31,9 @@ export function GradescopeParts({ item }: { item: ItemDetail }) {
                 <span dir="auto">{p.title}</span>
               )}
               <p className="text-meta text-muted">
-                {t(p.submitted ? "submitted" : "notSubmitted")} · {formatDateTime(p.dueAt, locale)}
+                {t(p.submitted ? "submitted" : "notSubmitted")}
+                {/* The questions of a homework share its deadline: say it only when one doesn't. */}
+                {item.dueAt && Date.parse(p.dueAt) !== Date.parse(item.dueAt) && ` · ${formatDateTime(p.dueAt, locale)}`}
               </p>
             </div>
             <button
@@ -50,10 +53,11 @@ export function GradescopeParts({ item }: { item: ItemDetail }) {
   );
 }
 
-/** A Gradescope assignment: the Moodle homework it belongs to, or a way to pick one. */
+/** A Gradescope assignment: the card it belongs to, or ways to put it in one. */
 export function GradescopePartOf({ item }: { item: ItemDetail }) {
   const t = useTranslations("item.gradescope");
   const items = useItems();
+  const me = useMe();
   const move = usePartOf();
   const set = (baseId: string | null) => move.mutate({ id: item.id, baseId }, { onError: () => toastError(t("failed")) });
   if (item.partOf) {
@@ -68,24 +72,37 @@ export function GradescopePartOf({ item }: { item: ItemDetail }) {
       </div>
     );
   }
-  const options = (items.data?.items ?? []).filter((i) => i.source === "moodle" && !i.removed && i.course?.id === item.course?.id);
-  if (options.length === 0) return null;
+  // With Moodle joining turned off, picking a Moodle homework would change nothing.
+  const twins = joinSettings(me.data?.prefs ?? {}).twins;
+  const options = (twins ? (items.data?.items ?? []) : []).filter((i) => i.source === "moodle" && !i.removed && i.course?.id === item.course?.id);
+  const rejoin = item.separated && (
+    <div className="flex flex-wrap items-center gap-2 text-meta">
+      <span className="min-w-0 flex-1 text-muted">{t("separated")}</span>
+      <button type="button" disabled={move.isPending} onClick={() => set("auto")} className={small}>
+        {t("rejoin")}
+      </button>
+    </div>
+  );
+  if (options.length === 0) return rejoin || null;
   return (
-    <label className="grid gap-1.5 text-meta">
-      <span className="text-muted">{t("pick")}</span>
-      <select
-        value=""
-        disabled={move.isPending}
-        onChange={(e) => e.target.value && set(e.target.value)}
-        className="h-10 max-w-full rounded-input border border-line bg-surface px-3 outline-none focus-visible:shadow-(--focus-ring)"
-      >
-        <option value="">{t("standalone")}</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.title}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="grid gap-3">
+      {rejoin}
+      <label className="grid gap-1.5 text-meta">
+        <span className="text-muted">{t("pick")}</span>
+        <select
+          value=""
+          disabled={move.isPending}
+          onChange={(e) => e.target.value && set(e.target.value)}
+          className="h-10 max-w-full rounded-input border border-line bg-surface px-3 outline-none focus-visible:shadow-(--focus-ring)"
+        >
+          <option value="">{t("standalone")}</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.title}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
 }

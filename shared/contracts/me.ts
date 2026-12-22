@@ -19,6 +19,10 @@ export const PrefsSchema = z
     disabledPlugins: z.array(z.enum(["webwork"])).max(4).optional(),
     /** Gradescope courses the student matched by hand, or chose not to import (null). */
     gradescopeCourses: GradescopeChoicesSchema.optional(),
+    /** Gradescope questions fold into their Moodle homework's card. Missing: on. */
+    joinMoodleTwins: z.boolean().optional(),
+    /** Gradescope questions of one homework, outside a Moodle card, share one card. Missing: on. */
+    joinGradescopeQuestions: z.boolean().optional(),
     shabbatMode: z.boolean().optional(),
     quietHours: z.object({ from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
   })

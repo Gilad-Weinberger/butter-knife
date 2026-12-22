@@ -8,11 +8,13 @@ export function itemLink(item: { source: string; url: string | null }): string |
 
 /**
  * Where an item opens, and which site that is. A Moodle homework handed in as one Gradescope
- * assignment opens there; with several, each part has its own link next to this one.
+ * assignment opens there; with several, each part has its own link next to this one. Questions
+ * joined without a Moodle homework have no page in common.
  */
 export function primaryLink(item: { source: string; url: string | null; parts: ReadonlyArray<{ url: string | null }> }): { url: string; site: string } | null {
   const only = item.parts.length === 1 ? item.parts[0]!.url : null;
   if (only) return { url: only, site: "gradescope" };
+  if (item.source === "gradescope" && item.parts.length > 1) return null;
   const url = itemLink(item);
   return url ? { url, site: item.source } : null;
 }

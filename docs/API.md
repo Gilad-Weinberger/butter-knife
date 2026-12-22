@@ -156,6 +156,12 @@ Response `data`:
             ]
           }
         },
+        "joinMoodleTwins": {
+          "type": "boolean"
+        },
+        "joinGradescopeQuestions": {
+          "type": "boolean"
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -320,6 +326,12 @@ Body:
             ]
           }
         },
+        "joinMoodleTwins": {
+          "type": "boolean"
+        },
+        "joinGradescopeQuestions": {
+          "type": "boolean"
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -481,6 +493,12 @@ Response `data`:
               }
             ]
           }
+        },
+        "joinMoodleTwins": {
+          "type": "boolean"
+        },
+        "joinGradescopeQuestions": {
+          "type": "boolean"
         },
         "shabbatMode": {
           "type": "boolean"
@@ -2196,7 +2214,7 @@ Response `data`:
 | PUT | `/api/v1/assignments/{id}/notes` | Save my notes |
 | GET | `/api/v1/assignments/{id}/suggested-slots` | The 3 nearest free slots before the deadline |
 | POST | `/api/v1/assignments/{id}/keep-as-task` | Copy a removed assignment into a personal task, with notes |
-| PUT | `/api/v1/assignments/{id}/part-of` | Attach my Gradescope assignment to a Moodle one of the same course, or separate it (`null`) |
+| PUT | `/api/v1/assignments/{id}/part-of` | Attach my Gradescope assignment to a Moodle one of the same course, separate it (`null`), or match it automatically again (`"auto"`) |
 | POST | `/api/v1/tasks` | Create a personal task |
 | PATCH | `/api/v1/tasks/{id}` | Rename or re-date a task |
 | DELETE | `/api/v1/tasks/{id}` | Delete a task |
@@ -2417,6 +2435,12 @@ Response `data`:
                 },
                 "dueAt": {
                   "type": "string"
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -2424,7 +2448,8 @@ Response `data`:
                 "title",
                 "url",
                 "submitted",
-                "dueAt"
+                "dueAt",
+                "label"
               ]
             }
           }
@@ -2624,6 +2649,12 @@ Response `data`:
               "string",
               "null"
             ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            }
           }
         },
         "required": [
@@ -2642,7 +2673,8 @@ Response `data`:
           "done",
           "afterDeadline",
           "label",
-          "staff"
+          "staff",
+          "parts"
         ]
       }
     }
@@ -2843,6 +2875,12 @@ Response `data`:
           },
           "dueAt": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2850,7 +2888,8 @@ Response `data`:
           "title",
           "url",
           "submitted",
-          "dueAt"
+          "dueAt",
+          "label"
         ]
       }
     },
@@ -3000,6 +3039,9 @@ Response `data`:
           "type": "null"
         }
       ]
+    },
+    "separated": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -3030,7 +3072,8 @@ Response `data`:
     "notesVersion",
     "suggestedSessionMinutes",
     "pulse",
-    "partOf"
+    "partOf",
+    "separated"
   ]
 }
 ```
@@ -3482,6 +3525,12 @@ Response `data`:
           },
           "dueAt": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3489,7 +3538,8 @@ Response `data`:
           "title",
           "url",
           "submitted",
-          "dueAt"
+          "dueAt",
+          "label"
         ]
       }
     }
@@ -3522,9 +3572,9 @@ Response `data`:
 
 ### PUT `/api/v1/assignments/{id}/part-of`
 
-Attach my Gradescope assignment to a Moodle one of the same course, or separate it (`null`).
+Attach my Gradescope assignment to a Moodle one of the same course, separate it (`null`), or match it automatically again (`"auto"`).
 
-Later syncs keep the choice. Answers with the Moodle assignment, or the separated one.
+Later syncs keep the choice. Attaching a joined card attaches all its questions. Answers with the Moodle assignment, or this one.
 
 Body:
 
@@ -3536,9 +3586,17 @@ Body:
     "baseId": {
       "anyOf": [
         {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            {
+              "type": "string",
+              "const": "auto"
+            }
+          ]
         },
         {
           "type": "null"
@@ -3737,6 +3795,12 @@ Response `data`:
           },
           "dueAt": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3744,7 +3808,8 @@ Response `data`:
           "title",
           "url",
           "submitted",
-          "dueAt"
+          "dueAt",
+          "label"
         ]
       }
     },
@@ -3894,6 +3959,9 @@ Response `data`:
           "type": "null"
         }
       ]
+    },
+    "separated": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -3924,7 +3992,8 @@ Response `data`:
     "notesVersion",
     "suggestedSessionMinutes",
     "pulse",
-    "partOf"
+    "partOf",
+    "separated"
   ]
 }
 ```
@@ -4175,6 +4244,12 @@ Response `data`:
           },
           "dueAt": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4182,7 +4257,8 @@ Response `data`:
           "title",
           "url",
           "submitted",
-          "dueAt"
+          "dueAt",
+          "label"
         ]
       }
     }
@@ -4454,6 +4530,12 @@ Response `data`:
           },
           "dueAt": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4461,7 +4543,8 @@ Response `data`:
           "title",
           "url",
           "submitted",
-          "dueAt"
+          "dueAt",
+          "label"
         ]
       }
     }
@@ -4688,6 +4771,12 @@ Response `data`:
           },
           "dueAt": {
             "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4695,7 +4784,8 @@ Response `data`:
           "title",
           "url",
           "submitted",
-          "dueAt"
+          "dueAt",
+          "label"
         ]
       }
     },
@@ -4845,6 +4935,9 @@ Response `data`:
           "type": "null"
         }
       ]
+    },
+    "separated": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -4875,7 +4968,8 @@ Response `data`:
     "notesVersion",
     "suggestedSessionMinutes",
     "pulse",
-    "partOf"
+    "partOf",
+    "separated"
   ]
 }
 ```

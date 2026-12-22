@@ -454,7 +454,9 @@
     "restore": "Restore",
     "parts": "Gradescope {done}/{total}",
     "partSubmitted": "submitted",
-    "partOpen": "not submitted"
+    "partOpen": "not submitted",
+    "partShort": "Q{n}",
+    "partsList": "Show each question"
   },
   "calendar": {
     "label": "Calendar",
@@ -485,7 +487,8 @@
     "delete": "Delete",
     "deleted": "Block deleted",
     "close": "Close",
-    "saveFailed": "Couldn't save."
+    "saveFailed": "Couldn't save.",
+    "partsSubmitted": "{done} of {total} submitted"
   },
   "item": {
     "source": {
@@ -546,7 +549,9 @@
       "partOf": "Part of {title}",
       "pick": "Is this part of a Moodle homework?",
       "standalone": "No, it stands on its own",
-      "failed": "Couldn't save. Try again."
+      "failed": "Couldn't save. Try again.",
+      "separated": "You separated this one, so it isn't joined automatically.",
+      "rejoin": "Join again"
     }
   },
   "notes": {
@@ -779,6 +784,15 @@
         "save": "Save",
         "saveFailed": "Couldn't save. Try again."
       }
+    },
+    "joining": {
+      "title": "Gradescope questions",
+      "link": "Choose how questions are joined into one card",
+      "twins": "Join with the Moodle assignment",
+      "twinsHint": "When a homework is on both sites, its Gradescope questions go inside the Moodle card.",
+      "questions": "Join questions of the same homework",
+      "questionsHint": "Without a Moodle card, questions with the same homework number and deadline share one card and one calendar tag.",
+      "saveFailed": "Couldn't save. Try again."
     }
   },
   "legal": {

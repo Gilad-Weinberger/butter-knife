@@ -66,6 +66,9 @@ const STRONG_RE = new RegExp(String.raw`(?:(?<![a-z])(?:home\s*-?work|h\.?w\.?|a
 /** Words that may name a homework or a question in it. */
 const WEAK_RE = new RegExp(String.raw`(?:(?<![a-z])(?:exercise|sheet|ex\.?)|(?<![א-ת])תרגיל)${NUM}`, "i");
 
+/** Where a title names its homework. */
+export const homeworkMatch = (title: string) => STRONG_RE.exec(title) ?? WEAK_RE.exec(title);
+
 export interface HomeworkKey {
   number: number;
   kind: "dry" | "wet" | null;
@@ -73,7 +76,7 @@ export interface HomeworkKey {
 
 /** The homework a title names: "HW 3 Q1", "HW3 - Question 2" and "תרגיל בית 3" are all homework 3. */
 export function homeworkKey(title: string): HomeworkKey | null {
-  const m = STRONG_RE.exec(title) ?? WEAK_RE.exec(title);
+  const m = homeworkMatch(title);
   if (!m?.[1]) return null;
   const dry = /(?<![a-z])dry(?![a-z])|יבש/i.test(title);
   const wet = /(?<![a-z])wet(?![a-z])|רטוב/i.test(title);

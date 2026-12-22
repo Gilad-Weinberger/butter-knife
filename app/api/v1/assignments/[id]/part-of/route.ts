@@ -5,7 +5,7 @@ import { reply } from "@/server/http/respond";
 import { route } from "@/server/http/route";
 import { putPartOf } from "@/server/services/gradescope.service";
 
-/** PUT /api/v1/assignments/:id/part-of: attach my Gradescope assignment to a Moodle one of the same course, or separate it. */
+/** PUT /api/v1/assignments/:id/part-of: attach my Gradescope assignment to a Moodle one of the same course, separate it, or match it automatically again. */
 export const PUT = route<typeof PartOfBody, undefined, true, { id: string }>(
   { body: PartOfBody, rateLimit: { name: "gradescope.part", max: 60, windowSeconds: 60 } },
   async ({ session, params, body }) => {

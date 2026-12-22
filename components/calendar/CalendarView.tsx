@@ -79,7 +79,7 @@ export function CalendarView() {
       end: p.end,
       editable: false,
       extendedProps: {
-        item: { id: p.tempId, layer: "block", title: p.title, start: p.start, end: p.end, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null } satisfies CalendarItem,
+        item: { id: p.tempId, layer: "block", title: p.title, start: p.start, end: p.end, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null, parts: [] } satisfies CalendarItem,
         pending: true,
       },
     })),
@@ -152,7 +152,7 @@ export function CalendarView() {
       const id = `blk:${block.id}`;
       editCache((xs) => [
         ...xs.filter((i) => i.id !== id),
-        { id, layer: "block", title: p.title, start: block.startsAt, end: block.endsAt, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null },
+        { id, layer: "block", title: p.title, start: block.startsAt, end: block.endsAt, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null, parts: [] },
       ]);
       announce(t("scheduled", { when: `${formatTime(block.startsAt, locale)}` }), async () => {
         removeFromCache(id);
@@ -317,7 +317,7 @@ function EventBody({ item, pending, locale, icon }: { item: CalendarItem; pendin
   const style = courseVars(item.colorIndex);
   if (item.layer === "deadline") {
     return (
-      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 py-0.5 text-meta ${item.done ? "line-through opacity-60" : ""}`}>
+      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint relative flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 pt-0.5 text-meta ${item.parts.length > 1 ? "pb-2" : "pb-0.5"} ${item.done ? "line-through opacity-60" : ""}`}>
         {icon ? (
           <span aria-hidden className="shrink-0 leading-none">
             {icon}
@@ -329,6 +329,17 @@ function EventBody({ item, pending, locale, icon }: { item: CalendarItem; pendin
         <span className="truncate font-semibold" dir="auto">
           {item.title}
         </span>
+        {item.parts.length > 1 && (
+          // Several Gradescope questions, one tag: a segment each, filled once submitted.
+          <>
+            <span className="sr-only">{t("partsSubmitted", { done: item.parts.filter(Boolean).length, total: item.parts.length })}</span>
+            <span aria-hidden className="absolute inset-x-1.5 bottom-1 flex h-[3px] gap-0.5">
+              {item.parts.map((submitted, i) => (
+                <span key={i} className={`flex-1 rounded-pill bg-(--c-bar) ${submitted ? "" : "opacity-30"}`} />
+              ))}
+            </span>
+          </>
+        )}
       </div>
     );
   }

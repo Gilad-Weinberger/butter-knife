@@ -151,7 +151,7 @@ export function usePatchState(kind: ItemKind, id: string) {
   });
 }
 
-/** Attach a Gradescope assignment to a Moodle one, or separate it (null). */
+/** Attach a Gradescope assignment to a Moodle one, separate it (null), or match it automatically again ("auto"). */
 export function usePartOf() {
   const qc = useQueryClient();
   return useMutation({
