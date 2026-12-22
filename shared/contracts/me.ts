@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { GradescopeChoicesSchema } from "./gradescope";
+import { FACULTIES } from "../domain/faculty";
+import { PLUGIN_IDS } from "../domain/plugins";
 import { SEMESTER_CODE_RE } from "../domain/semester";
 
 export const LOCALES = ["he", "en"] as const;
@@ -14,8 +17,16 @@ export const PrefsSchema = z
     skippedOnboardingSteps: z.array(z.string().max(40)).max(20).optional(),
     /** The onboarding path: with the companion extension or without it. */
     onboardingPath: z.enum(["with", "without"]).optional(),
+    /** The tools the student picked in onboarding: it connects only these. Missing: the defaults (shared/domain/plugins.ts). */
+    onboardingTools: z.array(z.enum(PLUGIN_IDS)).max(PLUGIN_IDS.length).optional(),
     /** Plugins the student disconnected that would otherwise come back by themselves (WeBWorK syncs from the extension). */
     disabledPlugins: z.array(z.enum(["webwork"])).max(4).optional(),
+    /** Gradescope courses the student matched by hand, or chose not to import (null). */
+    gradescopeCourses: GradescopeChoicesSchema.optional(),
+    /** Gradescope questions fold into their Moodle homework's card. Missing: on. */
+    joinMoodleTwins: z.boolean().optional(),
+    /** Gradescope questions of one homework, outside a Moodle card, share one card. Missing: on. */
+    joinGradescopeQuestions: z.boolean().optional(),
     shabbatMode: z.boolean().optional(),
     quietHours: z.object({ from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
   })
@@ -35,6 +46,8 @@ export const MeSchema = z.object({
   role: z.enum(["user", "verified", "moderator", "admin"]),
   technionVerified: z.boolean(),
   currentSemester: z.string().nullable(),
+  /** The Technion faculty. Null: not picked yet. */
+  faculty: z.enum(FACULTIES).nullable(),
   prefs: PrefsSchema,
   onboardedAt: z.string().nullable(),
   flags: FlagsSchema,
@@ -48,6 +61,7 @@ export const PatchMeBody = z
     theme: z.enum(THEMES).optional(),
     grammaticalGender: z.enum(["m", "f", "plural"]).nullable().optional(),
     currentSemester: z.string().regex(SEMESTER_CODE_RE).optional(),
+    faculty: z.enum(FACULTIES).optional(),
     prefs: PrefsSchema.optional(),
     onboarded: z.literal(true).optional(),
   })

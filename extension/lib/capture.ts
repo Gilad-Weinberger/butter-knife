@@ -9,6 +9,7 @@
  * other sign-in is refused there.
  */
 import { FIXTURE_ORIGIN } from "./config";
+import { parseCourseIds } from "./gradescope";
 
 /** Below the server's 10-minute attempt lifetime, so a captured link is always still usable. */
 export const ATTEMPT_TTL_MS = 9 * 60 * 1000;
@@ -101,6 +102,23 @@ export function findGrppLink(texts: readonly string[], opts: { allowFixture: boo
   return null;
 }
 
+/** A course on grades.cs, as the app links it: /{8-digit course}/{semester}/. */
+const GRPP_COURSE_RE = /^https:\/\/grades\.cs\.technion\.ac\.il\/\d{8}\/\d{4}0[1-3]\/$/;
+
+/**
+ * The student's grades.cs session in a page address (`?COOKIE=…`), exactly as written there.
+ * It is only ever used to open another grades.cs page in this browser: never stored or sent.
+ */
+export function grppSession(raw: string | undefined): string | null {
+  if (!raw?.startsWith(GRPP_HOME)) return null;
+  return /[?&]COOKIE=([^&#\s"'<>]{1,500})/.exec(raw)?.[1] ?? null;
+}
+
+/** The course's homework page, signed in. Without a session it is a 404, so open the course link then. */
+export function grppHomeworkUrl(courseUrl: string, session: string): string {
+  return `${courseUrl}hw.html?COOKIE=${session}`;
+}
+
 export function isExpired(startedAt: number, now = Date.now()): boolean {
   return now - startedAt > ATTEMPT_TTL_MS;
 }
@@ -111,8 +129,13 @@ export type Request =
   | { type: "ping" }
   | { type: "capture.start"; launchUrl: string }
   | { type: "grpp.start" }
+  | { type: "cheesefork.start"; semester: string }
+  | { type: "grpp.open"; url: string }
+  | { type: "webwork.open"; launchUrl: string; setName: string }
   | { type: "webwork.start"; tools: unknown }
-  | { type: "config.set"; semester: string }
+  | { type: "gradescope.list"; signIn: boolean }
+  | { type: "gradescope.read"; courses: string[] }
+  | { type: "config.set"; semester: string; gradescope: boolean }
   | { type: "capture.poll"; attemptId: string }
   | { type: "capture.cancel"; attemptId: string };
 
@@ -125,6 +148,9 @@ export type Response =
   | ({ ok: true } & PollResult)
   | { ok: false; error: "bad_request" | "bad_launch_url" | "forbidden" | "internal" };
 
+/** The app's SEMESTER_CODE_RE (shared/domain/semester.ts), e.g. "202601". */
+const SEMESTER_RE = /^\d{4}0[1-3]$/;
+
 export function parseRequest(msg: unknown): Request | null {
   if (!msg || typeof msg !== "object") return null;
   const m = msg as Record<string, unknown>;
@@ -135,11 +161,22 @@ export function parseRequest(msg: unknown): Request | null {
       return typeof m.launchUrl === "string" ? { type: "capture.start", launchUrl: m.launchUrl } : null;
     case "grpp.start":
       return { type: "grpp.start" };
+    case "cheesefork.start":
+      return typeof m.semester === "string" && SEMESTER_RE.test(m.semester) ? { type: "cheesefork.start", semester: m.semester } : null;
+    case "grpp.open":
+      return typeof m.url === "string" && GRPP_COURSE_RE.test(m.url) ? { type: "grpp.open", url: m.url } : null;
+    case "webwork.open":
+      return typeof m.launchUrl === "string" && typeof m.setName === "string" && m.setName.length <= 300 ? { type: "webwork.open", launchUrl: m.launchUrl, setName: m.setName } : null;
     case "webwork.start":
       return Array.isArray(m.tools) ? { type: "webwork.start", tools: m.tools } : null;
+    case "gradescope.list":
+      return { type: "gradescope.list", signIn: m.signIn === true };
+    case "gradescope.read": {
+      const courses = parseCourseIds(m.courses);
+      return courses ? { type: "gradescope.read", courses } : null;
+    }
     case "config.set":
-      // The app's SEMESTER_CODE_RE (shared/domain/semester.ts), e.g. "202601".
-      return typeof m.semester === "string" && /^\d{4}0[1-3]$/.test(m.semester) ? { type: "config.set", semester: m.semester } : null;
+      return typeof m.semester === "string" && SEMESTER_RE.test(m.semester) ? { type: "config.set", semester: m.semester, gradescope: m.gradescope === true } : null;
     case "capture.poll":
     case "capture.cancel":
       return typeof m.attemptId === "string" && /^[0-9a-f-]{36}$/.test(m.attemptId) ? { type: m.type, attemptId: m.attemptId } : null;

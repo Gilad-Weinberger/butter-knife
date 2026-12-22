@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { sapToDisplay } from "@/shared/domain/course-number";
+import { buildMidterms, type Midterm } from "@/shared/domain/course-exams";
 import { buildStaffMap, type StaffMap } from "@/shared/domain/course-staff";
 import { fromSap, moodleHostFor, semesterNames } from "@/shared/domain/semester";
 import { adminDb } from "../db/admin";
@@ -95,6 +96,7 @@ export async function importCatalog(log: Logger, limit = 3): Promise<CatalogResu
       faculty: string | null;
       credits: number | null;
       staff: StaffMap;
+      midterms: Midterm[];
       origin: "catalog";
     }[] = [];
     const seen = new Set<string>();
@@ -126,6 +128,7 @@ export async function importCatalog(log: Logger, limit = 3): Promise<CatalogResu
             return r.success ? [{ type: r.data["סוג"], number: r.data["מס."], staff: r.data["מרצה/מתרגל"] ?? "" }] : [];
           }),
         ),
+        midterms: buildMidterms(g),
         origin: "catalog",
       });
     }

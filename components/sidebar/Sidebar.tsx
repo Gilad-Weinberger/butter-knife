@@ -9,7 +9,7 @@ import { RefreshSources } from "./RefreshSources";
 import { FILTERS, filterCounts, groupOpen, ignoredItems, isOpen, matches, recentDone, searchMatches } from "./sidebar-model";
 import { useActiveSemester, useFeeds, useItems, useMe } from "@/lib/api-client/queries";
 import { useUi, type SidebarFilter } from "@/lib/stores/ui";
-import { fixHref } from "@/shared/domain/plugins";
+import { fixHref, selectedTools } from "@/shared/domain/plugins";
 import type { Item } from "@/shared/contracts/planning";
 
 const DONE_PREVIEW = 5;
@@ -270,10 +270,9 @@ function SetupChecklist() {
   const feeds = useFeeds();
   if (!me.data || !feeds.data || me.data.prefs.dismissedSetupChecklist) return null;
   const has = (k: string) => feeds.data.some((f) => f.kind === k);
-  const steps = [
-    { id: "moodle", done: has("moodle") },
-    { id: "cheesefork", done: has("cheesefork") },
-  ];
+  // Only what the student picked in onboarding (both, until they pick).
+  const tools = selectedTools(me.data.prefs.onboardingTools, me.data.faculty);
+  const steps = (["moodle", "cheesefork"] as const).filter((id) => tools.includes(id)).map((id) => ({ id, done: has(id) }));
   if (steps.every((s) => s.done)) return null;
   return (
     <section aria-labelledby="setup-title" className="rounded-tile bg-sky p-3 text-sky-ink">

@@ -22,7 +22,7 @@ export function FeedStep({ kind, step }: { kind: Extract<UserFeedKind, "moodle" 
   const semester = useActiveSemester();
   const feeds = useFeeds();
   const skip = useSkip(step);
-  const { path, needs } = useOnboardingFlow();
+  const flow = useOnboardingFlow();
   const [replace, setReplace] = useState(false);
   // Moodle only: "choose" the way, the plain "calendar" link, or "status" (deadlines + submitted).
   const [mode, setMode] = useState<"choose" | "calendar" | "status">("choose");
@@ -30,7 +30,7 @@ export function FeedStep({ kind, step }: { kind: Extract<UserFeedKind, "moodle" 
 
   const existing = feeds.data?.find((f) => f.kind === kind && f.semester === semester);
   const statusFeed = feeds.data?.find((f) => f.kind === "moodle_ws" && f.semester === semester);
-  const next = () => router.push(`/app/onboarding/${nextStep(step, path, needs)}`);
+  const next = () => router.push(`/app/onboarding/${nextStep(step, flow)}`);
   const form = useFeedLinkForm(kind, next);
 
   const showForm = !existing || replace;

@@ -2,6 +2,7 @@
 import { CalendarPlus, ChevronDown, ExternalLink, Eye, EyeOff, GripVertical, Target } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { useOpenLink } from "@/components/item/use-open-link";
 import { useSendState } from "@/components/item/use-send-state";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { courseVars } from "@/components/ui/course-style";
@@ -11,7 +12,8 @@ import { describeDue, formatMinutes } from "@/lib/format";
 import { useUi } from "@/lib/stores/ui";
 import type { Item } from "@/shared/contracts/planning";
 import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
-import { itemLink } from "@/shared/domain/item-link";
+import { isNamedSite, primaryLink } from "@/shared/domain/item-link";
+import { PartsStrip } from "./PartsStrip";
 import { IGNORED, STATUS_SHORTCUT, WORK_STATUSES, statusForProgress, type Status } from "@/shared/domain/status";
 
 /**
@@ -53,8 +55,11 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   // WebWork sets synced by the extension: the status comes from WebWork only.
   const synced = item.progressSynced;
   const ti = useTranslations("item");
-  const link = itemLink(item);
-  const openLabel = item.source === "moodle" || item.source === "webwork" ? ti("openSource", { site: ti(`source.${item.source}`) }) : ti("openLink");
+  const link = primaryLink(item);
+  const openLink = useOpenLink();
+  const openLabel = link && isNamedSite(link.site) ? ti("openSource", { site: ti(`source.${link.site}`) }) : ti("openLink");
+  const linkClass =
+    "relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.cfpp-card-open:focus-visible]:opacity-100 hover:bg-paper hover:text-ink focus-visible:opacity-100 focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
 
   return (
     <article
@@ -91,7 +96,11 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
             <span>{t("personal")}</span>
           )}
           <span className="ms-auto flex shrink-0 gap-1">
-            {glyph && <InkTag caseless>{t(`source.${item.source as "moodle" | "grpp" | "webwork"}`)}</InkTag>}
+            {item.parts.length > 0 ? (
+              <InkTag caseless>{t("parts", { done: item.parts.filter((p) => p.submitted).length, total: item.parts.length })}</InkTag>
+            ) : (
+              glyph && <InkTag caseless>{t(`source.${item.source as "moodle" | "grpp" | "webwork" | "gradescope"}`)}</InkTag>
+            )}
             {item.movedAt && <InkTag tone="accent">{t("moved")}</InkTag>}
             {item.removed && <InkTag>{t("removed")}</InkTag>}
           </span>
@@ -109,6 +118,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           </span>
           {item.title}
         </button>
+        {item.parts.length > 1 && <PartsStrip parts={item.parts} noDrag={noDragRef} />}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-meta">
           {due.text && (
             <time dateTime={item.dueAt ?? undefined} className={overdue ? "font-bold text-overdue-ink" : due.tone === "soon" ? "font-semibold text-ink" : "text-muted"}>
@@ -143,17 +153,20 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
       </div>
       <div className="flex flex-col items-center justify-between">
         {link ? (
-          // Opens the assignment's own page (Moodle, grades.cs or WeBWorK) in a new tab.
+          // Opens the assignment's own page (Moodle, grades.cs, WeBWorK or Gradescope) in a new tab.
           <a
             ref={noDragRef}
-            href={link}
+            href={link.url}
             target="_blank"
             rel="noopener noreferrer"
             draggable={false}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              openLink(e, link, item.title);
+            }}
             aria-label={openLabel}
             title={openLabel}
-            className="relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.cfpp-card-open:focus-visible]:opacity-100 hover:bg-paper hover:text-ink focus-visible:opacity-100 focus-visible:shadow-(--focus-ring) focus-visible:outline-none"
+            className={linkClass}
           >
             <ExternalLink className="size-4" />
           </a>

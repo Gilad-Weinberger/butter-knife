@@ -17,6 +17,7 @@ M2+ (GR++, Google Calendar, community, partners, notifications) has tables only.
 - The browser never talks to Supabase: UI → `/api/v1` → `server/**` → Supabase (docs/adr/0001). ESLint enforces the boundaries.
 - Every Route Handler uses `route()` from `server/http/route.ts`.
 - Every Supabase change (migration, data, auth config) needs the owner's explicit approval first. Never touch any other Supabase project.
+- Before every command, say in plain, non-technical words what it does, why it is needed, and whether it changes anything. The approval window may show only the command, so also put the summary inside it: the `description` field for shell commands, a first-line `-- SUMMARY:` comment for SQL. If a tool has room for neither, ask with a question that contains the summary.
 - No Docker here, so no local Supabase: dev data lives in the shared project, tagged `@dev.cfpp.local`.
 - The repo lives in OneDrive: if `next build` fails with EPERM, delete `.next` and rebuild.
 

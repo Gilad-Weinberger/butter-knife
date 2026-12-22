@@ -8,12 +8,16 @@ import { CourseDot } from "@/components/ui/CourseDot";
 import { useActiveSemester, useItems, useMe, usePatchMe, useSemesters } from "@/lib/api-client/queries";
 import { canUseExtension } from "@/lib/extension/bridge";
 import { CoursesStep } from "./CoursesStep";
+import { FacultyStep } from "./FacultyStep";
 import { ExtensionStep } from "./ExtensionStep";
 import { FeedStep } from "./FeedStep";
 import { GrppStep } from "./GrppStep";
 import { OnboardingFrame } from "./OnboardingFrame";
+import { EXTENSION_ONLY } from "@/shared/domain/plugins";
 import { isOpen } from "@/shared/domain/status";
 import { nextStep, type OnboardingPath, type OnboardingStepId } from "./steps";
+import { ToolsStep } from "./ToolsStep";
+import { useOnboardingFlow } from "./use-path";
 
 export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
   switch (step) {
@@ -21,6 +25,10 @@ export function OnboardingWizard({ step }: { step: OnboardingStepId }) {
       return <LanguageStep />;
     case "semester":
       return <SemesterStep />;
+    case "faculty":
+      return <FacultyStep />;
+    case "tools":
+      return <ToolsStep />;
     case "cheesefork":
       return <FeedStep kind="cheesefork" step="cheesefork" />;
     case "method":
@@ -88,6 +96,7 @@ function SemesterStep() {
   const sems = useSemesters();
   const active = useActiveSemester();
   const patch = usePatchMe();
+  const flow = useOnboardingFlow();
   const [choice, setChoice] = useState<string | null>(null);
   const value = choice ?? active;
   const list = (sems.data?.semesters ?? []).filter((s) => !s.isPast || s.code === active);
@@ -101,7 +110,7 @@ function SemesterStep() {
           disabled={!value || patch.isPending}
           onClick={async () => {
             if (value) await patch.mutateAsync({ currentSemester: value });
-            router.push("/app/onboarding/cheesefork");
+            router.push(`/app/onboarding/${nextStep("semester", flow)}`);
           }}
         >
           {t("continue")}
@@ -142,6 +151,8 @@ const noSubscribe = () => () => {};
 function MethodStep() {
   const t = useTranslations("onboarding.method");
   const to = useTranslations("onboarding");
+  const tp = useTranslations("plugins");
+  const flow = useOnboardingFlow();
   const router = useRouter();
   const me = useMe();
   const patch = usePatchMe();
@@ -153,6 +164,9 @@ function MethodStep() {
     { id: "with", disabled: !supported },
     { id: "without", disabled: false },
   ];
+  const names = (ids: typeof flow.tools) => ids.map((id) => tp(`${id}.name`)).join(", ");
+  const extensionOnly = flow.tools.filter((id) => EXTENSION_ONLY.includes(id));
+  const byHand = flow.tools.filter((id) => !EXTENSION_ONLY.includes(id));
   return (
     <OnboardingFrame
       step="method"
@@ -163,7 +177,7 @@ function MethodStep() {
           disabled={patch.isPending || me.isPending}
           onClick={async () => {
             await patch.mutateAsync({ prefs: { onboardingPath: value } });
-            router.push(`/app/onboarding/${nextStep("method", value)}`);
+            router.push(`/app/onboarding/${nextStep("method", { ...flow, path: value })}`);
           }}
         >
           {to("continue")}
@@ -189,7 +203,8 @@ function MethodStep() {
               )}
               {value === o.id && <Check className="size-5" aria-hidden />}
             </span>
-            <span className="text-meta">{t(`${o.id}.body`)}</span>
+            <span className="text-meta">{o.id === "with" ? t("with.body", { tools: names(flow.tools) }) : byHand.length ? t("without.body", { tools: names(byHand) }) : null}</span>
+            {o.id === "without" && extensionOnly.length > 0 && <span className="text-meta font-semibold">{t("without.missing", { tools: names(extensionOnly) })}</span>}
             <span className="text-meta opacity-75">{t(`${o.id}.data`)}</span>
           </button>
         ))}

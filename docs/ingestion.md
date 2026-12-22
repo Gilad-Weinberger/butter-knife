@@ -34,8 +34,9 @@ cron (/api/cron/ingest, Bearer CRON_SECRET)
 ## Parsing
 
 - **ICS (`ics.ts`)**: line unfolding, text unescaping, `TZID` and floating times read as Asia/Jerusalem, all-day dates, `RRULE` expansion in wall-clock time (so DST changes keep 10:30 at 10:30), `EXDATE`, `RDATE`, `RECURRENCE-ID` overrides. Expansion is limited to the semester window.
-- **Moodle (`moodle.ts`)**: the external id is the UID before `@`. An "opens" event is paired with its due event by course + title stem (Hebrew and English patterns). The course number is the first 6- or 8-digit number in `CATEGORIES`/`SUMMARY`. 8-digit numbers are normalized (`02340114` → `234114`). Descriptions become sanitized HTML (escaped text, https links only).
-- **CheeseFork (`cheesefork.ts`)**: `SUMMARY` is `<type + group> - <course name>`. Exams (`מועד א'`, …) become kind `exam`. The course is matched by number when present, else by exact Hebrew name in that semester's catalog.
+- **Moodle (`moodle.ts`)**: the external id is the UID before `@`. An "opens" event is paired with its due event by course + title stem (Hebrew and English patterns; Hebrew Moodle puts "נפתח ב", "תאריך הגשה" or "יש להגיש את" in front of the name). The course number is the first 6- or 8-digit number in `CATEGORIES`/`SUMMARY`. 8-digit numbers are normalized (`02340114` → `234114`). Descriptions become sanitized HTML (escaped text, https links only).
+- **CheeseFork (`cheesefork.ts`)**: `SUMMARY` is `<type + group> - <course name>`. Exams (`מועד א'`, …) become kind `exam`. The course is matched by number when present, else by exact Hebrew name in that semester's catalog. With the companion extension the link is fetched for the student (docs/adr/0004, "CheeseFork"). CheeseFork rewrites the file only when Export is opened, so polling alone does not see later schedule changes.
+- **Midterms (`shared/domain/course-exams.ts`)**: CheeseFork exports only the finals. Midterms (`בוחן מועד א`, …) come from the SAP catalog import, are stored in `courses.midterms`, and the calendar adds them for the student's own visible courses. They are titled `בוחן אמצע`, plus the moed when the course has more than one. Without published hours they are all-day.
 
 A course the catalog doesn't know yet becomes a stub (`courses.origin = 'feed'`), which the next catalog import upgrades. Courses in a feed are auto-enrolled with a color that avoids the user's other courses.
 
@@ -118,6 +119,7 @@ The student's GR++ calendar, `https://grades.cs.technion.ac.il/cal/{uid}/{calend
 - Date-only events are due at 23:59 Asia/Jerusalem. Titles matching `app_config.grpp_ban_list` are dropped.
 - `icspasswordexpired` in the body sets the feed `expired`.
 - Polled every 60 minutes.
+- Links are built when items are read (`grppCourseUrl`), not taken from the feed: the course's login page, `/{8-digit course}/{semester}/`. The homework page needs the student's session in its address, so only the extension opens it (docs/adr/0004, "Opening an assignment").
 
 The parser follows the PRD. Check it against one real export before relying on it.
 
@@ -143,6 +145,29 @@ When it runs:
 
 The set-list and Grades parsers follow the PRD's description of the pages. Check them against a real WebWork page.
 
+## Gradescope (through the companion extension)
+
+Why and how carefully: docs/adr/0004. Code: `server/ingest/gradescope.ts`, `shared/domain/gradescope-match.ts`, `extension/lib/gradescope.ts`, `lib/extension/gradescope-sync.ts`.
+
+1. The extension reads `/account`: the student's courses, with their terms. Signed out: it says so, or (when the student clicked Connect) opens Gradescope's sign-in in a tab and closes it once `/account` is readable.
+2. `POST /api/v1/gradescope/courses`: the server answers `read` (a course number the student is enrolled in, and a term that fits the semester) and `ask` (everything else). The student's answers are kept in `prefs.gradescopeCourses`: Gradescope course id → course number, or `null` for "don't import".
+3. The extension reads the `read` course pages: at most 12, one at a time, 1 s apart.
+4. `POST /api/v1/gradescope/import`: titles, dates and submitted or not, never grades. The matching is checked again. They become `source = gradescope` assignments (external id `gs:{course}:{assignment}`) on the student's own `gradescope` feed, which the server never polls. Assignments without a due date, or due outside the semester (plus 30 days for exams), are skipped. A course whose page couldn't be read keeps what it had.
+
+**One homework, several parts.** After each import, every Gradescope assignment looks for its Moodle homework: same course, same homework number ("HW 3 Q1", "תרגיל בית 3"), deadlines within 48 hours, the same dry/wet, and exactly one candidate. Attached parts are hidden from the lists and appear as `parts` on the Moodle item, whose deadline becomes the next unsubmitted part's. "Part of…" and "Separate" on the item page (`PUT /api/v1/assignments/{id}/part-of`) override the matching (`origin = manual`) until "Join again" (`"auto"`).
+
+**Without a Moodle card** the questions of one homework join each other: same course on both sites, same homework number, same dry/wet and exactly the same deadline (`joinQuestions` in `shared/domain/item-parts.ts`). This happens when items are read and nothing is stored: the card uses the id of the question seen first, and its status comes from all of them. A status set on the card is written to the questions not yet submitted.
+
+Both kinds of joining have a switch under Settings → Plugins → Moodle (`prefs.joinMoodleTwins`, `prefs.joinGradescopeQuestions`; missing means on). With the first one off, the Moodle card shows Moodle's own deadline again, but its status still follows the Gradescope parts.
+
+**Status** (`ingest_apply_gradescope_status`, `status_source = auto_extension`): all parts in → Submitted; some → In progress with their share; none → undoes only what this sync set. It never lowers a status set by the student or by Moodle, and never touches Ignored.
+
+When it runs: when connecting, when the app opens and from the extension's own alarm (`gs-sync`), both at most every 6 hours, and from the sidebar's refresh button. Disconnecting deletes the feed, and `gradescope_items` with it.
+
+**Dev.** `WXT_GRADESCOPE_FIXTURE=1 npm run ext:build:dev` builds an extension that reads the fixture server's Gradescope (`dev/fixture-server/gradescope.ts`) instead of gradescope.com.
+
+The parsers follow an open-source client's description of the pages. Check them against real Gradescope pages.
+
 ## Local development
 
 No Docker here, so dev data lives in the shared Supabase project, tagged `@dev.cfpp.local`. Fixtures use **fake** course numbers (`99xxxx`, names prefixed `בדיקה:`) so they never touch real courses' shared assignments.
@@ -157,4 +182,5 @@ npm run cron:local   # polls /api/cron/ingest every 30 s
 - `/login-page.ics` returns HTML (an auth failure); `/status/503.ics` returns that status.
 - Only `http://localhost:4010` is allowed over http, and only when `APP_ENV=development`.
 - In onboarding, paste for example `http://localhost:4010/moodle-noa.ics?userid=1&authtoken=dev` and `http://localhost:4010/cheesefork.ics`.
+- CheeseFork through the extension: build it with `WXT_CHEESEFORK_FIXTURE=1 npm run ext:build:dev`, and it opens the fake page at `http://localhost:4010/cheesefork` (`/cheesefork/logout`, `/cheesefork/mode/empty`).
 - `supabase/scripts/cleanup-dev-data.sql` removes all dev users, their feeds and orphaned fixture courses. Run it only with the owner's approval.

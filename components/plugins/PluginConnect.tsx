@@ -10,6 +10,7 @@ import { useActiveSemester } from "@/lib/api-client/queries";
 import { useExtension } from "@/lib/extension/use-extension";
 import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
 import type { PluginId } from "@/shared/domain/plugins";
+import { GradescopeConnect } from "./GradescopeConnect";
 import { WebworkConnect } from "./WebworkConnect";
 
 /** Which Moodle connection to make: "choose" asks (a first connection), the others go straight to it. */
@@ -26,6 +27,8 @@ export function PluginConnect({ id, way, onConnected }: { id: PluginId; way: Moo
       return <GrppConnect onConnected={() => onConnected()} />;
     case "webwork":
       return <WebworkConnect onConnected={() => onConnected()} />;
+    case "gradescope":
+      return <GradescopeConnect onConnected={() => onConnected()} />;
   }
 }
 

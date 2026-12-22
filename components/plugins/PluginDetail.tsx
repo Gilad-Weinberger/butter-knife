@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { MoodleStatusDone } from "@/components/onboarding/MoodleStatusConnect";
 import { Button } from "@/components/ui/Button";
-import { qk, useActiveSemester, useDeleteFeed, useFeeds, useRefreshFeed } from "@/lib/api-client/queries";
+import { invalidatePlanning, qk, useActiveSemester, useDeleteFeed, useFeeds, useRefreshFeed } from "@/lib/api-client/queries";
+import { syncGradescope } from "@/lib/extension/gradescope-sync";
+import { useGradescopeReady } from "@/lib/extension/use-gradescope-ready";
 import { useWebworkReady } from "@/lib/extension/use-webwork-ready";
 import { useWebworkSwitch } from "@/lib/extension/use-webwork-switch";
 import { syncWebwork } from "@/lib/extension/webwork-sync";
@@ -14,6 +16,8 @@ import type { Feed } from "@/shared/contracts/feeds";
 import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
 import { needsReconnect, pluginFeeds, pluginState, type PluginId } from "@/shared/domain/plugins";
 import { DisconnectButton, FeedRow } from "./FeedRow";
+import { GradescopeCourses } from "./GradescopeConnect";
+import { GradescopeJoining } from "./GradescopeJoining";
 import { PluginConnect, type MoodleWay } from "./PluginConnect";
 import { PluginIcon, PluginStatus } from "./plugin-style";
 
@@ -27,6 +31,7 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
   const refresh = useRefreshFeed();
   const del = useDeleteFeed();
   const webwork = useWebworkReady();
+  const gradescope = useGradescopeReady();
   const { setOff } = useWebworkSwitch();
   const [way, setWay] = useState<MoodleWay | null>(null);
   // The feeds list catches up a moment after connecting: don't show the form again until it does.
@@ -39,7 +44,7 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
   const feeds = pluginFeeds(id, query.data ?? [], semester);
   const state = pluginState(id, query.data ?? [], semester);
   const connecting = !loading && !query.isError && (way !== null || (state === "available" && !justConnected));
-  const canSync = id === "webwork" ? webwork.ready && feeds.length > 0 : feeds.some((f) => !needsReconnect(f.status));
+  const canSync = id === "webwork" ? webwork.ready && feeds.length > 0 : id === "gradescope" ? gradescope.ready : feeds.some((f) => !needsReconnect(f.status));
 
   const open = (next: MoodleWay) => {
     setTracking(null);
@@ -55,6 +60,13 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
         ok = r?.status === "ok" || r?.status === "none";
         void qc.invalidateQueries({ queryKey: qk.feeds });
         void qc.invalidateQueries({ queryKey: qk.items });
+      } else if (id === "gradescope") {
+        // The student clicked: a sign-in tab may open.
+        const r = semester ? await syncGradescope(semester, { signIn: true }) : null;
+        ok = r?.status === "ok";
+        void qc.invalidateQueries({ queryKey: qk.feeds });
+        void qc.invalidateQueries({ queryKey: ["gradescope-courses"] });
+        invalidatePlanning(qc);
       } else {
         const results = await Promise.allSettled(feeds.filter((f) => !needsReconnect(f.status)).map((f) => refresh.mutateAsync(f.id)));
         // A poll that failed still answers with the feed, carrying what went wrong.
@@ -174,7 +186,7 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
                   feed={f}
                   title={title}
                   actions={
-                    id === "webwork" ? undefined : (
+                    id === "webwork" || id === "gradescope" ? undefined : (
                       <>
                         {!way && reconnect(f)}
                         {id === "moodle" && feeds.length > 1 && (
@@ -190,6 +202,21 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
             {id === "moodle" && !feeds.some((f) => f.kind === "moodle") && <MissingRow title={t("moodle.deadlines")} body={t("moodle.deadlinesOff")} action={way ? null : t("add")} onAdd={() => open("moodle")} />}
           </ul>
           {id === "webwork" && !webwork.ready && <p className="mt-4 text-meta text-muted">{t("webwork.notReady")}</p>}
+        </Card>
+      )}
+
+      {id === "gradescope" && feeds.length > 0 && (
+        <Card title={t("gradescope.match.title")}>
+          <GradescopeCourses />
+          <a href="#plugins/moodle" className="mt-4 inline-block text-meta font-semibold underline">
+            {t("joining.link")}
+          </a>
+        </Card>
+      )}
+
+      {id === "moodle" && pluginFeeds("gradescope", query.data ?? [], semester).length > 0 && (
+        <Card title={t("joining.title")}>
+          <GradescopeJoining />
         </Card>
       )}
 

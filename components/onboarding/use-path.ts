@@ -1,24 +1,21 @@
 "use client";
 import { useActiveSemester, useFeeds, useMe } from "@/lib/api-client/queries";
-import type { OnboardingNeeds, OnboardingPath } from "./steps";
-
-/** The path the student picked on the method step (saved in their prefs). Until then: "without". */
-export function useOnboardingPath(): OnboardingPath {
-  const me = useMe();
-  return me.data?.prefs.onboardingPath ?? "without";
-}
+import { needsReconnect, pluginFeeds, selectedTools } from "@/shared/domain/plugins";
+import { MANUAL_TOOLS, type OnboardingFlow } from "./steps";
 
 /**
- * The path, plus what is still missing for this semester (the "with" path shows the manual
- * Moodle / GR++ step only for those). GR++ isn't missing once skipped ("I don't take CS courses").
+ * The student's way through onboarding, from their saved answers: the path (until the method step:
+ * "without"), the tools they picked, and which of those are still missing this semester. A tool
+ * isn't missing once skipped.
  */
-export function useOnboardingFlow(): { path: OnboardingPath; needs: OnboardingNeeds } {
+export function useOnboardingFlow(): OnboardingFlow {
   const me = useMe();
   const feeds = useFeeds();
   const semester = useActiveSemester();
   const path = me.data?.prefs.onboardingPath ?? "without";
-  const live = (kinds: string[]) => (feeds.data ?? []).some((f) => kinds.includes(f.kind) && f.semester === semester && f.status !== "broken" && f.status !== "expired");
+  const tools = selectedTools(me.data?.prefs.onboardingTools, me.data?.faculty ?? null);
   const skipped = me.data?.prefs.skippedOnboardingSteps ?? [];
-  if (!feeds.data) return { path, needs: { moodle: false, grpp: false } };
-  return { path, needs: { moodle: !live(["moodle_ws", "moodle"]), grpp: !live(["grpp"]) && !skipped.includes("grpp") } };
+  const list = feeds.data;
+  const needs = list ? MANUAL_TOOLS.filter((id) => tools.includes(id) && !skipped.includes(id) && !pluginFeeds(id, list, semester).some((f) => !needsReconnect(f.status))) : [];
+  return { path, tools, needs };
 }

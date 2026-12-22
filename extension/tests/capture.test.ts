@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATTEMPT_TTL_MS, findGrppLink, isExpired, parseGrppLink, parseLaunchUrl, parseRequest, shouldRelaunch, tokenLinkFromHeaders } from "../lib/capture";
+import { ATTEMPT_TTL_MS, findGrppLink, grppHomeworkUrl, grppSession, isExpired, parseGrppLink, parseLaunchUrl, parseRequest, shouldRelaunch, tokenLinkFromHeaders } from "../lib/capture";
 import { appOrigins, toMatchPattern } from "../lib/config";
 
 const PASSPORT = "0123456789abcdef0123456789abcdef";
@@ -88,6 +88,25 @@ describe("config", () => {
   });
 });
 
+describe("opening an assignment", () => {
+  const COURSE = "https://grades.cs.technion.ac.il/02340129/202601/";
+  it("accepts only a grades.cs course link", () => {
+    expect(parseRequest({ type: "grpp.open", url: COURSE })).toEqual({ type: "grpp.open", url: COURSE });
+    for (const url of [undefined, "https://grades.cs.technion.ac.il/", `${COURSE}hw.html`, `${COURSE}?x=1`, "https://grades.cs.technion.ac.il/cal/1/2", COURSE.replace("https", "http"), COURSE.replace(".ac.il", ".ac.il.evil.example")])
+      expect(parseRequest({ type: "grpp.open", url })).toBeNull();
+  });
+  it("reads the session from grades.cs addresses only, and opens the homework page with it", () => {
+    expect(grppSession(`${COURSE}news.html?a=1&COOKIE=ab%2Bc+d#x`)).toBe("ab%2Bc+d");
+    expect(grppHomeworkUrl(COURSE, "ab%2Bc+d")).toBe(`${COURSE}hw.html?COOKIE=ab%2Bc+d`);
+    for (const url of [undefined, COURSE, `${COURSE}?COOKIE=`, "https://evil.example/?COOKIE=x", "http://grades.cs.technion.ac.il/?COOKIE=x"]) expect(grppSession(url)).toBeNull();
+  });
+  it("needs a launch link and a set name for WeBWorK", () => {
+    const req = { type: "webwork.open", launchUrl: "https://moodle26.technion.ac.il/mod/lti/launch.php?id=1", setName: "HW04" };
+    expect(parseRequest(req)).toEqual(req);
+    expect(parseRequest({ ...req, setName: undefined })).toBeNull();
+  });
+});
+
 describe("GR++ link", () => {
   const strict = { allowFixture: false };
   const LINK = "https://grades.cs.technion.ac.il/cal/123456789/s3cr%40t";
@@ -107,7 +126,7 @@ describe("GR++ link", () => {
   });
   it("parses the start message", () => {
     expect(parseRequest({ type: "grpp.start" })).toEqual({ type: "grpp.start" });
-    expect(parseRequest({ type: "config.set", semester: "202601" })).toEqual({ type: "config.set", semester: "202601" });
+    expect(parseRequest({ type: "config.set", semester: "202601" })).toEqual({ type: "config.set", semester: "202601", gradescope: false });
     expect(parseRequest({ type: "config.set", semester: "202604" })).toBeNull();
     expect(parseRequest({ type: "config.set" })).toBeNull();
   });

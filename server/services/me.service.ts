@@ -1,5 +1,6 @@
 import "server-only";
 import { PrefsSchema, type Me, type PatchMe } from "@/shared/contracts/me";
+import { parseFaculty } from "@/shared/domain/faculty";
 import type { Database, Json } from "../db/database.types";
 import type { Session } from "../auth/session";
 import { AppError, fromDbError } from "../http/errors";
@@ -7,7 +8,7 @@ import { getFlags } from "./config.service";
 import { semesterExists } from "./semesters.service";
 
 const PROFILE_COLUMNS =
-  "id, display_name, avatar_url, locale, theme, grammatical_gender, role, technion_verified_at, current_semester, prefs, onboarded_at";
+  "id, display_name, avatar_url, locale, theme, grammatical_gender, role, technion_verified_at, current_semester, faculty, prefs, onboarded_at";
 
 export async function getMe(session: Session): Promise<Me> {
   const [{ data, error }, flags] = await Promise.all([
@@ -30,6 +31,7 @@ export async function getMe(session: Session): Promise<Me> {
     role: data.role,
     technionVerified: data.technion_verified_at !== null,
     currentSemester: data.current_semester,
+    faculty: parseFaculty(data.faculty),
     prefs: prefs.success ? prefs.data : {},
     onboardedAt: data.onboarded_at,
     flags,
@@ -48,6 +50,7 @@ export async function patchMe(session: Session, patch: PatchMe): Promise<Me> {
     }
     update.current_semester = patch.currentSemester;
   }
+  if (patch.faculty !== undefined) update.faculty = patch.faculty;
   if (patch.onboarded) update.onboarded_at = new Date().toISOString();
   if (patch.prefs !== undefined) {
     const current = await getMe(session);

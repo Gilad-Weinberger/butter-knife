@@ -80,6 +80,23 @@ describe("moodle deadlines written in titles", () => {
     expect(titleStem("נפתחים בהצלחה").kind).toBe("due");
   });
 
+  it("reads a Hebrew 'due' prefix", () => {
+    expect(titleStem("תאריך הגשה תרגיל בית 8 - תנע קווי (עד 31/12)")).toEqual({ stem: "תרגיל בית 8 - תנע קווי (עד 31/12)", kind: "due" });
+    expect(titleStem("יש להגיש את 'תרגיל 5'")).toEqual({ stem: "תרגיל 5", kind: "due" });
+    expect(titleStem("תאריך הגשה: דף הגשה")).toEqual({ stem: "דף הגשה", kind: "due" });
+    expect(titleStem("תאריך הגשה").stem).toBe("תאריך הגשה");
+    expect(titleStem("הגשת תרגיל בית 3")).toEqual({ stem: "הגשת תרגיל בית 3", kind: "due" });
+  });
+
+  it("pairs prefixed 'opens' and 'due' events into one item", () => {
+    const { items } = parseMoodleEvents([
+      ev("3470", "נפתח ב תרגיל בית 8 - תנע קווי (עד 31/12)", OPENS),
+      ev("3501", "תאריך הגשה תרגיל בית 8 - תנע קווי (עד 31/12)", "2026-12-31T21:59:00.000Z"),
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ external_id: "3501", title: "תרגיל בית 8 - תנע קווי (עד 31/12)", opens_at: OPENS, due_at: "2026-12-31T21:59:00.000Z" });
+  });
+
   it("parses the deadline, rolling the year forward when needed", () => {
     expect(titleDeadline("HW 8 (עד 31/12)", new Date(OPENS))?.toISOString()).toBe("2026-12-31T21:59:00.000Z");
     expect(titleDeadline("HW 9 עד ה-5.1", new Date(OPENS))?.toISOString()).toBe("2027-01-05T21:59:00.000Z");
@@ -161,6 +178,12 @@ describe("cheesefork mapping", () => {
     expect(exam.kind).toBe("exam");
     expect(exam.course_name).toBe("בדיקה: מבוא למדעי המחשב");
     expect(items.find((i) => i.uid === "cf-holiday")!.all_day).toBe(true);
+  });
+
+  it("recognizes exam titles in Hebrew and English", () => {
+    const kind = (summary: string) => parseCheeseForkEvents([{ ...parseIcs(load("cheesefork.ics.tmpl"), WINDOW)[0]!, summary }])[0]!.kind;
+    for (const s of ["מועד א' - אלגברה", "בוחן מועד א' - אלגברה", "בוחן", "מבחן - אלגברה", "Quiz 1 - Algebra"]) expect(kind(s)).toBe("exam");
+    for (const s of ["הרצאה 10 - אלגברה", "מועדון - אלגברה", "Example - Algebra"]) expect(kind(s)).toBe("lesson");
   });
 
   it("splits the summary into label and course name", () => {

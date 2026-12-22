@@ -15,7 +15,7 @@ import type { IcsEvent } from "./ics";
 export interface AssignmentItem {
   course_number: string;
   course_name: string;
-  source: "moodle" | "webwork" | "grpp";
+  source: "moodle" | "webwork" | "grpp" | "gradescope";
   external_id: string;
   title: string;
   description_html: string | null;
@@ -39,6 +39,8 @@ const DUE_RE =
   /\s*[(\-–:]?\s*(is due|due|closes|should be completed|deadline|נסגר|נסגרת|סגירה|להגשה|תאריך הגשה|מועד הגשה|יש להגיש|הגשה)\s*\)?\s*$/i;
 // Some Hebrew Moodle versions put "opens" in front: "נפתח ב תרגיל בית 8".
 const OPENS_PREFIX_RE = /^\s*(?:נפתח|נפתחת|נפתחה|פתיחה)(?:\s+(?:ב|ל))?\s*[:\-–]?\s+/;
+// ...and "due": "תאריך הגשה תרגיל בית 8", "יש להגיש את 'תרגיל 5'".
+const DUE_PREFIX_RE = /^\s*(?:תאריך הגשה|מועד הגשה|יש להגיש(?:\s+את)?)\s*[:\-–]?\s+(?=\S)/;
 const QUOTES_RE = /^["'“”«»]+|["'“”«»]+$/g;
 
 export function titleStem(summary: string): { stem: string; kind: "opens" | "due" } {
@@ -46,6 +48,11 @@ export function titleStem(summary: string): { stem: string; kind: "opens" | "due
   if (OPENS_PREFIX_RE.test(s)) {
     const rest = s.replace(OPENS_PREFIX_RE, "");
     return { stem: rest.replace(OPENS_RE, "").replace(QUOTES_RE, "").trim() || rest, kind: "opens" };
+  }
+  if (DUE_PREFIX_RE.test(s)) {
+    // The rest is the activity's own name: a "הגשה" at its end belongs to it.
+    const rest = s.replace(DUE_PREFIX_RE, "");
+    return { stem: rest.replace(QUOTES_RE, "").trim() || rest, kind: "due" };
   }
   if (OPENS_RE.test(s)) return { stem: s.replace(OPENS_RE, "").replace(QUOTES_RE, "").trim(), kind: "opens" };
   return { stem: s.replace(DUE_RE, "").replace(QUOTES_RE, "").trim() || s, kind: "due" };

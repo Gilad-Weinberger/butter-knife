@@ -11,12 +11,16 @@
  *   /status/500.ics      an upstream error
  *   /cal/{uid}/{pw}      GR++ calendar (grpp.ics); /cal/expired/{pw} answers "icspasswordexpired"
  *   /grpp/settings       a fake GR++ Settings → Auto-update page showing the calendar link
+ *   /login, /account, /courses/{id}  a stand-in Gradescope for the extension: see gradescope.ts
+ *   /cheesefork          a stand-in CheeseFork for the extension: see cheesefork.ts
  *   Moodle sign-in, web service and calendar export for submitted tracking: see moodle-ws.ts
  * Only the fixture server's own origin is allowed by the app, and only when APP_ENV=development.
  */
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { handleCheesefork } from "./cheesefork";
+import { handleGradescope } from "./gradescope";
 import { handleMoodle } from "./moodle-ws";
 import { renderTemplate } from "./render";
 
@@ -30,6 +34,10 @@ const server = createServer(async (req, res) => {
   try {
     const moodle = await handleMoodle(req, res, url, `http://localhost:${PORT}`);
     if (moodle !== false) return log(moodle);
+    const gradescope = handleGradescope(req, res, url);
+    if (gradescope !== false) return log(gradescope);
+    const cheesefork = handleCheesefork(req, res, url, `http://localhost:${PORT}`);
+    if (cheesefork !== false) return log(cheesefork);
     if (url.pathname === "/grpp/settings") {
       // A fake GR++ Settings → Auto-update page: the calendar link at the bottom, added a moment
       // after load (like a page that renders late), for the extension's GR++ page script.
@@ -43,6 +51,7 @@ const server = createServer(async (req, res) => {
       return log(200);
     }
     let name = baseName;
+    if (/^\/cheesefork-files\/[\w-]+\/[a-z0-9-]+\.ics$/.test(url.pathname)) name = "cheesefork.ics";
     if (url.pathname === "/calendar/export_execute.php") name = "moodle-noa.ics";
     // GR++ calendar: /cal/{uid}/{password}. uid "expired" answers with GR++'s expiry marker.
     const grpp = /^\/cal\/([^/]+)\/[^/]+\/?$/.exec(url.pathname);

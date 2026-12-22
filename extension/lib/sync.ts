@@ -20,6 +20,8 @@ export interface SyncConfig {
   semester: string;
   /** The app origin that sent the config (already checked against the allowed origins). */
   origin: string;
+  /** The student connected Gradescope: without it, gradescope.com is never opened on a schedule. */
+  gradescope: boolean;
 }
 
 export function parseConfig(raw: unknown, allowedOrigins: ReadonlySet<string>): SyncConfig | null {
@@ -27,7 +29,7 @@ export function parseConfig(raw: unknown, allowedOrigins: ReadonlySet<string>): 
   const c = raw as Record<string, unknown>;
   if (typeof c.semester !== "string" || !/^\d{4}0[1-3]$/.test(c.semester)) return null;
   if (typeof c.origin !== "string" || !allowedOrigins.has(c.origin)) return null;
-  return { semester: c.semester, origin: c.origin };
+  return { semester: c.semester, origin: c.origin, gradescope: c.gradescope === true };
 }
 
 export function shouldRun(now: number, lastWalkAt: number | null, runningSince: number | null, minGapMs = MIN_GAP_MS): boolean {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fixHref, parseSettingsHash, pluginFeeds, pluginOfFeed, pluginState } from "@/shared/domain/plugins";
+import { FACULTIES } from "@/shared/domain/faculty";
+import { availablePlugins, defaultTools, fixHref, parseSettingsHash, pluginFeeds, pluginOfFeed, pluginState, selectedTools, toggleTool, visiblePlugins } from "@/shared/domain/plugins";
 
 const S = "202601";
 const feed = (kind: Parameters<typeof pluginOfFeed>[0]["kind"], status: Parameters<typeof pluginOfFeed>[0]["status"] = "ok", semester: string | null = S) => ({ kind, status, semester });
@@ -20,6 +21,33 @@ describe("pluginState", () => {
     expect(pluginFeeds("moodle", feeds, S).map((f) => f.kind)).toEqual(["moodle", "moodle_ws"]);
     expect(pluginOfFeed(feed("ics"), S)).toBeNull();
     expect(pluginOfFeed(feed("moodle", "ok", null), S)).toBeNull();
+  });
+});
+
+describe("tools by faculty", () => {
+  it("offers grades.cs only to Computer Science", () => {
+    for (const f of FACULTIES) expect(availablePlugins(f).includes("grpp")).toBe(f === "computer_science");
+    expect(availablePlugins(null)).not.toContain("grpp");
+  });
+  it("starts with Moodle and CheeseFork, plus grades.cs for Computer Science", () => {
+    expect(defaultTools("physics")).toEqual(["moodle", "cheesefork"]);
+    expect(defaultTools("computer_science")).toEqual(["moodle", "cheesefork", "grpp"]);
+  });
+  it("uses the saved choice, without what the faculty isn't offered", () => {
+    expect(selectedTools(undefined, "physics")).toEqual(["moodle", "cheesefork"]);
+    expect(selectedTools([], "computer_science")).toEqual([]);
+    expect(selectedTools(["moodle", "grpp"], "physics")).toEqual(["moodle"]);
+  });
+  it("ties WeBWorK to Moodle", () => {
+    expect(toggleTool([], "webwork")).toEqual(["moodle", "webwork"]);
+    expect(toggleTool(["moodle", "webwork", "gradescope"], "moodle")).toEqual(["gradescope"]);
+    expect(toggleTool(["moodle", "webwork"], "webwork")).toEqual(["moodle"]);
+  });
+  it("keeps grades.cs in Settings while connected, or while the faculty isn't known", () => {
+    expect(visiblePlugins("physics", [], S)).not.toContain("grpp");
+    expect(visiblePlugins("physics", [feed("grpp", "expired")], S)).toContain("grpp");
+    expect(visiblePlugins(null, [], S)).toContain("grpp");
+    expect(visiblePlugins("computer_science", [], S)).toContain("grpp");
   });
 });
 

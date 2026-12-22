@@ -7,6 +7,7 @@ import { writeFileSync } from "node:fs";
 import { z } from "zod";
 import * as courses from "../shared/contracts/courses";
 import * as feeds from "../shared/contracts/feeds";
+import * as gradescope from "../shared/contracts/gradescope";
 import * as moodleStatus from "../shared/contracts/moodle-status";
 import * as me from "../shared/contracts/me";
 import * as p from "../shared/contracts/planning";
@@ -49,6 +50,8 @@ const ROUTES: Record<string, Route[]> = {
     { method: "POST", path: "/api/v1/moodle-status/finish", summary: "Submitted tracking: connect from the pasted sign-in link; keeps only the token (Vault) and sets up the Moodle calendar if missing", body: moodleStatus.MoodleStatusFinishBody, response: moodleStatus.MoodleStatusFinishSchema, notes: "Errors: `moodle_attempt_expired`, `moodle_link_invalid`, `feed_auth_failed`, `feed_unreachable`. No Idempotency-Key (the body carries a secret). The attempt cookie is single use." },
     { method: "GET", path: "/api/v1/webwork/tools", summary: "WebWork via the companion extension: the LTI activities in the student's Moodle courses (read with their Moodle token), for the extension to open", query: webwork.WebworkToolsQuery, response: webwork.WebworkToolsSchema, notes: "`connected: false` without submitted tracking. At most 12 tools. Rate limit 20 / 10 min." },
     { method: "POST", path: "/api/v1/webwork/import", summary: "WebWork via the companion extension: the sets the extension read, stored as assignments on the student's `extension` feed", body: webwork.WebworkImportBody, response: webwork.WebworkImportResultSchema, notes: "Times are Israel wall-clock (`2026-12-22T23:59`). Rate limit 20 / 10 min." },
+    { method: "POST", path: "/api/v1/gradescope/courses", summary: "Gradescope via the companion extension: the student's course list, answered with the courses to read and the ones they must match", body: gradescope.GradescopeCoursesBody, response: gradescope.GradescopeCoursesSchema, notes: "`connect: true` creates the connection; otherwise `connected: false` until it exists. At most 12 courses to read. Rate limit 20 / 10 min." },
+    { method: "POST", path: "/api/v1/gradescope/import", summary: "Gradescope via the companion extension: titles, dates and submitted or not, stored on the student's `gradescope` feed", body: gradescope.GradescopeImportBody, response: gradescope.GradescopeImportResultSchema, notes: "No grades. The course matching is checked again on the server. Rate limit 20 / 10 min." },
   ],
   Courses: [
     { method: "GET", path: "/api/v1/courses", summary: "Catalog search (number prefix or name)", query: courses.CourseSearchQuery, response: z.array(courses.CourseSchema) },
@@ -60,6 +63,7 @@ const ROUTES: Record<string, Route[]> = {
     { method: "GET", path: "/api/v1/calendar", summary: "Lessons, exams, deadlines and work blocks in a range (≤ 62 days)", query: p.CalendarQuery, response: p.CalendarResponse, notes: "`meta.partial` is true when a layer failed." },
     ...item("assignments"),
     { method: "POST", path: "/api/v1/assignments/{id}/keep-as-task", summary: "Copy a removed assignment into a personal task, with notes", response: p.ItemSchema, notes: "Idempotency-Key supported." },
+    { method: "PUT", path: "/api/v1/assignments/{id}/part-of", summary: "Attach my Gradescope assignment to a Moodle one of the same course, separate it (`null`), or match it automatically again (`\"auto\"`)", body: gradescope.PartOfBody, response: p.ItemDetailSchema, notes: "Later syncs keep the choice. Attaching a joined card attaches all its questions. Answers with the Moodle assignment, or this one." },
     { method: "POST", path: "/api/v1/tasks", summary: "Create a personal task", body: p.CreateTaskBody, response: p.ItemSchema, notes: "Idempotency-Key supported." },
     { method: "PATCH", path: "/api/v1/tasks/{id}", summary: "Rename or re-date a task", body: p.PatchTaskBody, response: p.ItemSchema },
     { method: "DELETE", path: "/api/v1/tasks/{id}", summary: "Delete a task", notes: "Returns 204." },

@@ -19,6 +19,8 @@ let activeId: string | null = null;
 const PING_TIMEOUT_MS = 1500;
 const CALL_TIMEOUT_MS = 5000;
 const POLL_EVERY_MS = 1500;
+/** gradescope.list answers after it opened the course list, which can be slow. */
+const GRADESCOPE_START_MS = 20_000;
 
 type SendMessage = (extensionId: string, message: unknown, callback: (response: unknown) => void) => void;
 interface ChromeLike {
@@ -100,11 +102,11 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 /** Starts an attempt on the installed extension, then polls until it has a result. Aborting closes its tab. */
-async function runAttempt(start: unknown, signal?: AbortSignal): Promise<CaptureOutcome> {
+async function runAttempt(start: unknown, signal?: AbortSignal, startTimeoutMs = CALL_TIMEOUT_MS): Promise<CaptureOutcome> {
   if (!activeId) await detectExtension();
   const id = activeId;
   if (!id) throw new ExtensionError("not_installed");
-  const { attemptId } = await call<{ attemptId: string }>(id, start);
+  const { attemptId } = await call<{ attemptId: string }>(id, start, startTimeoutMs);
   const cancel = () => void call(id, { type: "capture.cancel", attemptId }).catch(() => undefined);
   signal?.addEventListener("abort", cancel, { once: true });
   try {
@@ -141,6 +143,16 @@ export function captureGrppLink(signal?: AbortSignal): Promise<CaptureOutcome> {
 }
 
 /**
+ * Opens CheeseFork in a new tab through the extension, which reads the semester's calendar link
+ * from its Export window and closes the tab (the student only signs in, if they weren't). Without
+ * a link the outcome is data `{ reason }`: "empty" (no schedule), "other_semester" or "failed".
+ * Needs extension 0.9.0 or later (older ones answer bad_request).
+ */
+export function captureCheeseforkLink(semester: string, signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "cheesefork.start", semester }, signal);
+}
+
+/**
  * Has the extension open each Moodle LTI activity with the student's own session and read
  * WebWork's set lists. Resolves with the sets per course (nothing is kept by the extension).
  * Needs extension 0.2.0 or later.
@@ -150,11 +162,40 @@ export function fetchWebworkSets(tools: ReadonlyArray<{ launchUrl: string; cours
 }
 
 /**
- * Tells the extension which semester to sync, so its 30-minute background WebWork sync
- * works with no app tab open. Extensions before 0.4.0 answer bad_request: ignored.
+ * Has the extension read the student's Gradescope course list. Signed out: with `signIn` it opens
+ * Gradescope's sign-in in a tab and waits, otherwise it just says so. Needs extension 0.7.0.
  */
-export async function sendSyncConfig(semester: string): Promise<void> {
+export function listGradescope(signIn: boolean, signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "gradescope.list", signIn }, signal, GRADESCOPE_START_MS);
+}
+
+/** Has the extension read these Gradescope course pages, one at a time. */
+export function readGradescope(courses: readonly string[], signal?: AbortSignal): Promise<CaptureOutcome> {
+  return runAttempt({ type: "gradescope.read", courses }, signal);
+}
+
+const OPEN_TIMEOUT_MS = 3000;
+
+/**
+ * Has the extension open an assignment's own page in a new tab, with the session the student already
+ * has in this browser: grades.cs's homework page, or a WeBWorK set. False when it isn't installed
+ * or is older than 0.8.0: the caller opens the plain link.
+ */
+export async function openThroughExtension(target: { type: "grpp.open"; url: string } | { type: "webwork.open"; launchUrl: string; setName: string }): Promise<boolean> {
+  if (!activeId) await detectExtension();
+  if (!activeId) return false;
+  return call(activeId, target, OPEN_TIMEOUT_MS).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Tells the extension which semester to sync, so its 30-minute background WebWork sync
+ * works with no app tab open, and whether Gradescope is connected (its own 6-hour sync). Extensions before 0.4.0 answer bad_request: ignored.
+ */
+export async function sendSyncConfig(semester: string, gradescope: boolean): Promise<void> {
   if (!activeId) await detectExtension();
   if (!activeId) return;
-  await call(activeId, { type: "config.set", semester }).catch(() => undefined);
+  await call(activeId, { type: "config.set", semester, gradescope }).catch(() => undefined);
 }

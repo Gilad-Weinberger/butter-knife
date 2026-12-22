@@ -1,8 +1,10 @@
 import { browser } from "wxt/browser";
 import { defineBackground } from "wxt/utils/define-background";
-import { autoForm, hostAllowed, parseSetPage, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
+import { autoForm, findSetUrl, hostAllowed, parseLtiLaunch, parseSetPage, parseSets, parseTools, setListFragment, type WebworkCourseOut, type WebworkSetOut, type WebworkToolIn } from "@/lib/webwork";
 import {
   GRPP_HOME,
+  grppHomeworkUrl,
+  grppSession,
   isExpired,
   isLaunchRequest,
   parseGrppLink,
@@ -14,10 +16,29 @@ import {
   type Request,
   type Response,
 } from "@/lib/capture";
+import { CHEESEFORK_FIXTURE_HOME, CHEESEFORK_HOME, cheeseforkPage, readCheeseforkLink, type CheeseforkReport } from "@/lib/cheesefork";
+import {
+  GRADESCOPE_ORIGIN,
+  GS_ALARM,
+  GS_ALARM_MIN,
+  GS_EVERY_MS,
+  PAUSE_MS,
+  gradescopeImportBody,
+  isAccountPage,
+  parseAccount,
+  parseCourse,
+  readPlan,
+  type GsAssignment,
+  type GsCourse,
+} from "@/lib/gradescope";
 import { CSRF_HEADERS, SYNC_ALARM, SYNC_PERIOD_MIN, buildImportBody, parseConfig, readData, readTools, shouldRun } from "@/lib/sync";
 
 declare const __CFPP_ORIGINS__: string[];
 declare const __CFPP_ALLOW_FIXTURE__: boolean;
+/** Development only: the fixture server instead of gradescope.com (WXT_GRADESCOPE_FIXTURE=1). */
+declare const __CFPP_GRADESCOPE_FIXTURE__: string;
+/** Development only: the fixture's CheeseFork page instead of cheesefork.cf (WXT_CHEESEFORK_FIXTURE=1). */
+declare const __CFPP_CHEESEFORK_FIXTURE__: boolean;
 
 /**
  * The service worker. It only talks to the Cheesefork++ page (externally_connectable) and only
@@ -28,9 +49,13 @@ declare const __CFPP_ALLOW_FIXTURE__: boolean;
 interface Attempt {
   /**
    * moodle: read the token link from launch.php. grpp: the GR++ page script finds the calendar
-   * link. webwork: a background walk through the LTI launches, no tab (tabId -1).
+   * link. webwork: a background walk through the LTI launches, no tab (tabId -1). gradescope: the
+   * student's own pages, read in the background; a tab only when they have to sign in. cheesefork:
+   * the CheeseFork page script opens the Export window and finds the calendar link.
    */
-  kind: "moodle" | "grpp" | "webwork";
+  kind: "moodle" | "grpp" | "webwork" | "gradescope" | "cheesefork";
+  /** cheesefork: the semester whose schedule was asked for. */
+  semester?: string;
   tabId: number;
   launchUrl: string;
   startedAt: number;
@@ -97,13 +122,13 @@ const MAX_PAGE_CHARS = 3_000_000;
 
 /**
  * Opens one Moodle LTI activity with the student's own session (cookies) and follows the
- * launch form to WebWork. Returns its sets, or null when the activity isn't WebWork (no set
- * list) or leaves Technion hosts. Nothing is stored; only the parsed sets are returned.
+ * launch form to WebWork. Returns its sets with their page links, or null when the activity
+ * isn't WebWork (no set list) or leaves Technion hosts. Nothing is stored.
  */
-async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
+async function launchSets(launchUrl: string, signal?: AbortSignal): Promise<WebworkSetOut[] | null> {
   const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
-  let url = new URL(tool.launchUrl);
-  let init: RequestInit = { credentials: "include", redirect: "follow" };
+  let url = new URL(launchUrl);
+  let init: RequestInit = { credentials: "include", redirect: "follow", signal };
   for (let hop = 0; hop < MAX_HOPS; hop++) {
     if (!hostAllowed(url, opts)) return null;
     const res = await fetch(url, init);
@@ -111,18 +136,61 @@ async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
     if (!hostAllowed(landed, opts) || !res.ok) return null;
     const html = (await res.text()).slice(0, MAX_PAGE_CHARS);
     const fragment = setListFragment(html);
-    if (fragment) return withProgress(parseSets(fragment, landed));
+    if (fragment) return parseSets(fragment, landed);
     const form = autoForm(html, landed);
     if (!form) return null;
     url = form.action;
     if (form.method === "GET") {
       for (const [k, v] of form.fields) url.searchParams.set(k, v);
-      init = { credentials: "include", redirect: "follow" };
+      init = { credentials: "include", redirect: "follow", signal };
     } else {
-      init = { credentials: "include", redirect: "follow", method: "POST", body: new URLSearchParams(form.fields) };
+      init = { credentials: "include", redirect: "follow", signal, method: "POST", body: new URLSearchParams(form.fields) };
     }
   }
   return null;
+}
+
+/** One activity's sets with the student's progress; the set page links are dropped (withProgress). */
+async function walkTool(tool: WebworkToolIn): Promise<WebworkSetOut[] | null> {
+  const sets = await launchSets(tool.launchUrl);
+  return sets && withProgress(sets);
+}
+
+const OPEN_SET_TIMEOUT_MS = 6000;
+
+/** Where "Open in WeBWorK" goes: the set's own page, or the Moodle launch when it can't be found. */
+async function webworkSetPage(launchUrl: string, setName: string): Promise<string> {
+  try {
+    const url = findSetUrl((await launchSets(launchUrl, AbortSignal.timeout(OPEN_SET_TIMEOUT_MS))) ?? [], setName);
+    return url && hostAllowed(new URL(url), { allowFixture: __CFPP_ALLOW_FIXTURE__ }) ? url : launchUrl;
+  } catch {
+    return launchUrl;
+  }
+}
+
+/**
+ * Where "Open in grades.cs" goes: the course's homework page with the session of a grades.cs tab
+ * that is already signed in, or the course's login page. The session stays in this function.
+ */
+async function grppPage(courseUrl: string): Promise<string> {
+  const tabs = await browser.tabs.query({ url: `${GRPP_HOME}*` });
+  tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
+  for (const tab of tabs) {
+    let session = grppSession(tab.url);
+    if (!session && tab.id !== undefined) {
+      // Right after the login the address may have no session, but the page's links do (grpp.content.ts).
+      const link: unknown = await browser.tabs.sendMessage(tab.id, { type: "grpp.link" }).catch(() => null);
+      session = typeof link === "string" ? grppSession(link) : null;
+    }
+    if (session) return grppHomeworkUrl(courseUrl, session);
+  }
+  return courseUrl;
+}
+
+/** Opens a page for the student, next to the Cheesefork++ tab that asked. */
+async function openFor(sender: Sender, page: Promise<string>, fallback: string): Promise<void> {
+  const url = await page.catch(() => fallback);
+  await browser.tabs.create({ url, active: true, openerTabId: sender.tab?.id, index: sender.tab ? sender.tab.index + 1 : undefined });
 }
 
 /** At most this many set pages per course in one walk. */
@@ -180,6 +248,75 @@ async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCo
 const CONFIG_KEY = "cfpp:sync";
 const LAST_WALK_KEY = "ww:lastWalkAt";
 const RUNNING_KEY = "ww:running";
+
+const GS_ORIGIN = __CFPP_GRADESCOPE_FIXTURE__ || GRADESCOPE_ORIGIN;
+const GS_LAST_KEY = "gs:lastSyncAt";
+const GS_RUNNING_KEY = "gs:running";
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+type AccountRead = { state: "signed_out" } | { state: "ok"; courses: GsCourse[] } | { state: "unreadable" };
+
+/** The student's course list, with their own Gradescope session. */
+async function readAccount(): Promise<AccountRead> {
+  const res = await fetch(`${GS_ORIGIN}/account`, { credentials: "include", redirect: "follow" });
+  if (res.status >= 500 || res.status === 429) return { state: "unreadable" };
+  if (!isAccountPage(res.status, res.url, GS_ORIGIN)) return { state: "signed_out" };
+  const courses = parseAccount((await res.text()).slice(0, MAX_PAGE_CHARS));
+  return courses ? { state: "ok", courses } : { state: "unreadable" };
+}
+
+/** Course pages one at a time, with a pause between them. A page that can't be read stays null. */
+async function readCourses(ids: readonly string[]): Promise<Array<{ id: string; assignments: GsAssignment[] | null }>> {
+  const out: Array<{ id: string; assignments: GsAssignment[] | null }> = [];
+  for (const id of ids) {
+    if (out.length) await pause(PAUSE_MS);
+    let assignments: GsAssignment[] | null = null;
+    try {
+      const res = await fetch(`${GS_ORIGIN}/courses/${id}`, { credentials: "include", redirect: "follow" });
+      const landed = new URL(res.url);
+      if (res.status === 429) {
+        out.push({ id, assignments });
+        break; // asked to slow down: leave the rest for the next sync
+      }
+      if (res.ok && landed.origin === GS_ORIGIN && landed.pathname.replace(/\/$/, "") === `/courses/${id}`) assignments = parseCourse((await res.text()).slice(0, MAX_PAGE_CHARS));
+    } catch {
+      assignments = null;
+    }
+    out.push({ id, assignments });
+  }
+  await browser.storage.local.set({ [GS_LAST_KEY]: Date.now() });
+  return out;
+}
+
+/** Every 6 hours, only while Gradescope is connected in the app: list → which to read → read → import. */
+async function backgroundGradescope(): Promise<void> {
+  const got = await browser.storage.local.get([CONFIG_KEY, GS_LAST_KEY]);
+  const config = parseConfig(got[CONFIG_KEY], new Set(__CFPP_ORIGINS__));
+  if (!config?.gradescope) return;
+  const running = (await browser.storage.session.get(GS_RUNNING_KEY))[GS_RUNNING_KEY];
+  const now = Date.now();
+  if (!shouldRun(now, typeof got[GS_LAST_KEY] === "number" ? got[GS_LAST_KEY] : null, typeof running === "number" ? running : null, GS_EVERY_MS)) return;
+  await browser.storage.session.set({ [GS_RUNNING_KEY]: now });
+  const post = (path: string, body: unknown) =>
+    fetch(`${config.origin}/api/v1/gradescope/${path}`, { method: "POST", credentials: "include", headers: { ...CSRF_HEADERS, "content-type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    const account = await readAccount();
+    // Signed out or unreadable: wait for the next turn instead of asking every hour.
+    await browser.storage.local.set({ [GS_LAST_KEY]: now });
+    if (account.state !== "ok") return;
+    const res = await post("courses", { semester: config.semester, courses: account.courses.slice(0, 200) });
+    if (!res.ok) return;
+    const ids = readPlan(readData(await res.json()));
+    if (!ids?.length) return;
+    const body = gradescopeImportBody(config.semester, account.courses, await readCourses(ids));
+    if (body) await post("import", body);
+  } catch {
+    // offline or signed out: a later alarm tries again
+  } finally {
+    await browser.storage.session.remove(GS_RUNNING_KEY);
+  }
+}
 
 const senderOrigin = (sender: Sender) => sender.origin ?? (sender.url ? new URL(sender.url).origin : "");
 
@@ -251,9 +388,35 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
       return { ok: true, attemptId: id };
     }
 
+    case "cheesefork.start": {
+      // Signed out, the student signs in there; cheesefork.content.ts does the rest.
+      const returnTo = returnTarget(sender);
+      const url = cheeseforkPage(req.semester, __CFPP_CHEESEFORK_FIXTURE__ ? CHEESEFORK_FIXTURE_HOME : CHEESEFORK_HOME);
+      const id = crypto.randomUUID();
+      // The attempt is saved before the page loads: its script asks about it right away.
+      const tab = await browser.tabs.create({ url: "about:blank", active: true, openerTabId: returnTo?.tabId });
+      if (tab.id === undefined) return { ok: false, error: "internal" };
+      await saveAttempt(id, { kind: "cheesefork", semester: req.semester, tabId: tab.id, launchUrl: url, startedAt: Date.now(), relaunches: 0, returnTo, result: null });
+      await browser.tabs.update(tab.id, { url });
+      return { ok: true, attemptId: id };
+    }
+
+    case "grpp.open": {
+      await openFor(sender, grppPage(req.url), req.url);
+      return { ok: true };
+    }
+
+    case "webwork.open": {
+      const launch = parseLtiLaunch(req.launchUrl, { allowFixture: __CFPP_ALLOW_FIXTURE__ })?.toString();
+      if (!launch) return { ok: false, error: "bad_launch_url" };
+      // Answer at once: finding the set takes a few page loads, and the page must not open its own link meanwhile.
+      void openFor(sender, webworkSetPage(launch, req.setName), launch).catch(() => undefined);
+      return { ok: true };
+    }
+
     case "config.set": {
       // The origin was checked against the allowed app origins before handle() runs.
-      await browser.storage.local.set({ [CONFIG_KEY]: { semester: req.semester, origin: senderOrigin(sender) } });
+      await browser.storage.local.set({ [CONFIG_KEY]: { semester: req.semester, origin: senderOrigin(sender), gradescope: req.gradescope } });
       return { ok: true };
     }
 
@@ -266,6 +429,36 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
         await markWalked();
         const attempt = await getAttempt(id);
         if (attempt && !attempt.result) await saveAttempt(id, { ...attempt, result: { state: "data", data } });
+      });
+      return { ok: true, attemptId: id };
+    }
+
+    case "gradescope.list": {
+      const id = crypto.randomUUID();
+      const attempt: Attempt = { kind: "gradescope", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, returnTo: returnTarget(sender), result: null };
+      let account: AccountRead;
+      try {
+        account = await readAccount();
+      } catch {
+        account = { state: "unreadable" };
+      }
+      if (account.state === "signed_out" && req.signIn) {
+        // The student signs in there, with a password or through school; onUpdated notices.
+        const tab = await browser.tabs.create({ url: `${GS_ORIGIN}/login`, active: true, openerTabId: attempt.returnTo?.tabId });
+        if (tab.id === undefined) return { ok: false, error: "internal" };
+        await saveAttempt(id, { ...attempt, tabId: tab.id });
+      } else {
+        await saveAttempt(id, { ...attempt, result: { state: "data", data: account } });
+      }
+      return { ok: true, attemptId: id };
+    }
+
+    case "gradescope.read": {
+      const id = crypto.randomUUID();
+      await saveAttempt(id, { kind: "gradescope", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, result: null });
+      void readCourses(req.courses).then(async (pages) => {
+        const attempt = await getAttempt(id);
+        if (attempt && !attempt.result) await saveAttempt(id, { ...attempt, result: { state: "data", data: { pages } } });
       });
       return { ok: true, attemptId: id };
     }
@@ -321,11 +514,13 @@ export default defineBackground(() => {
   // WebWork every 30 minutes, even with no Cheesefork++ tab open (backgroundSync).
   const ensureAlarm = async () => {
     if (!(await browser.alarms.get(SYNC_ALARM))) await browser.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_PERIOD_MIN, delayInMinutes: 1 });
+    if (!(await browser.alarms.get(GS_ALARM))) await browser.alarms.create(GS_ALARM, { periodInMinutes: GS_ALARM_MIN, delayInMinutes: 5 });
   };
   browser.runtime.onInstalled.addListener(() => void ensureAlarm());
   browser.runtime.onStartup.addListener(() => void ensureAlarm());
   browser.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === SYNC_ALARM) void backgroundSync();
+    if (alarm.name === GS_ALARM) void backgroundGradescope();
   });
 
   // The launch.php response that carries the token. Observe only: nothing is blocked or changed.
@@ -365,6 +560,31 @@ export default defineBackground(() => {
     return undefined;
   });
 
+  // The CheeseFork page script: is this the tab we opened, then the link it found (or why not).
+  browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    const m = msg as CheeseforkReport | { type: "cheesefork.asked" } | null;
+    const tabId = sender.tab?.id;
+    if (sender.id !== browser.runtime.id || tabId === undefined) return undefined;
+    if (m?.type !== "cheesefork.asked" && m?.type !== "cheesefork.found" && m?.type !== "cheesefork.none") return undefined;
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      const semester = found?.attempt.kind === "cheesefork" && !found.attempt.result ? found.attempt.semester : undefined;
+      if (m.type === "cheesefork.asked") return sendResponse(semester !== undefined);
+      sendResponse(null);
+      if (!found || !semester) return;
+      let result: Attempt["result"];
+      if (m.type === "cheesefork.none") {
+        result = { state: "data", data: { reason: m.reason === "empty" ? "empty" : "failed" } };
+      } else {
+        const read = readCheeseforkLink(m.link, semester, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+        result = read?.state === "link" ? read : { state: "data", data: { reason: read ? "other_semester" : "failed" } };
+      }
+      await saveAttempt(found.id, { ...found.attempt, result });
+      await closeTab(tabId, found.attempt.returnTo);
+    })();
+    return true; // the answer comes asynchronously
+  });
+
   // The Technion sign-in sometimes ends on Moodle's home page: open the launch link again.
   browser.tabs.onUpdated.addListener((tabId, info, tab) => {
     if (info.status !== "complete") return;
@@ -374,6 +594,21 @@ export default defineBackground(() => {
       if (!shouldRelaunch(tab.url, found.attempt.launchUrl, found.attempt.relaunches)) return;
       await saveAttempt(found.id, { ...found.attempt, relaunches: found.attempt.relaunches + 1 });
       await browser.tabs.update(tabId, { url: found.attempt.launchUrl });
+    })();
+  });
+
+  // Gradescope sign-in: once a page of theirs loads in that tab and /account opens, the student is in.
+  browser.tabs.onUpdated.addListener((tabId, info, tab) => {
+    if (info.status !== "complete" || !tab.url?.startsWith(`${GS_ORIGIN}/`)) return;
+    void (async () => {
+      const found = await attemptForTab(tabId);
+      if (!found || found.attempt.result || found.attempt.kind !== "gradescope") return;
+      const account = await readAccount().catch((): AccountRead => ({ state: "signed_out" }));
+      if (account.state === "signed_out") return;
+      const attempt = await getAttempt(found.id);
+      if (!attempt || attempt.result) return;
+      await saveAttempt(found.id, { ...attempt, result: { state: "data", data: account } });
+      await closeTab(tabId, attempt.returnTo);
     })();
   });
 

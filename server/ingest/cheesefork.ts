@@ -23,7 +23,8 @@ export interface CalendarEventItem {
   meta: Record<string, string>;
 }
 
-const EXAM_RE = /^(מועד|בוחן|מבחן|exam|moed|quiz)\b|^(מועד\s+[אבגa-c]'?)/i;
+// Not \b: it only knows Latin letters, so it never matches after a Hebrew word.
+const EXAM_RE = /^(מועד|בוחן|מבחן|exam|moed|quiz)(?![\p{L}\p{N}])/iu;
 
 export function splitSummary(summary: string): { prefix: string | null; name: string } {
   const idx = summary.indexOf(" - ");

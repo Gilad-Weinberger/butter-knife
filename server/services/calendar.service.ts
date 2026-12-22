@@ -1,11 +1,11 @@
 import "server-only";
-import type { CalendarItem, CALENDAR_LAYERS } from "@/shared/contracts/planning";
+import type { CalendarItem, CALENDAR_LAYERS, Item } from "@/shared/contracts/planning";
 import { staffFor } from "@/shared/domain/course-staff";
 import { toJerusalemDate } from "@/shared/domain/time";
 import type { Session } from "../auth/session";
 import { AppError } from "../http/errors";
 import { listItems } from "./planning.service";
-import { enrolledCourses, resolveSemester } from "./semester-scope";
+import { enrolledCourses, midtermsInRange, resolveSemester } from "./semester-scope";
 
 type Layer = (typeof CALENDAR_LAYERS)[number];
 const MAX_RANGE_DAYS = 62;
@@ -44,7 +44,7 @@ export async function getCalendar(
           .lt("starts_at", to.toISOString())
           .gte("ends_at", from.toISOString())
           .limit(2000);
-        if (error) return void partial.push(...eventLayers);
+        if (error) return void partial.push(...eventLayers.filter((l) => !partial.includes(l)));
         const staff = await staffByCourse(
           session,
           data.filter((e) => e.kind === "lesson" && e.course_id).map((e) => e.course_id as string),
@@ -70,19 +70,54 @@ export async function getCalendar(
             afterDeadline: false,
             label: typeof meta.label === "string" ? meta.label : null,
             staff: e.kind === "lesson" && e.course_id ? staffFor(staff.get(e.course_id), typeof meta.label === "string" ? meta.label : null) : null,
+            parts: [],
           });
         }
       })(),
     );
   }
 
-  let dueById = new Map<string, string | null>();
+  if (want.has("exam")) {
+    // CheeseFork's export has only the finals; midterms come from the course catalog.
+    tasks.push(
+      (async () => {
+        const midterms = await midtermsInRange(session, courses, { from, to });
+        if (!midterms) {
+          if (!partial.includes("exam")) partial.push("exam");
+          return;
+        }
+        for (const m of midterms) {
+          items.push({
+            id: m.id,
+            layer: "exam",
+            title: m.title,
+            start: m.allDay ? toJerusalemDate(m.start) : m.start.toISOString(),
+            end: m.allDay ? toJerusalemDate(m.end) : m.end.toISOString(),
+            allDay: m.allDay,
+            colorIndex: m.colorIndex,
+            courseId: m.courseId,
+            refKind: null,
+            refId: null,
+            location: null,
+            status: null,
+            done: null,
+            afterDeadline: false,
+            label: m.label,
+            staff: null,
+            parts: [],
+          });
+        }
+      })(),
+    );
+  }
+
+  let planning: Item[] | null = null;
   if (want.has("deadline") || want.has("block")) {
     tasks.push(
       (async () => {
         try {
           const { items: all } = await listItems(session, semester ?? undefined);
-          dueById = new Map(all.map((i) => [i.id, i.dueAt]));
+          planning = all;
           if (!want.has("deadline")) return;
           for (const i of all) {
             // Ignored items stay off the calendar entirely.
@@ -106,6 +141,7 @@ export async function getCalendar(
               afterDeadline: false,
               label: null,
               staff: null,
+              parts: i.parts.length > 1 ? i.parts.map((p) => p.submitted) : [],
             });
           }
         } catch {
@@ -125,18 +161,16 @@ export async function getCalendar(
       .gt("ends_at", from.toISOString());
     if (error) partial.push("block");
     else {
-      const titles = new Map<string, { title: string; colorIndex: number | null; courseId: string | null; status: CalendarItem["status"] }>();
-      for (const i of items) if (i.layer === "deadline" && i.refId) titles.set(i.refId, { title: i.title, colorIndex: i.colorIndex, courseId: i.courseId, status: i.status });
-      const missing = data.map((b) => (b.assignment_id ?? b.task_id) as string).filter((id) => !titles.has(id));
-      if (missing.length) {
-        const { items: all } = await listItems(session, semester ?? undefined);
-        for (const i of all) titles.set(i.id, { title: i.title, colorIndex: i.course?.colorIndex ?? null, courseId: i.course?.id ?? null, status: i.status });
+      // A block planned on one Gradescope part belongs to the card that part is shown in.
+      const cards = new Map<string, Item>();
+      for (const i of planning ?? (data.length ? (await listItems(session, semester ?? undefined)).items : [])) {
+        for (const p of i.parts) cards.set(p.id, i);
+        cards.set(i.id, i);
       }
       for (const b of data) {
-        const refId = (b.assignment_id ?? b.task_id) as string;
-        const ref = titles.get(refId);
+        const ref = cards.get((b.assignment_id ?? b.task_id) as string);
         if (!ref || ref.status === "ignored") continue; // a hidden course, another semester, or ignored
-        const due = dueById.get(refId);
+        const due = ref.dueAt;
         items.push({
           id: `blk:${b.id}`,
           layer: "block",
@@ -144,16 +178,17 @@ export async function getCalendar(
           start: b.starts_at,
           end: b.ends_at,
           allDay: false,
-          colorIndex: ref.colorIndex,
-          courseId: ref.courseId,
+          colorIndex: ref.course?.colorIndex ?? null,
+          courseId: ref.course?.id ?? null,
           refKind: b.assignment_id ? "assignment" : "task",
-          refId,
+          refId: ref.id,
           location: null,
           status: ref.status,
           done: b.done,
           afterDeadline: Boolean(due && new Date(b.ends_at) > new Date(due)),
           label: b.note,
           staff: null,
+          parts: [],
         });
       }
     }

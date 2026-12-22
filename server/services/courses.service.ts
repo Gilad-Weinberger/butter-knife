@@ -43,7 +43,7 @@ export async function listEnrollments(session: Session, semester: string): Promi
   // The choices the per-course source picker offers: every source the course has assignments from,
   // plus Moodle and GR++ whenever the student has that feed, so a source can be chosen before it
   // brings anything in. WebWork only where the course has sets: few courses use it.
-  // GR++ only on CS courses (shared/domain/source-choice.ts).
+  // Gradescope likewise. GR++ only on CS courses (shared/domain/source-choice.ts).
   const sources = new Map<string, Set<FeedSource>>();
   const connected = new Set<FeedSource>();
   const courseIds = data.map((e) => e.courses.id);

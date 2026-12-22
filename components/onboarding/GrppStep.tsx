@@ -19,9 +19,9 @@ export function GrppStep() {
   const semester = useActiveSemester();
   const feeds = useFeeds();
   const skip = useSkip("grpp");
-  const { path, needs } = useOnboardingFlow();
+  const flow = useOnboardingFlow();
   const [replace, setReplace] = useState(false);
-  const next = () => router.push(`/app/onboarding/${nextStep("grpp", path, needs)}`);
+  const next = () => router.push(`/app/onboarding/${nextStep("grpp", flow)}`);
   const form = useGrppForm(next);
   const existing = feeds.data?.find((f) => f.kind === "grpp" && f.semester === semester);
   const showForm = !existing || replace;
@@ -35,7 +35,7 @@ export function GrppStep() {
         <>
           {!existing && (
             <Button variant="ghost" onClick={skip}>
-              {t("notCs")}
+              {to("skipForNow")}
             </Button>
           )}
           {existing && !replace ? (
