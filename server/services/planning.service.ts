@@ -23,7 +23,7 @@ import type { Database, Json } from "../db/database.types";
 import { AppError, fromDbError, notFound } from "../http/errors";
 import { PrefsSchema } from "@/shared/contracts/me";
 import { effectiveMuted } from "@/shared/domain/source-choice";
-import { enrolledCourses, resolveSemester, type EnrolledCourse } from "./semester-scope";
+import { enrolledCourses, midtermsInRange, resolveSemester, type EnrolledCourse } from "./semester-scope";
 
 type StateRow = Database["public"]["Tables"]["assignment_states"]["Row"];
 type AssignmentRow = Database["public"]["Tables"]["assignments"]["Row"];
@@ -725,7 +725,8 @@ export async function suggestSlots(session: Session, ref: Ref): Promise<Suggeste
   const now = new Date();
   const deadline = item.dueAt ? new Date(item.dueAt) : null;
   const until = deadline && deadline > now ? deadline : new Date(now.getTime() + 14 * 86_400_000);
-  const [events, blocks] = await Promise.all([
+  const semester = await resolveSemester(session);
+  const [events, blocks, midterms] = await Promise.all([
     session.db
       .from("calendar_events")
       .select("starts_at, ends_at, all_day, kind")
@@ -733,9 +734,11 @@ export async function suggestSlots(session: Session, ref: Ref): Promise<Suggeste
       .lt("starts_at", until.toISOString())
       .gt("ends_at", now.toISOString()),
     session.db.from("work_blocks").select("starts_at, ends_at").eq("user_id", session.userId).lt("starts_at", until.toISOString()).gt("ends_at", now.toISOString()),
+    semester ? enrolledCourses(session, semester).then((courses) => midtermsInRange(session, courses, { from: now, to: until })) : null,
   ]);
   const busy = [
     ...(events.data ?? []).filter((e) => !e.all_day).map((e) => ({ start: new Date(e.starts_at), end: new Date(e.ends_at) })),
+    ...(midterms ?? []).filter((m) => !m.allDay).map((m) => ({ start: m.start, end: m.end })),
     ...(blocks.data ?? []).map((b) => ({ start: new Date(b.starts_at), end: new Date(b.ends_at) })),
   ];
   const minutes = item.suggestedSessionMinutes;

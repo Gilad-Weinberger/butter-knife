@@ -5,7 +5,7 @@ import { toJerusalemDate } from "@/shared/domain/time";
 import type { Session } from "../auth/session";
 import { AppError } from "../http/errors";
 import { listItems } from "./planning.service";
-import { enrolledCourses, resolveSemester } from "./semester-scope";
+import { enrolledCourses, midtermsInRange, resolveSemester } from "./semester-scope";
 
 type Layer = (typeof CALENDAR_LAYERS)[number];
 const MAX_RANGE_DAYS = 62;
@@ -44,7 +44,7 @@ export async function getCalendar(
           .lt("starts_at", to.toISOString())
           .gte("ends_at", from.toISOString())
           .limit(2000);
-        if (error) return void partial.push(...eventLayers);
+        if (error) return void partial.push(...eventLayers.filter((l) => !partial.includes(l)));
         const staff = await staffByCourse(
           session,
           data.filter((e) => e.kind === "lesson" && e.course_id).map((e) => e.course_id as string),
@@ -70,6 +70,40 @@ export async function getCalendar(
             afterDeadline: false,
             label: typeof meta.label === "string" ? meta.label : null,
             staff: e.kind === "lesson" && e.course_id ? staffFor(staff.get(e.course_id), typeof meta.label === "string" ? meta.label : null) : null,
+            parts: [],
+          });
+        }
+      })(),
+    );
+  }
+
+  if (want.has("exam")) {
+    // CheeseFork's export has only the finals; midterms come from the course catalog.
+    tasks.push(
+      (async () => {
+        const midterms = await midtermsInRange(session, courses, { from, to });
+        if (!midterms) {
+          if (!partial.includes("exam")) partial.push("exam");
+          return;
+        }
+        for (const m of midterms) {
+          items.push({
+            id: m.id,
+            layer: "exam",
+            title: m.title,
+            start: m.allDay ? toJerusalemDate(m.start) : m.start.toISOString(),
+            end: m.allDay ? toJerusalemDate(m.end) : m.end.toISOString(),
+            allDay: m.allDay,
+            colorIndex: m.colorIndex,
+            courseId: m.courseId,
+            refKind: null,
+            refId: null,
+            location: null,
+            status: null,
+            done: null,
+            afterDeadline: false,
+            label: m.label,
+            staff: null,
             parts: [],
           });
         }

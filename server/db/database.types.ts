@@ -406,6 +406,7 @@ export type Database = {
           credits: number | null
           faculty: string | null
           id: string
+          midterms: NonNullable<Json>
           name_en: string | null
           name_he: string
           number: string
@@ -421,6 +422,7 @@ export type Database = {
           credits?: number | null
           faculty?: string | null
           id?: string
+          midterms?: NonNullable<Json>
           name_en?: string | null
           name_he: string
           number: string
@@ -435,6 +437,7 @@ export type Database = {
           credits?: number | null
           faculty?: string | null
           id?: string
+          midterms?: NonNullable<Json>
           name_en?: string | null
           name_he?: string
           number?: string

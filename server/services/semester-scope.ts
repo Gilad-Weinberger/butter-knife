@@ -1,4 +1,5 @@
 import "server-only";
+import { midtermEvents, type MidtermEvent } from "@/shared/domain/course-exams";
 import { pickCurrentSemester, preferredSemester } from "@/shared/domain/semester";
 import { effectiveMuted } from "@/shared/domain/source-choice";
 import { todayInJerusalem } from "@/shared/domain/time";
@@ -53,4 +54,12 @@ export async function enrolledCourses(session: Session, semester: string, includ
       hidden: e.hidden,
       mutedSources: effectiveMuted(e.courses.number, e.muted_sources),
     }));
+}
+
+/** Midterms (catalog data) of the given enrolled courses in a range; null when they can't be read. */
+export async function midtermsInRange(session: Session, courses: readonly EnrolledCourse[], range: { from: Date; to: Date }): Promise<MidtermEvent[] | null> {
+  const ids = courses.filter((c) => !c.hidden).map((c) => c.id);
+  if (!ids.length) return [];
+  const { data, error } = await session.db.from("courses").select("id, midterms").in("id", ids);
+  return error ? null : midtermEvents(courses, data, range);
 }

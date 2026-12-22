@@ -180,6 +180,12 @@ describe("cheesefork mapping", () => {
     expect(items.find((i) => i.uid === "cf-holiday")!.all_day).toBe(true);
   });
 
+  it("recognizes exam titles in Hebrew and English", () => {
+    const kind = (summary: string) => parseCheeseForkEvents([{ ...parseIcs(load("cheesefork.ics.tmpl"), WINDOW)[0]!, summary }])[0]!.kind;
+    for (const s of ["מועד א' - אלגברה", "בוחן מועד א' - אלגברה", "בוחן", "מבחן - אלגברה", "Quiz 1 - Algebra"]) expect(kind(s)).toBe("exam");
+    for (const s of ["הרצאה 10 - אלגברה", "מועדון - אלגברה", "Example - Algebra"]) expect(kind(s)).toBe("lesson");
+  });
+
   it("splits the summary into label and course name", () => {
     expect(splitSummary("הרצאה 10 - מבוא למדעי המחשב מ'")).toEqual({ prefix: "הרצאה 10", name: "מבוא למדעי המחשב מ'" });
   });
