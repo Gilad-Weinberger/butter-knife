@@ -555,6 +555,128 @@ export type Database = {
           },
         ]
       }
+      feature_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: number
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: never
+          request_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: never
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feature_comments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "feature_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feature_requests: {
+        Row: {
+          author_id: string
+          body: string | null
+          comments: number
+          created_at: string
+          id: string
+          published_at: string | null
+          status: string
+          status_changed_at: string | null
+          title: string
+          votes: number
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body?: string | null
+          comments?: number
+          created_at?: string
+          id?: string
+          published_at?: string | null
+          status?: string
+          status_changed_at?: string | null
+          title: string
+          votes?: number
+        }
+        Update: {
+          author_id?: string
+          body?: string | null
+          comments?: number
+          created_at?: string
+          id?: string
+          published_at?: string | null
+          status?: string
+          status_changed_at?: string | null
+          title?: string
+          votes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_requests_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feature_votes: {
+        Row: {
+          created_at: string
+          request_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_votes_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "feature_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feature_votes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feed_observations: {
         Row: {
           assignment_id: string
@@ -594,6 +716,97 @@ export type Database = {
             columns: ["feed_id"]
             isOneToOne: false
             referencedRelation: "feeds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_answers: {
+        Row: {
+          body: string | null
+          created_at: string
+          option_ids: string[]
+          question_id: string
+          skipped: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          created_at?: string
+          option_ids?: string[]
+          question_id: string
+          skipped?: boolean
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          option_ids?: string[]
+          question_id?: string
+          skipped?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "feedback_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_answers_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_questions: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          opened_at: string | null
+          options: NonNullable<Json>
+          prompt_en: string | null
+          prompt_he: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          opened_at?: string | null
+          options?: NonNullable<Json>
+          prompt_en?: string | null
+          prompt_he: string
+          status?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          opened_at?: string | null
+          options?: NonNullable<Json>
+          prompt_en?: string | null
+          prompt_he?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_questions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -1682,6 +1895,47 @@ export type Database = {
           interval_minutes: number
         }[]
       }
+      feedback_question_results: { Args: { p_id: string }; Returns: Json }
+      get_feature_comments: {
+        Args: { p_after?: number; p_limit?: number; p_request_id: string }
+        Returns: {
+          author_name: string
+          body: string
+          created_at: string
+          id: number
+          mine: boolean
+        }[]
+      }
+      get_feature_request: {
+        Args: { p_id: string }
+        Returns: {
+          body: string | null
+          comments: number
+          id: string
+          mine: boolean
+          published_at: string | null
+          status: string
+          title: string
+          voted: boolean
+          votes: number
+        }[]
+      }
+      get_feature_requests: {
+        Args: { p_limit?: number; p_offset?: number; p_sort?: string; p_view?: string }
+        Returns: {
+          body: string | null
+          comments: number
+          id: string
+          mine: boolean
+          published_at: string | null
+          status: string
+          title: string
+          voted: boolean
+          votes: number
+        }[]
+      }
+      open_feedback_question: { Args: { p_id: string }; Returns: boolean }
+      set_feature_request_status: { Args: { p_id: string; p_status: string }; Returns: boolean }
       get_assignment_insights: {
         Args: { p_assignment_id: string; p_before?: string; p_limit?: number }
         Returns: {

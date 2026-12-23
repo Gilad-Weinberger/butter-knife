@@ -4,10 +4,10 @@ Students can connect Claude to their own Cheesefork++ account. Claude can then r
 
 ## Connecting
 
-Settings → Plugins → Claude shows the address, `https://<app>/api/mcp`.
+Settings → Plugins → Claude shows the address, `https://cheesefork-plus-plus.vercel.app/api/mcp`: always the live site, also when the page is opened locally (`shared/site.ts`).
 
 - **Claude (web, desktop, phone):** Settings → Connectors → add a custom connector → paste the address → Connect → sign in → Allow.
-- **Claude Code:** `claude mcp add --transport http cheesefork https://<app>/api/mcp`, then `/mcp` to sign in.
+- **Claude Code:** `claude mcp add --transport http cheesefork https://cheesefork-plus-plus.vercel.app/api/mcp`, then `/mcp` to sign in.
 
 Disconnect in Settings → Plugins → Claude. It takes effect on the next request.
 
@@ -25,7 +25,7 @@ Disconnect in Settings → Plugins → Claude. It takes effect on the next reque
 | `plan_work`, `update_work_block` | Work blocks | yes |
 | `add_note` | Adds text to the end of the notes | yes |
 
-Nothing deletes, hides an assignment, or touches the account, courses or connections.
+Nothing deletes, hides an assignment, or touches the account, courses or connections. Feedback, questions and notifications are out of reach too: the database refuses them to connected apps.
 
 ## Limits, per student
 

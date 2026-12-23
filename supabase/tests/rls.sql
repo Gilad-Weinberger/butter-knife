@@ -5,7 +5,7 @@
 begin;
 
 create temp table _r (label text, got text, expected text) on commit drop;
-grant all on _r to anon, authenticated;
+grant all on _r to anon, authenticated, service_role;
 
 -- Runs one statement as the current role and records "ok:<rows>" or "err:<sqlstate>".
 create function pg_temp.t(p_label text, p_sql text, p_expected text) returns void language plpgsql as $$
@@ -26,7 +26,7 @@ begin
 exception when others then
   insert into _r values (p_label, 'err:' || sqlstate, p_expected);
 end $$;
-grant execute on function pg_temp.t(text, text, text), pg_temp.v(text, text, text) to anon, authenticated;
+grant execute on function pg_temp.t(text, text, text), pg_temp.v(text, text, text) to anon, authenticated, service_role;
 
 -- Fixtures (as postgres) ------------------------------------------------------
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -192,6 +192,130 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-00000000000c","role":"authenticated"}', true);
 select pg_temp.v('C sees the assignment', 'select count(*) from public.assignments', '1');
 select pg_temp.v('C gets no text: no feed of theirs has it', $q$select public.assignment_text('cccccccc-0000-4000-8000-000000000003')$q$, 'null');
+reset role;
+
+-- feedback (20261225120000_feedback.sql) --------------------------------------------------
+insert into public.feature_requests (id, author_id, title, status, published_at) values
+  ('abababab-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'rls open', 'open', now()),
+  ('abababab-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000002', 'rls pending', 'pending', null),
+  ('abababab-0000-4000-8000-000000000003', 'bbbbbbbb-0000-4000-8000-000000000002', 'rls done', 'done', now());
+insert into public.feedback_questions (id, kind, prompt_he, options, status) values
+  ('cdcdcdcd-0000-4000-8000-000000000001', 'single', 'rls open', '[{"id":"o1","he":"a","en":null},{"id":"o2","he":"b","en":null}]', 'open'),
+  ('cdcdcdcd-0000-4000-8000-000000000002', 'text', 'rls draft', '[]', 'draft'),
+  ('cdcdcdcd-0000-4000-8000-000000000003', 'text', 'rls closed', '[]', 'closed');
+set local role anon;
+select pg_temp.t('anon cannot read feature_requests', $q$select * from public.feature_requests$q$, 'err:42501');
+select pg_temp.t('anon cannot read feature_votes', $q$select * from public.feature_votes$q$, 'err:42501');
+select pg_temp.t('anon cannot read feedback_questions', $q$select * from public.feedback_questions$q$, 'err:42501');
+select pg_temp.t('anon cannot read feedback_answers', $q$select * from public.feedback_answers$q$, 'err:42501');
+select pg_temp.t('anon cannot read feature_comments', $q$select * from public.feature_comments$q$, 'err:42501');
+select pg_temp.t('anon cannot read comments', $q$select * from public.get_feature_comments('abababab-0000-4000-8000-000000000001')$q$, 'err:42501');
+select pg_temp.t('anon cannot read one request', $q$select * from public.get_feature_request('abababab-0000-4000-8000-000000000001')$q$, 'err:42501');
+select pg_temp.t('anon cannot read the feed', $q$select * from public.get_feature_requests()$q$, 'err:42501');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select pg_temp.t('A posts a request', $q$insert into public.feature_requests (author_id, title) values ('aaaaaaaa-0000-4000-8000-000000000001', 'rls from A')$q$, 'ok:1');
+select pg_temp.t('A cannot post as B', $q$insert into public.feature_requests (author_id, title) values ('bbbbbbbb-0000-4000-8000-000000000002', 'rls forged')$q$, 'err:42501');
+select pg_temp.t('A cannot publish their own request', $q$insert into public.feature_requests (author_id, title, status) values ('aaaaaaaa-0000-4000-8000-000000000001', 'rls forged', 'open')$q$, 'err:42501');
+select pg_temp.t('A cannot set votes', $q$insert into public.feature_requests (author_id, title, votes) values ('aaaaaaaa-0000-4000-8000-000000000001', 'rls forged', 99)$q$, 'err:42501');
+select pg_temp.t('A cannot update a request', $q$update public.feature_requests set status = 'open'$q$, 'err:42501');
+select pg_temp.v('A reads only own request rows', $q$select count(*) from public.feature_requests$q$, '1');
+select pg_temp.t('A cannot delete a B request', $q$delete from public.feature_requests where id = 'abababab-0000-4000-8000-000000000001'$q$, 'ok:0');
+select pg_temp.v('A finds the open request in the feed', $q$select count(*) from public.get_feature_requests('all', 'new', 51, 0) where id = 'abababab-0000-4000-8000-000000000001' and not mine and not voted$q$, '1');
+select pg_temp.v('the feed leaves out pending requests', $q$select count(*) from public.get_feature_requests('all', 'new', 51, 0) where id = 'abababab-0000-4000-8000-000000000002'$q$, '0');
+select pg_temp.v('the feed has no author', $q$select count(*) from (select to_jsonb(f) as j from public.get_feature_requests('all', 'new', 51, 0) f) x where j ? 'author_id'$q$, '0');
+select pg_temp.t('A votes', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001')$q$, 'ok:1');
+select pg_temp.t('A cannot vote twice', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001')$q$, 'err:23505');
+select pg_temp.t('A cannot vote for B', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002')$q$, 'err:42501');
+select pg_temp.t('A cannot vote on a pending request', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001')$q$, 'err:42501');
+select pg_temp.t('A cannot vote on a done request', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001')$q$, 'err:42501');
+select pg_temp.v('the feed shows the vote', $q$select votes || ' ' || voted from public.get_feature_requests('all', 'new', 51, 0) where id = 'abababab-0000-4000-8000-000000000001'$q$, '1 true');
+select pg_temp.t('A removes the vote', $q$delete from public.feature_votes$q$, 'ok:1');
+select pg_temp.v('the counter goes back', $q$select votes from public.get_feature_requests('all', 'new', 51, 0) where id = 'abababab-0000-4000-8000-000000000001'$q$, '0');
+select pg_temp.v('A opens a published request', $q$select title || ' ' || mine from public.get_feature_request('abababab-0000-4000-8000-000000000001')$q$, 'rls open false');
+select pg_temp.v('A cannot open a pending request', $q$select count(*) from public.get_feature_request('abababab-0000-4000-8000-000000000002')$q$, '0');
+select pg_temp.v('one request has no author', $q$select to_jsonb(f) ? 'author_id' from public.get_feature_request('abababab-0000-4000-8000-000000000001') f$q$, 'false');
+select pg_temp.t('A comments', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'first')$q$, 'ok:1');
+select pg_temp.t('A comments on a done request', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'on done')$q$, 'ok:1');
+select pg_temp.t('A cannot comment as B', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'forged')$q$, 'err:42501');
+select pg_temp.t('A cannot comment on a pending request', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'x')$q$, 'err:42501');
+select pg_temp.t('an empty comment is refused', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '')$q$, 'err:23514');
+select pg_temp.t('a long comment is refused', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', repeat('x', 1001))$q$, 'err:23514');
+select pg_temp.t('A cannot edit a comment', $q$update public.feature_comments set body = 'x'$q$, 'err:42501');
+select pg_temp.t('A cannot set the counter', $q$update public.feature_requests set comments = 9$q$, 'err:42501');
+select pg_temp.v('A sees only open questions', $q$select string_agg(prompt_he, ',') from public.feedback_questions where id in ('cdcdcdcd-0000-4000-8000-000000000001','cdcdcdcd-0000-4000-8000-000000000002','cdcdcdcd-0000-4000-8000-000000000003')$q$, 'rls open');
+select pg_temp.t('A answers', $q$insert into public.feedback_answers (question_id, user_id, option_ids) values ('cdcdcdcd-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '{o1}')$q$, 'ok:1');
+select pg_temp.t('A cannot answer twice', $q$insert into public.feedback_answers (question_id, user_id, option_ids) values ('cdcdcdcd-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', '{o1}')$q$, 'err:23505');
+select pg_temp.t('A cannot answer for B', $q$insert into public.feedback_answers (question_id, user_id, option_ids) values ('cdcdcdcd-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', '{o1}')$q$, 'err:42501');
+select pg_temp.t('A cannot answer a closed question', $q$insert into public.feedback_answers (question_id, user_id, body) values ('cdcdcdcd-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'x')$q$, 'err:42501');
+select pg_temp.t('A cannot answer a draft', $q$insert into public.feedback_answers (question_id, user_id, body) values ('cdcdcdcd-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'x')$q$, 'err:42501');
+select pg_temp.t('A cannot change an answer', $q$update public.feedback_answers set option_ids = '{o2}'$q$, 'err:42501');
+select pg_temp.t('A cannot set a status', $q$select public.set_feature_request_status('abababab-0000-4000-8000-000000000001', 'done')$q$, 'err:42501');
+select pg_temp.t('A cannot open a question', $q$select public.open_feedback_question('cdcdcdcd-0000-4000-8000-000000000002')$q$, 'err:42501');
+select pg_temp.t('A cannot read results', $q$select public.feedback_question_results('cdcdcdcd-0000-4000-8000-000000000001')$q$, 'err:42501');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select pg_temp.v('B does not see A answers', $q$select count(*) from public.feedback_answers$q$, '0');
+select pg_temp.t('an empty answer is refused', $q$insert into public.feedback_answers (question_id, user_id, skipped) values ('cdcdcdcd-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', false)$q$, 'err:23514');
+select pg_temp.t('B skips', $q$insert into public.feedback_answers (question_id, user_id, skipped) values ('cdcdcdcd-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', true)$q$, 'ok:1');
+select pg_temp.t('B comments', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'second')$q$, 'ok:1');
+select pg_temp.v('B reads only own comment rows', $q$select count(*) from public.feature_comments$q$, '1');
+select pg_temp.v('B reads all comments with names, in order', $q$select string_agg(author_name || ':' || body || ':' || mine, ',' order by id) from public.get_feature_comments('abababab-0000-4000-8000-000000000001')$q$, 'RLS A:first:false,RLS B:second:true');
+select pg_temp.v('comments have no author id', $q$select bool_or(to_jsonb(c) ? 'author_id') from public.get_feature_comments('abababab-0000-4000-8000-000000000001') c$q$, 'false');
+select pg_temp.v('the next page starts after the last one', $q$select string_agg(body, ',') from public.get_feature_comments('abababab-0000-4000-8000-000000000001', (select min(id) from public.get_feature_comments('abababab-0000-4000-8000-000000000001')))$q$, 'second');
+select pg_temp.v('a page has a size', $q$select count(*) from public.get_feature_comments('abababab-0000-4000-8000-000000000001', 0, 1)$q$, '1');
+select pg_temp.t('B cannot delete the comment of A', $q$delete from public.feature_comments where body = 'first'$q$, 'ok:0');
+select pg_temp.v('the feed counts comments', $q$select comments from public.get_feature_requests('all', 'new', 51, 0) where id = 'abababab-0000-4000-8000-000000000001'$q$, '2');
+select pg_temp.t('B deletes own comment', $q$delete from public.feature_comments$q$, 'ok:1');
+select pg_temp.v('the comment counter goes down', $q$select comments from public.get_feature_request('abababab-0000-4000-8000-000000000001')$q$, '1');
+select pg_temp.v('B sees own pending request', $q$select count(*) from public.feature_requests where id = 'abababab-0000-4000-8000-000000000002'$q$, '1');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated","client_id":"99999999-0000-4000-8000-000000000009","session_id":"eeeeeeee-0000-4000-8000-000000000005"}', true);
+select pg_temp.v('app sees no feature_requests', $q$select count(*) from public.feature_requests$q$, '0');
+select pg_temp.v('app sees no feature_votes', $q$select count(*) from public.feature_votes$q$, '0');
+select pg_temp.v('app sees no feature_comments', $q$select count(*) from public.feature_comments$q$, '0');
+select pg_temp.v('app sees no comments', $q$select count(*) from public.get_feature_comments('abababab-0000-4000-8000-000000000001')$q$, '0');
+select pg_temp.v('app sees no single request', $q$select count(*) from public.get_feature_request('abababab-0000-4000-8000-000000000001')$q$, '0');
+select pg_temp.t('app cannot comment', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'app')$q$, 'err:42501');
+select pg_temp.t('app cannot delete a comment', $q$delete from public.feature_comments$q$, 'ok:0');
+select pg_temp.v('app sees no feedback_questions', $q$select count(*) from public.feedback_questions$q$, '0');
+select pg_temp.v('app sees no feedback_answers', $q$select count(*) from public.feedback_answers$q$, '0');
+select pg_temp.v('app sees no feed', $q$select count(*) from public.get_feature_requests()$q$, '0');
+select pg_temp.t('app cannot post a request', $q$insert into public.feature_requests (author_id, title) values ('aaaaaaaa-0000-4000-8000-000000000001', 'rls app')$q$, 'err:42501');
+select pg_temp.t('app cannot vote', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001')$q$, 'err:42501');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-00000000000c","role":"authenticated"}', true);
+select pg_temp.t('C votes', $q$insert into public.feature_votes (request_id, user_id) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-00000000000c')$q$, 'ok:1');
+select pg_temp.t('C comments', $q$insert into public.feature_comments (request_id, author_id, body) values ('abababab-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-00000000000c', 'from C')$q$, 'ok:1');
+reset role;
+select pg_temp.v('the counter includes C', $q$select comments from public.feature_requests where id = 'abababab-0000-4000-8000-000000000001'$q$, '2');
+delete from auth.users where id = 'aaaaaaaa-0000-4000-8000-00000000000c';
+select pg_temp.v('deleting an account takes its vote back', $q$select votes from public.feature_requests where id = 'abababab-0000-4000-8000-000000000001'$q$, '0');
+select pg_temp.v('deleting an account takes its comments along', $q$select comments from public.feature_requests where id = 'abababab-0000-4000-8000-000000000001'$q$, '1');
+update public.feature_requests set status = 'hidden' where id = 'abababab-0000-4000-8000-000000000003';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select pg_temp.v('a hidden request shows no comments', $q$select count(*) from public.get_feature_comments('abababab-0000-4000-8000-000000000003')$q$, '0');
+reset role;
+delete from public.feature_requests where id = 'abababab-0000-4000-8000-000000000003';
+select pg_temp.v('deleting a request deletes its comments', $q$select count(*) from public.feature_comments where request_id = 'abababab-0000-4000-8000-000000000003'$q$, '0');
+set local role service_role;
+select pg_temp.t('service deletes a comment', $q$delete from public.feature_comments where request_id = 'abababab-0000-4000-8000-000000000001'$q$, 'ok:1');
+select pg_temp.v('service hides a request', $q$select public.set_feature_request_status('abababab-0000-4000-8000-000000000002', 'hidden')$q$, 'true');
+select pg_temp.v('hiding notifies nobody', $q$select count(*) from public.notifications where kind = 'request_status' and user_id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, '0');
+select pg_temp.v('service publishes a request', $q$select public.set_feature_request_status('abababab-0000-4000-8000-000000000002', 'planned')$q$, 'true');
+select pg_temp.v('the same status again', $q$select public.set_feature_request_status('abababab-0000-4000-8000-000000000002', 'planned')$q$, 'true');
+select pg_temp.v('the writer is notified once', $q$select count(*) from public.notifications where kind = 'request_status' and user_id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, '1');
+select pg_temp.v('nobody else is notified', $q$select count(*) from public.notifications where kind = 'request_status' and user_id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, '0');
+select pg_temp.t('nothing goes back to pending', $q$select public.set_feature_request_status('abababab-0000-4000-8000-000000000002', 'pending')$q$, 'err:23514');
+select pg_temp.v('results count people', $q$select r ->> 'answered' || '/' || (r ->> 'skipped') || '/' || (r #>> '{counts,o1}') from public.feedback_question_results('cdcdcdcd-0000-4000-8000-000000000001') r$q$, '1/1/1');
+select pg_temp.v('service opens a draft', $q$select public.open_feedback_question('cdcdcdcd-0000-4000-8000-000000000002')$q$, 'true');
+select pg_temp.v('opening twice is refused', $q$select public.open_feedback_question('cdcdcdcd-0000-4000-8000-000000000002')$q$, 'false');
+select pg_temp.v('each student is notified once', $q$select count(*) = (select count(*) from public.profiles where deleted_at is null) from public.notifications where kind = 'question' and payload ->> 'questionId' = 'cdcdcdcd-0000-4000-8000-000000000002'$q$, 'true');
 reset role;
 
 select label, got, expected, got = expected as pass from _r order by pass, label;

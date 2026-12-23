@@ -67,6 +67,14 @@ const TEXT_PAIRS: Array<[string, string, number]> = [
   ["accent-ink", "accent-soft", 4.5],
   ["accent-fg", "accent", 4.5],
   ["overdue-ink", "surface", 4.5],
+  ["notify", "surface", 3], // a dot, not text
+  ["dot-open", "surface", 3],
+  ["dot-planned", "surface", 3],
+  ["dot-progress", "surface", 3],
+  ["dot-done", "surface", 3],
+  ["dot-declined", "surface", 3],
+  ["muted", "paper", 4.5],
+  ["ink", "sky", 4.5],
 ];
 
 let failures = 0;

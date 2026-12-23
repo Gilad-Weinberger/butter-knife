@@ -1,14 +1,13 @@
 "use client";
 import { ArrowLeft, Check, Copy, ShieldCheck, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useOauthGrants, useRevokeGrant } from "@/lib/api-client/queries";
 import { formatDateTime } from "@/lib/format";
 import { announce, toast, toastError } from "@/lib/stores/toast";
+import { MCP_URL } from "@/shared/site";
 import { DisconnectButton } from "./FeedRow";
 import { PluginIcon, PluginStatus } from "./plugin-style";
-
-const noSubscribe = () => () => {};
 
 /**
  * Settings → Plugins → Claude. Unlike the other plugins it brings nothing in: Claude connects
@@ -20,9 +19,7 @@ export function ClaudePlugin({ headingId }: { headingId: string }) {
   const locale = useLocale();
   const grants = useOauthGrants();
   const revoke = useRevokeGrant();
-  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
-  const address = `${origin}/api/mcp`;
-  const command = `claude mcp add --transport http cheesefork ${address}`;
+  const command = `claude mcp add --transport http cheesefork ${MCP_URL}`;
   const connected = (grants.data?.length ?? 0) > 0;
 
   return (
@@ -82,7 +79,7 @@ export function ClaudePlugin({ headingId }: { headingId: string }) {
       )}
 
       <Card title={t(connected ? "claude.another" : "claude.how")}>
-        <CopyRow label={t("claude.address")} value={address} />
+        <CopyRow label={t("claude.address")} value={MCP_URL} />
         <ol className="mt-5 grid list-decimal gap-2 ps-5">
           {(["s1", "s2", "s3"] as const).map((k) => (
             <li key={k}>{t(`claude.${k}`)}</li>

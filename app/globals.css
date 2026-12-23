@@ -33,6 +33,14 @@
   --lilac-tint: #e9e1f4;
   --overdue-tint: #f6dcd3;
   --overdue-ink: #9a3b22;
+  --notify: #dc2626; /* the "something new" dot */
+
+  /* The status dot of a feature request */
+  --dot-open: #6b7280;
+  --dot-planned: #b98000;
+  --dot-progress: #4d8c2a;
+  --dot-done: var(--accent);
+  --dot-declined: var(--overdue-ink);
 
   /* Status pills (§6.3) */
   --status-not-started-ink: #6e665f; /* PRD stone nudged for 4.5:1 */
@@ -89,6 +97,11 @@
   --lilac-tint: #2f2640;
   --overdue-tint: #3d2219;
   --overdue-ink: #f2a68d;
+  --notify: #f87171;
+
+  --dot-open: #9ca3af;
+  --dot-planned: #facc15;
+  --dot-progress: #a3cc5f;
 
   --status-not-started-ink: #c9c0b7;
   --status-stuck-ink: #c4aee6;
@@ -128,6 +141,12 @@
   --color-lilac-tint: var(--lilac-tint);
   --color-overdue-tint: var(--overdue-tint);
   --color-overdue-ink: var(--overdue-ink);
+  --color-notify: var(--notify);
+  --color-dot-open: var(--dot-open);
+  --color-dot-planned: var(--dot-planned);
+  --color-dot-progress: var(--dot-progress);
+  --color-dot-done: var(--dot-done);
+  --color-dot-declined: var(--dot-declined);
 
   --font-sans: var(--font-inter), var(--font-heebo), system-ui, sans-serif;
   --font-display: var(--font-rubik), var(--font-heebo), system-ui, sans-serif;

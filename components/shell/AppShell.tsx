@@ -7,6 +7,8 @@ import { useMe } from "@/lib/api-client/queries";
 import { GradescopeAutoSync } from "@/components/extension/GradescopeAutoSync";
 import { WebworkAutoSync } from "@/components/extension/WebworkAutoSync";
 import { GuestProvider } from "@/lib/guest";
+import { FeedbackLink } from "./FeedbackLink";
+import { NotificationsBell } from "./NotificationsBell";
 import { UserMenu } from "./UserMenu";
 
 /** The app frame. `guest` is the public home page: same layout, a sign-in button instead of the account controls. */
@@ -35,14 +37,20 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
               {t("shell.signIn")}
             </Link>
           ) : (
-            <UserMenu me={me.data ?? null} />
+            <>
+              <UserMenu me={me.data ?? null} />
+              <FeedbackLink />
+            </>
           )}
         </div>
-        {/* Text last: it lands at the outer edge (very left in Hebrew, very right in English), the image just inside it. */}
-        <Link href={guest ? "/" : "/app"} className="ms-auto flex shrink-0 items-center gap-2 rounded-input outline-none focus-visible:shadow-(--focus-ring)">
-          <Image src="/logo.png" alt="" width={932} height={230} loading="eager" className="h-6 w-auto sm:h-8" />
-          <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">CheeseFork++</span>
-        </Link>
+        <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          {!guest && <NotificationsBell />}
+          {/* Text last: it lands at the outer edge (very left in Hebrew, very right in English), the image just inside it. Signed in on a narrow phone there is no room for the image. */}
+          <Link href={guest ? "/" : "/app"} className="flex shrink-0 items-center gap-2 rounded-input outline-none focus-visible:shadow-(--focus-ring)">
+            <Image src="/logo.png" alt="" width={932} height={230} loading="eager" className={`h-6 w-auto sm:h-8 ${guest ? "" : "max-[430px]:hidden"}`} />
+            <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">CheeseFork++</span>
+          </Link>
+        </div>
       </header>
       <main id="main" className="flex min-h-0 flex-1 gap-3 overflow-y-auto">
         {children}

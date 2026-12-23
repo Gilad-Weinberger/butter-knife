@@ -167,6 +167,7 @@ const text: LegalText = {
         {
           ul: [
             "Your notes, tasks and plans are yours. You allow us only to store, process and show them so the service works for you.",
+            "Comments you write on feature requests are shown to everyone signed in, with your display name. You can delete them, and we may remove comments that hurt people or break these terms.",
             "Assignment text belongs to the people who wrote it. You see it only if it reached you through your own connection, for your personal study. Don't publish or pass it on without permission.",
             "Don't save material here that you're not allowed to keep.",
           ],
