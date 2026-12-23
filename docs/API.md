@@ -2052,6 +2052,1337 @@ Disconnect an app, at once.
 
 Returns 204.
 
+## Feedback
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/feedback/requests` | Published feature requests, and my unpublished ones on the first page |
+| POST | `/api/v1/feedback/requests` | Suggest a feature |
+| DELETE | `/api/v1/feedback/requests/{id}` | Delete my request and its votes |
+| PUT | `/api/v1/feedback/requests/{id}/vote` | Vote |
+| DELETE | `/api/v1/feedback/requests/{id}/vote` | Take my vote back |
+| GET | `/api/v1/feedback/questions` | Open questions I haven't answered or skipped |
+| POST | `/api/v1/feedback/questions/{id}/answer` | Answer or skip a question, once |
+| GET | `/api/v1/notifications` | The bell: my newest notifications |
+| POST | `/api/v1/notifications/read` | Mark some as read, or all up to an id |
+
+### GET `/api/v1/feedback/requests`
+
+Published feature requests, and my unpublished ones on the first page.
+
+Never says who wrote a request.
+
+Query:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "view": {
+      "default": "all",
+      "type": "string",
+      "enum": [
+        "all",
+        "planned",
+        "done",
+        "declined"
+      ]
+    },
+    "sort": {
+      "default": "top",
+      "type": "string",
+      "enum": [
+        "top",
+        "new"
+      ]
+    },
+    "offset": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    }
+  }
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "open",
+              "planned",
+              "in_progress",
+              "done",
+              "declined",
+              "hidden"
+            ]
+          },
+          "votes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "voted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "status",
+          "votes",
+          "publishedAt",
+          "mine",
+          "voted"
+        ]
+      }
+    },
+    "nextOffset": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "unpublished": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "open",
+              "planned",
+              "in_progress",
+              "done",
+              "declined",
+              "hidden"
+            ]
+          },
+          "votes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "voted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "status",
+          "votes",
+          "publishedAt",
+          "mine",
+          "voted"
+        ]
+      }
+    }
+  },
+  "required": [
+    "items",
+    "nextOffset",
+    "unpublished"
+  ]
+}
+```
+
+### POST `/api/v1/feedback/requests`
+
+Suggest a feature.
+
+Waits for an admin's approval. Idempotency-Key supported. At most 5 an hour and 15 a day.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120,
+      "pattern": "^\\P{Cc}*$"
+    },
+    "body": {
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^(?:[\\n\\r\\t]|\\P{Cc})*$"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    }
+  },
+  "required": [
+    "id"
+  ]
+}
+```
+
+### DELETE `/api/v1/feedback/requests/{id}`
+
+Delete my request and its votes.
+
+Returns 204.
+
+### PUT `/api/v1/feedback/requests/{id}/vote`
+
+Vote.
+
+One vote per student; repeating it changes nothing. 404 unless the request is open, planned or in progress. Returns 204.
+
+### DELETE `/api/v1/feedback/requests/{id}/vote`
+
+Take my vote back.
+
+Returns 204.
+
+### GET `/api/v1/feedback/questions`
+
+Open questions I haven't answered or skipped.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "single",
+          "multiple",
+          "text"
+        ]
+      },
+      "promptHe": {
+        "type": "string"
+      },
+      "promptEn": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "he": {
+              "type": "string"
+            },
+            "en": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "he",
+            "en"
+          ]
+        }
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "promptHe",
+      "promptEn",
+      "options"
+    ]
+  }
+}
+```
+
+### POST `/api/v1/feedback/questions/{id}/answer`
+
+Answer or skip a question, once.
+
+409 the second time, 404 when it is closed, 422 when the answer doesn't fit. Returns 204.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "optionIds": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8
+          }
+        }
+      },
+      "required": [
+        "optionIds"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "pattern": "^(?:[\\n\\r\\t]|\\P{Cc})*$"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "skip": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "skip"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+### GET `/api/v1/notifications`
+
+The bell: my newest notifications.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "read": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "deadline_moved"
+              },
+              "assignmentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "courseNameHe": {
+                "type": "string"
+              },
+              "courseNameEn": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "read",
+              "kind",
+              "assignmentId",
+              "title",
+              "courseNameHe",
+              "courseNameEn",
+              "from",
+              "to"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "read": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "request_status"
+              },
+              "requestId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "planned",
+                  "in_progress",
+                  "done",
+                  "declined",
+                  "hidden"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "read",
+              "kind",
+              "requestId",
+              "title",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "read": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "const": "question"
+              },
+              "questionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "promptHe": {
+                "type": "string"
+              },
+              "promptEn": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "read",
+              "kind",
+              "questionId",
+              "promptHe",
+              "promptEn"
+            ]
+          }
+        ]
+      }
+    },
+    "unread": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "openQuestions": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "items",
+    "unread",
+    "openQuestions"
+  ]
+}
+```
+
+### POST `/api/v1/notifications/read`
+
+Mark some as read, or all up to an id.
+
+Returns 204.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "upToId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "upToId"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}
+```
+
+## Feedback, admins only
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/v1/admin/feedback/summary` | How many requests wait for approval |
+| GET | `/api/v1/admin/feedback/requests` | Requests with a status, with their authors |
+| PATCH | `/api/v1/admin/feedback/requests/{id}` | Set a request's status |
+| GET | `/api/v1/admin/feedback/questions` | All questions |
+| POST | `/api/v1/admin/feedback/questions` | Create a draft question |
+| PATCH | `/api/v1/admin/feedback/questions/{id}` | Rewrite a draft |
+| DELETE | `/api/v1/admin/feedback/questions/{id}` | Delete a draft |
+| POST | `/api/v1/admin/feedback/questions/{id}/open` | Open a draft and notify every student |
+| POST | `/api/v1/admin/feedback/questions/{id}/close` | Stop taking answers |
+| GET | `/api/v1/admin/feedback/questions/{id}/results` | Counts per option and text answers, without who gave them |
+
+### GET `/api/v1/admin/feedback/summary`
+
+How many requests wait for approval.
+
+Every route in this group answers 404 to anyone who isn't an admin.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "pending": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "pending"
+  ]
+}
+```
+
+### GET `/api/v1/admin/feedback/requests`
+
+Requests with a status, with their authors.
+
+Query:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {
+      "default": "pending",
+      "type": "string",
+      "enum": [
+        "pending",
+        "open",
+        "planned",
+        "in_progress",
+        "done",
+        "declined",
+        "hidden"
+      ]
+    }
+  }
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "title": {
+        "type": "string"
+      },
+      "body": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "open",
+          "planned",
+          "in_progress",
+          "done",
+          "declined",
+          "hidden"
+        ]
+      },
+      "votes": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "authorName": {
+        "type": "string"
+      },
+      "createdAt": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "title",
+      "body",
+      "status",
+      "votes",
+      "authorName",
+      "createdAt"
+    ]
+  }
+}
+```
+
+### PATCH `/api/v1/admin/feedback/requests/{id}`
+
+Set a request's status.
+
+Notifies its writer, except for `hidden`. Returns 204.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "planned",
+        "in_progress",
+        "done",
+        "declined",
+        "hidden"
+      ]
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "additionalProperties": false
+}
+```
+
+### GET `/api/v1/admin/feedback/questions`
+
+All questions.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "single",
+          "multiple",
+          "text"
+        ]
+      },
+      "promptHe": {
+        "type": "string"
+      },
+      "promptEn": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "he": {
+              "type": "string"
+            },
+            "en": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "he",
+            "en"
+          ]
+        }
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "open",
+          "closed"
+        ]
+      },
+      "createdAt": {
+        "type": "string"
+      },
+      "openedAt": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "closedAt": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "promptHe",
+      "promptEn",
+      "options",
+      "status",
+      "createdAt",
+      "openedAt",
+      "closedAt"
+    ]
+  }
+}
+```
+
+### POST `/api/v1/admin/feedback/questions`
+
+Create a draft question.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "single",
+        "multiple",
+        "text"
+      ]
+    },
+    "promptHe": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300,
+      "pattern": "^\\P{Cc}*$"
+    },
+    "promptEn": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "pattern": "^\\P{Cc}*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "options": {
+      "default": [],
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "he": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^\\P{Cc}*$"
+          },
+          "en": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^\\P{Cc}*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "he"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "promptHe"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "single",
+        "multiple",
+        "text"
+      ]
+    },
+    "promptHe": {
+      "type": "string"
+    },
+    "promptEn": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "he": {
+            "type": "string"
+          },
+          "en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "he",
+          "en"
+        ]
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "open",
+        "closed"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "openedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "closedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "promptHe",
+    "promptEn",
+    "options",
+    "status",
+    "createdAt",
+    "openedAt",
+    "closedAt"
+  ]
+}
+```
+
+### PATCH `/api/v1/admin/feedback/questions/{id}`
+
+Rewrite a draft.
+
+409 once it was opened.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "single",
+        "multiple",
+        "text"
+      ]
+    },
+    "promptHe": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300,
+      "pattern": "^\\P{Cc}*$"
+    },
+    "promptEn": {
+      "default": null,
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "pattern": "^\\P{Cc}*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "options": {
+      "default": [],
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "he": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^\\P{Cc}*$"
+          },
+          "en": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "^\\P{Cc}*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "he"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "promptHe"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "single",
+        "multiple",
+        "text"
+      ]
+    },
+    "promptHe": {
+      "type": "string"
+    },
+    "promptEn": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "he": {
+            "type": "string"
+          },
+          "en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "he",
+          "en"
+        ]
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "open",
+        "closed"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "openedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "closedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "promptHe",
+    "promptEn",
+    "options",
+    "status",
+    "createdAt",
+    "openedAt",
+    "closedAt"
+  ]
+}
+```
+
+### DELETE `/api/v1/admin/feedback/questions/{id}`
+
+Delete a draft.
+
+Returns 204.
+
+### POST `/api/v1/admin/feedback/questions/{id}/open`
+
+Open a draft and notify every student.
+
+Can't be undone. 409 if it isn't a draft. Returns 204.
+
+### POST `/api/v1/admin/feedback/questions/{id}/close`
+
+Stop taking answers.
+
+Returns 204.
+
+### GET `/api/v1/admin/feedback/questions/{id}/results`
+
+Counts per option and text answers, without who gave them.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "answered": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "skipped": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "counts": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "texts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "createdAt"
+        ]
+      }
+    }
+  },
+  "required": [
+    "answered",
+    "skipped",
+    "counts",
+    "texts"
+  ]
+}
+```
+
 ## Courses
 
 | Method | Path | What |

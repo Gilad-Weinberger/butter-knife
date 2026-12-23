@@ -6,10 +6,12 @@
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
 import * as courses from "../shared/contracts/courses";
+import * as feedback from "../shared/contracts/feedback";
 import * as feeds from "../shared/contracts/feeds";
 import * as gradescope from "../shared/contracts/gradescope";
 import * as moodleStatus from "../shared/contracts/moodle-status";
 import * as me from "../shared/contracts/me";
+import * as notifications from "../shared/contracts/notifications";
 import * as oauth from "../shared/contracts/oauth";
 import * as p from "../shared/contracts/planning";
 import * as semesters from "../shared/contracts/semesters";
@@ -59,6 +61,29 @@ const ROUTES: Record<string, Route[]> = {
     { method: "POST", path: "/api/v1/oauth/authorizations/{id}/decision", summary: "Allow the app or not", body: oauth.OauthDecisionBody, response: oauth.OauthDecisionSchema, notes: "The app is checked again. A request takes one answer and is good for 10 minutes." },
     { method: "GET", path: "/api/v1/oauth/grants", summary: "The apps I connected", response: z.array(oauth.OauthGrantSchema) },
     { method: "DELETE", path: "/api/v1/oauth/grants/{clientId}", summary: "Disconnect an app, at once", notes: "Returns 204." },
+  ],
+  Feedback: [
+    { method: "GET", path: "/api/v1/feedback/requests", summary: "Published feature requests, and my unpublished ones on the first page", query: feedback.FeedQuery, response: feedback.FeedResponse, notes: "Never says who wrote a request." },
+    { method: "POST", path: "/api/v1/feedback/requests", summary: "Suggest a feature", body: feedback.CreateRequestBody, response: feedback.CreatedRequestSchema, notes: "Waits for an admin's approval. Idempotency-Key supported. At most 5 an hour and 15 a day." },
+    { method: "DELETE", path: "/api/v1/feedback/requests/{id}", summary: "Delete my request and its votes", notes: "Returns 204." },
+    { method: "PUT", path: "/api/v1/feedback/requests/{id}/vote", summary: "Vote", notes: "One vote per student; repeating it changes nothing. 404 unless the request is open, planned or in progress. Returns 204." },
+    { method: "DELETE", path: "/api/v1/feedback/requests/{id}/vote", summary: "Take my vote back", notes: "Returns 204." },
+    { method: "GET", path: "/api/v1/feedback/questions", summary: "Open questions I haven't answered or skipped", response: z.array(feedback.QuestionSchema) },
+    { method: "POST", path: "/api/v1/feedback/questions/{id}/answer", summary: "Answer or skip a question, once", body: feedback.AnswerBody, notes: "409 the second time, 404 when it is closed, 422 when the answer doesn't fit. Returns 204." },
+    { method: "GET", path: "/api/v1/notifications", summary: "The bell: my newest notifications", response: notifications.NotificationsResponse },
+    { method: "POST", path: "/api/v1/notifications/read", summary: "Mark some as read, or all up to an id", body: notifications.MarkReadBody, notes: "Returns 204." },
+  ],
+  "Feedback, admins only": [
+    { method: "GET", path: "/api/v1/admin/feedback/summary", summary: "How many requests wait for approval", response: feedback.AdminSummarySchema, notes: "Every route in this group answers 404 to anyone who isn't an admin." },
+    { method: "GET", path: "/api/v1/admin/feedback/requests", summary: "Requests with a status, with their authors", query: feedback.AdminRequestsQuery, response: z.array(feedback.AdminRequestSchema) },
+    { method: "PATCH", path: "/api/v1/admin/feedback/requests/{id}", summary: "Set a request's status", body: feedback.SetStatusBody, notes: "Notifies its writer, except for `hidden`. Returns 204." },
+    { method: "GET", path: "/api/v1/admin/feedback/questions", summary: "All questions", response: z.array(feedback.AdminQuestionSchema) },
+    { method: "POST", path: "/api/v1/admin/feedback/questions", summary: "Create a draft question", body: feedback.QuestionBody, response: feedback.AdminQuestionSchema },
+    { method: "PATCH", path: "/api/v1/admin/feedback/questions/{id}", summary: "Rewrite a draft", body: feedback.QuestionBody, response: feedback.AdminQuestionSchema, notes: "409 once it was opened." },
+    { method: "DELETE", path: "/api/v1/admin/feedback/questions/{id}", summary: "Delete a draft", notes: "Returns 204." },
+    { method: "POST", path: "/api/v1/admin/feedback/questions/{id}/open", summary: "Open a draft and notify every student", notes: "Can't be undone. 409 if it isn't a draft. Returns 204." },
+    { method: "POST", path: "/api/v1/admin/feedback/questions/{id}/close", summary: "Stop taking answers", notes: "Returns 204." },
+    { method: "GET", path: "/api/v1/admin/feedback/questions/{id}/results", summary: "Counts per option and text answers, without who gave them", response: feedback.QuestionResultsSchema },
   ],
   Courses: [
     { method: "GET", path: "/api/v1/courses", summary: "Catalog search (number prefix or name)", query: courses.CourseSearchQuery, response: z.array(courses.CourseSchema) },
