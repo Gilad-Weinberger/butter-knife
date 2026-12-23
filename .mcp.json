@@ -7,6 +7,10 @@
     "vercel-cfpp": {
       "type": "http",
       "url": "https://mcp.vercel.com"
+    },
+    "posthog-cfpp": {
+      "type": "http",
+      "url": "https://mcp.posthog.com/mcp"
     }
   }
 }

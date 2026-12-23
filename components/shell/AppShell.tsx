@@ -7,8 +7,10 @@ import { useMe } from "@/lib/api-client/queries";
 import { GradescopeAutoSync } from "@/components/extension/GradescopeAutoSync";
 import { WebworkAutoSync } from "@/components/extension/WebworkAutoSync";
 import { GuestProvider } from "@/lib/guest";
+import { AnalyticsNotice } from "./AnalyticsNotice";
 import { FeedbackLink } from "./FeedbackLink";
 import { NotificationsBell } from "./NotificationsBell";
+import { PageCount } from "./PageCount";
 import { UserMenu } from "./UserMenu";
 
 /** The app frame. `guest` is the public home page: same layout, a sign-in button instead of the account controls. */
@@ -52,9 +54,11 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
           </Link>
         </div>
       </header>
+      {!guest && me.data && <AnalyticsNotice me={me.data} />}
       <main id="main" className="flex min-h-0 flex-1 gap-3 overflow-y-auto">
         {children}
       </main>
+      {!guest && me.data && me.data.prefs.analytics !== false && <PageCount />}
       {!guest && <WebworkAutoSync />}
       {!guest && <GradescopeAutoSync />}
     </div>

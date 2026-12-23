@@ -19,7 +19,9 @@ const EnvSchema = z.object({
   ALLOW_DEV_LOGIN: z.enum(["0", "1"]).default("0"),
   DEV_LOGIN_PASSWORD: z.string().min(16).optional(),
   SENTRY_DSN: z.string().optional(),
+  /** PostHog project key (US cloud). Usage counts are off without it and ANALYTICS_ID_SECRET. */
   POSTHOG_KEY: z.string().optional(),
+  ANALYTICS_ID_SECRET: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -34,6 +36,8 @@ export function env(): Env {
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || undefined,
     CRON_SECRET: process.env.CRON_SECRET || undefined,
     DEV_LOGIN_PASSWORD: process.env.DEV_LOGIN_PASSWORD || undefined,
+    POSTHOG_KEY: process.env.POSTHOG_KEY || undefined,
+    ANALYTICS_ID_SECRET: process.env.ANALYTICS_ID_SECRET || undefined,
   };
   const parsed = EnvSchema.safeParse(raw);
   if (!parsed.success) {

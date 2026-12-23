@@ -3,6 +3,7 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { AppSession } from "../auth/session";
 import { AppError, isAppError } from "../http/errors";
 import { enforceUserLimits } from "../http/rate-limit";
+import { track } from "../observability/analytics";
 import { hashId, type Logger } from "../observability/logger";
 import { errorText } from "./format";
 import { CALL_LIMITS, MAX_RESULT_CHARS, TOOL_TIMEOUT_MS, WRITE_LIMITS } from "./limits";
@@ -22,6 +23,7 @@ export async function runTool(ctx: ToolContext, tool: { name: string; write: boo
   const started = Date.now();
   const done = (outcome: string, result: CallToolResult) => {
     ctx.log.info("mcp.tool", { tool: tool.name, user: hashId(ctx.session.userId), outcome, ms: Date.now() - started });
+    track(ctx.session, "claude_tool_used", { tool: tool.name, write: tool.write, outcome, ms: Date.now() - started });
     return result;
   };
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -4,6 +4,7 @@ import { IDEMPOTENCY_HEADER } from "@/shared/contracts/common";
 import { clearSessionCookies } from "../auth/cookies";
 import { resolveAppSession, resolveSession, type Session } from "../auth/session";
 import { appOrigin } from "../env";
+import { routePattern, trackSystem } from "../observability/analytics";
 import { createLogger, hashId, type Logger } from "../observability/logger";
 import { assertSameOrigin } from "./csrf";
 import { AppError, isAppError } from "./errors";
@@ -113,7 +114,10 @@ export function route<
         if (!hasBody) throw new AppError("method_not_allowed");
         const type = request.headers.get("content-type") ?? "";
         if (!type.toLowerCase().startsWith("application/json")) throw new AppError("unsupported_media_type");
-        const text = await request.text();
+        // The page closed while sending: an incomplete request, not a fault of ours.
+        const text = await request.text().catch(() => {
+          throw new AppError("invalid_request", "Body could not be read");
+        });
         if (new TextEncoder().encode(text).byteLength > maxBytes) throw new AppError("payload_too_large");
         let json: unknown;
         try {
@@ -172,12 +176,16 @@ export function route<
       if (isAppError(e)) {
         // A service rejected a session that verified (e.g. the account was deleted): drop its cookies.
         if (e.code === "unauthenticated" && hadSession && !opts.bearer) cookies.push(...clearSessionCookies());
-        if (e.status >= 500) log.error("http.app_error", { code: e.code, message: e.message });
+        if (e.status >= 500) {
+          log.error("http.app_error", { code: e.code, message: e.message });
+          trackSystem("api_failed", { route: routePattern(url.pathname), method: request.method, status: e.status, code: e.code });
+        }
         const res = errorEnvelope(e, requestId);
         if (opts.bearer && e.status === 401) res.headers.set("www-authenticate", bearerChallenge());
         return finish(res);
       }
       log.error("http.unhandled", { error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+      trackSystem("api_failed", { route: routePattern(url.pathname), method: request.method, status: 500, code: "unhandled" });
       return finish(errorEnvelope(new AppError("internal"), requestId));
     }
   };

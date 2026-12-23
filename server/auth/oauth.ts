@@ -64,6 +64,8 @@ export async function finishGoogleLogin(request: Request): Promise<Response> {
     return redirect("/login?error=failed", [clear]);
   }
 
-  const out = await postLoginTarget(data.session, state.next);
+  // Google has one flow for both: an account made in the last two minutes is a sign-up.
+  const isNew = Date.now() - Date.parse(data.session.user.created_at) < 2 * 60_000;
+  const out = await postLoginTarget(data.session, state.next, { method: "google", isNew });
   return redirect(out.redirectTo, [clear, ...out.cookies]);
 }

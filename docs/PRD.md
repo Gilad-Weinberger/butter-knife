@@ -1513,7 +1513,7 @@ Every cron route is idempotent, uses leases (`FOR UPDATE SKIP LOCKED`), and reco
 | Web Push (VAPID) | Push notifications | Keys in env |
 | Upstash Redis (optional) | Rate limiting | Or a Postgres-based limiter in M0–M1 |
 | Sentry | Errors and performance | PII scrubbing |
-| PostHog (EU) | Product analytics | Server-side capture through the API; no third-party script on app pages |
+| PostHog (US) | Product analytics | Server-side capture through the API; no third-party script on app pages |
 
 ---
 
@@ -2246,7 +2246,7 @@ ALLOW_DEV_LOGIN=0
 
 ## 14. Analytics and instrumentation
 
-All events are **captured server-side** in the API layer (PostHog EU), with the user ID **hashed**, no free text, and no feed URLs. Users can opt out in Privacy settings.
+All events are **captured server-side** in the API layer (PostHog, US cloud), with the user ID **hashed**, no free text, and no feed URLs. Users can opt out in Privacy settings.
 
 | Event | Properties | Purpose |
 |---|---|---|

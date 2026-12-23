@@ -27,6 +27,10 @@ export const PrefsSchema = z
     joinMoodleTwins: z.boolean().optional(),
     /** Gradescope questions of one homework, outside a Moodle card, share one card. Missing: on. */
     joinGradescopeQuestions: z.boolean().optional(),
+    /** Usage counts (docs/analytics.md). false: turned off. Missing: on. */
+    analytics: z.boolean().optional(),
+    /** The student closed the notice that announced usage counts. */
+    analyticsNoticeSeen: z.boolean().optional(),
     shabbatMode: z.boolean().optional(),
     quietHours: z.object({ from: z.string().regex(/^\d{2}:\d{2}$/), to: z.string().regex(/^\d{2}:\d{2}$/) }).optional(),
   })

@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { CourseListEditor, draftToPut, toDraft, type DraftCourse } from "@/components/onboarding/CourseListEditor";
 import { PluginsSection } from "@/components/plugins/PluginsSection";
 import { Button } from "@/components/ui/Button";
+import { Switch } from "@/components/ui/Switch";
 import { Toaster } from "@/components/ui/Toaster";
 import { api, ApiError } from "@/lib/api-client/fetcher";
 import { useActiveSemester, useEnrollments, useMe, usePatchMe, usePutEnrollments } from "@/lib/api-client/queries";
@@ -213,6 +214,8 @@ function Privacy() {
   const [step, setStep] = useState<0 | 1>(0);
   const [busy, setBusy] = useState(false);
   const word = t("deleteWord");
+  const me = useMe();
+  const patch = usePatchMe();
   return (
     <Section id="privacy" title={t("privacy")}>
       <p className="text-body text-muted">{t("exportBody")}</p>
@@ -227,6 +230,18 @@ function Privacy() {
           {t("termsOfService")}
         </Link>
       </p>
+      {me.data && (
+        <>
+          <hr className="my-6 border-line" />
+          <Switch
+            label={t("analytics")}
+            hint={t("analyticsHint")}
+            on={me.data.prefs.analytics !== false}
+            busy={patch.isPending}
+            onChange={(on) => patch.mutate({ prefs: { analytics: on } }, { onSuccess: () => announce(t("saved")), onError: () => toastError(t("saveFailed")) })}
+          />
+        </>
+      )}
       <hr className="my-6 border-line" />
       <h3 className="font-semibold text-overdue-ink">{t("deleteTitle")}</h3>
       <p className="mt-1 text-body text-muted">{t("deleteBody")}</p>

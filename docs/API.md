@@ -207,6 +207,12 @@ Response `data`:
         "joinGradescopeQuestions": {
           "type": "boolean"
         },
+        "analytics": {
+          "type": "boolean"
+        },
+        "analyticsNoticeSeen": {
+          "type": "boolean"
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -413,6 +419,12 @@ Body:
           "type": "boolean"
         },
         "joinGradescopeQuestions": {
+          "type": "boolean"
+        },
+        "analytics": {
+          "type": "boolean"
+        },
+        "analyticsNoticeSeen": {
           "type": "boolean"
         },
         "shabbatMode": {
@@ -627,6 +639,12 @@ Response `data`:
         "joinGradescopeQuestions": {
           "type": "boolean"
         },
+        "analytics": {
+          "type": "boolean"
+        },
+        "analyticsNoticeSeen": {
+          "type": "boolean"
+        },
         "shabbatMode": {
           "type": "boolean"
         },
@@ -779,6 +797,80 @@ Response `data`:
   "required": [
     "semesters",
     "current"
+  ]
+}
+```
+
+## Usage statistics
+
+| Method | Path | What |
+|---|---|---|
+| POST | `/api/v1/events` | Count a page view or an opened side panel, by name only |
+
+### POST `/api/v1/events`
+
+Count a page view or an opened side panel, by name only.
+
+Does nothing for a student who turned usage statistics off. Returns 204. See docs/analytics.md.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "page_viewed"
+        },
+        "page": {
+          "type": "string",
+          "enum": [
+            "calendar",
+            "assignment",
+            "task",
+            "settings",
+            "feedback",
+            "feature_request",
+            "extension",
+            "onboarding"
+          ]
+        },
+        "step": {
+          "type": "string",
+          "pattern": "^[a-z]{2,20}$"
+        }
+      },
+      "required": [
+        "event",
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "peek_opened"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "assignment",
+            "task"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
   ]
 }
 ```

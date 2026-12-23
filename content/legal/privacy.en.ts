@@ -4,7 +4,7 @@ const text: LegalText = {
   intro: "Cheesefork++ puts your Technion classes, deadlines and exams in one calendar. This page says what we keep to do that, why, who else sees it, and how to take it with you or delete it.",
   short: [
     { icon: "key", text: "We never ask for your Technion password and never store it." },
-    { icon: "ban", text: "No ads, no tracking and no selling of data." },
+    { icon: "ban", text: "No ads and no selling of data. We count how the site is used without your name, and you can turn that off." },
     { icon: "eye", text: "Your notes, tasks, plans and progress are visible only to you." },
     { icon: "bot", text: "AI gets your data only if you connect it yourself." },
     { icon: "trash", text: "You can download or delete everything from Settings, at any time." },
@@ -36,10 +36,11 @@ const text: LegalText = {
               ["What you add", "Status, progress, notes, time estimates, tasks, planned work and changed deadlines", "To help you plan"],
               ["Feedback", "Features you suggested, votes, comments, and your answers to our questions or that you skipped them", "To decide what to build"],
               ["Protection", "A counter by IP address or account, and a record of connecting and disconnecting Moodle", "To stop abuse and look into security problems"],
+              ["Usage statistics", "Which pages and features were used and when, under a code instead of your name. See [below](#statistics)", "To see what works, what breaks and what to improve"],
             ],
           },
         },
-        { p: "We use your data only for these purposes: running Cheesefork++, keeping it safe and fixing faults." },
+        { p: "We use your data only for these purposes: running Cheesefork++, keeping it safe, fixing faults and improving it." },
         { note: "Notes are free text. Please don't put sensitive details in them, such as health information, passwords or details about other people. The same goes for feature requests and comments: other students can read them.", tone: "info" },
       ],
     },
@@ -118,6 +119,23 @@ const text: LegalText = {
       ],
     },
     {
+      id: "statistics",
+      icon: "eye",
+      title: "Usage statistics",
+      blocks: [
+        { p: "We count how Cheesefork++ is used, with PostHog. Our server sends the counts, so PostHog puts no script or cookie in your browser and doesn't receive your IP address. PostHog stores them in the United States." },
+        {
+          ul: [
+            "**What is counted:** signing in, pages opened by type (such as “calendar” or “settings”), onboarding steps, connecting a service, planning work, creating a task, changing a status or progress, taking part in feedback, and actions Claude ran.",
+            "**What is never sent:** your name or email, course and assignment names, titles, notes, comments, answers, links or keys.",
+            "**The code:** your actions are counted under a random-looking code that we make from your account number. PostHog can't tell who it is. We could work it out while your account exists, but don't, unless you ask us to find or delete your data.",
+            "**Your choice:** turn it off in Settings → Privacy. Nothing is sent about you from then on, and everything else keeps working.",
+          ],
+        },
+        { p: "Faults in the service, such as an error on our server, are counted without any code." },
+      ],
+    },
+    {
       id: "staff",
       icon: "graduation",
       title: "Lecturers and course staff",
@@ -156,12 +174,13 @@ const text: LegalText = {
             rows: [
               ["Supabase", "Database, sign-in and the encrypted vault", "Stored in the European Union"],
               ["Vercel", "Runs the site and its server", "Server in Frankfurt, Germany. Vercel is a US company"],
+              ["PostHog", "Usage statistics, unless you turned them off", "Stored in the United States"],
               ["Google", "Sign-in, only if you chose it", "Google's servers around the world"],
               ["Anthropic", "Claude, only if you connected it", "United States and other countries"],
             ],
           },
         },
-        { p: "So your data is stored outside Israel. The providers that work for us, Supabase and Vercel, may use it only to provide their service to us. They may be able to reach it from other countries, including the United States, for support and security." },
+        { p: "So your data is stored outside Israel. The providers that work for us, Supabase, Vercel and PostHog, may use it only to provide their service to us. They may be able to reach it from other countries, including the United States, for support and security." },
       ],
     },
     {
@@ -181,11 +200,12 @@ const text: LegalText = {
               ["Abuse counters (including IP address)", "About 1 day"],
               ["Copies that prevent an action from running twice", "About 1 day"],
               ["Record of calendar updates", "30 days"],
+              ["Usage statistics", "1 year"],
               ["Security record", "Up to 2 years"],
             ],
           },
         },
-        { p: "**After you delete your account** everything personal is deleted right away. Two things stay: the course's own assignment names and dates, which aren't linked to you, and the security record. In it, connecting and disconnecting Moodle appear with an internal account number, without your name or email." },
+        { p: "**After you delete your account** everything personal is deleted right away. Three things stay: the course's own assignment names and dates, which aren't linked to you, the usage statistics already collected, under a code that can no longer be traced to you, and the security record. In the security record, connecting and disconnecting Moodle appear with an internal account number, without your name or email." },
         { p: "Our providers also keep short-term technical logs and backups, which can include IP addresses. These are deleted on the providers' own schedule." },
       ],
     },
@@ -216,6 +236,7 @@ const text: LegalText = {
             rows: [
               ["See and take your data", "Settings → Privacy → Download my data"],
               ["Correct it", "In the site itself, or by contacting us"],
+              ["Turn off usage statistics", "Settings → Privacy → Usage statistics"],
               ["Stop a connection", "Settings → Plugins → Disconnect"],
               ["Delete everything", "Settings → Privacy → Delete account. This can't be undone"],
             ],
@@ -230,7 +251,7 @@ const text: LegalText = {
       icon: "cookie",
       title: "Cookies and browser storage",
       blocks: [
-        { p: "Only what the site needs to work. No advertising or tracking cookies, and no analytics service." },
+        { p: "Only what the site needs to work. No advertising or tracking cookies. The [usage statistics](#statistics) use no cookies or browser storage." },
         {
           table: {
             head: ["Name", "What for", "How long"],

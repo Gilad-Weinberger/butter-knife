@@ -5,6 +5,7 @@ import { MINUTE, snapTo15 } from "@/shared/domain/time";
 import type { Session } from "../auth/session";
 import type { Database } from "../db/database.types";
 import { AppError, fromDbError, notFound } from "../http/errors";
+import { track } from "../observability/analytics";
 import { assertVisible } from "./planning.service";
 
 type BlockRow = Database["public"]["Tables"]["work_blocks"]["Row"];
@@ -43,6 +44,7 @@ export async function createBlock(session: Session, body: z.infer<typeof CreateB
     .select("*")
     .single();
   if (error) throw fromDbError(error, "Work block");
+  track(session, "assignment_scheduled", { kind: ref.kind, hours: (Date.parse(ends) - Date.parse(starts)) / (60 * MINUTE) });
   return toBlock(data);
 }
 
@@ -70,6 +72,8 @@ export async function patchBlock(session: Session, id: string, body: z.infer<typ
   const { data, error } = await session.db.from("work_blocks").update(update).eq("id", id).eq("user_id", session.userId).select("*").maybeSingle();
   if (error) throw fromDbError(error, "Work block");
   if (!data) throw notFound("Work block");
+  const change = hasStart || hasEnd ? "time" : body.done !== undefined ? (body.done ? "done" : "undone") : body.note !== undefined ? "note" : null;
+  if (change) track(session, "work_block_updated", { change });
   return toBlock(data);
 }
 
@@ -77,4 +81,5 @@ export async function deleteBlock(session: Session, id: string): Promise<void> {
   const { data, error } = await session.db.from("work_blocks").delete().eq("id", id).eq("user_id", session.userId).select("id");
   if (error) throw fromDbError(error, "Work block");
   if (!data?.length) throw notFound("Work block");
+  track(session, "work_block_deleted", {});
 }

@@ -35,6 +35,14 @@ describe("route() wrapper", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
+  it("a page that closes while sending is not a server error", async () => {
+    const cut = req("POST", ok, "{}");
+    cut.text = async () => Promise.reject(new Error("aborted"));
+    const res = await echo(cut);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("invalid_request");
+  });
+
   it("blocks mutations without X-CFPP (403 csrf)", async () => {
     const res = await echo(req("POST", { origin: "http://localhost:3000", "content-type": "application/json" }, "{}"));
     expect(res.status).toBe(403);
