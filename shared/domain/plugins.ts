@@ -8,6 +8,13 @@ import type { Faculty } from "./faculty";
 export const PLUGIN_IDS = ["moodle", "cheesefork", "grpp", "webwork", "gradescope"] as const;
 export type PluginId = (typeof PLUGIN_IDS)[number];
 
+/**
+ * What Settings → Plugins can show. Claude is not in PLUGIN_IDS on purpose: it has no feed, and
+ * that list also drives onboarding, where it must not appear.
+ */
+export const CLAUDE_PLUGIN = "claude";
+export type SettingsPluginId = PluginId | typeof CLAUDE_PLUGIN;
+
 type FeedKind = "moodle" | "grpp" | "cheesefork" | "ics" | "extension" | "moodle_ws" | "gradescope";
 type FeedStatus = "ok" | "degraded" | "broken" | "expired" | "disabled";
 interface FeedLike {
@@ -101,10 +108,11 @@ export const SETTINGS_SECTIONS = ["account", "plugins", "courses", "privacy"] as
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** The section (and plugin) in the settings URL hash. #feeds and #status are the old sections. */
-export function parseSettingsHash(hash: string): { section: SettingsSection; plugin: PluginId | null } {
+export function parseSettingsHash(hash: string): { section: SettingsSection; plugin: SettingsPluginId | null } {
   const [head = "", sub = ""] = hash.replace(/^#/, "").split("/");
   if (head === "feeds") return { section: "plugins", plugin: null };
   if (head === "status") return { section: "plugins", plugin: "moodle" };
   const section = SETTINGS_SECTIONS.find((s) => s === head) ?? "account";
+  if (section === "plugins" && sub === CLAUDE_PLUGIN) return { section, plugin: CLAUDE_PLUGIN };
   return { section, plugin: section === "plugins" ? (PLUGIN_IDS.find((p) => p === sub) ?? null) : null };
 }

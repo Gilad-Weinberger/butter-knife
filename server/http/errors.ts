@@ -65,6 +65,7 @@ export function fromDbError(error: { code?: string; message?: string } | null | 
   if (code === "23503" || code === "23514" || code === "22P02" || code === "22007") {
     return new AppError("validation_failed");
   }
+  if (code === "PT429") return new AppError("rate_limited"); // private.limit_app_token_writes
   if (code === "42501") return notFound(what); // RLS denial: don't reveal existence
   return new AppError("internal");
 }

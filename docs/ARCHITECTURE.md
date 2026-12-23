@@ -43,6 +43,8 @@ Handlers query Supabase with `session.db`, a client that carries the user's toke
 - Dev: `/api/auth/dev-login?as=noa|amit|john|admin`, only when `NODE_ENV=development` and `ALLOW_DEV_LOGIN=1`.
 - New users (no `profiles.onboarded_at`) are sent to `/app/onboarding/language`.
 
+- Connected apps (Claude): `/api/mcp` takes an OAuth app token in the `Authorization` header instead of cookies (`route({ bearer: true })`). App tokens carry `client_id` and are refused everywhere else. See `docs/mcp.md` and ADR-0005.
+
 Supabase tokens never reach JavaScript; there is no `NEXT_PUBLIC_SUPABASE_*`.
 
 ## Data model

@@ -2,11 +2,11 @@
 import { ChevronRight, Puzzle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { useActiveSemester, useDeleteFeed, useFeeds, useMe, useSemesters } from "@/lib/api-client/queries";
+import { useActiveSemester, useDeleteFeed, useFeeds, useMe, useOauthGrants, useSemesters } from "@/lib/api-client/queries";
 import { EXTENSION_STORE_URL } from "@/lib/extension/bridge";
 import { useExtension } from "@/lib/extension/use-extension";
 import { toast, toastError } from "@/lib/stores/toast";
-import { pluginOfFeed, pluginState, visiblePlugins, type PluginId, type PluginState } from "@/shared/domain/plugins";
+import { CLAUDE_PLUGIN, pluginOfFeed, pluginState, visiblePlugins, type PluginState, type SettingsPluginId } from "@/shared/domain/plugins";
 import { DisconnectButton, FeedRow } from "./FeedRow";
 import { PluginIcon, PluginStatus } from "./plugin-style";
 
@@ -15,7 +15,11 @@ export function PluginList({ headingId }: { headingId: string }) {
   const semester = useActiveSemester();
   const me = useMe();
   const feeds = useFeeds();
-  const rows = visiblePlugins(me.data?.faculty ?? null, feeds.data ?? [], semester).map((id) => ({ id, state: pluginState(id, feeds.data ?? [], semester) }));
+  const grants = useOauthGrants();
+  const rows: Row[] = visiblePlugins(me.data?.faculty ?? null, feeds.data ?? [], semester).map((id) => ({ id, state: pluginState(id, feeds.data ?? [], semester) }));
+  // Offered once the owner turns the flag on; a student who already connected it always sees it.
+  const claude = (grants.data?.length ?? 0) > 0;
+  if (claude || me.data?.flags.claude) rows.push({ id: CLAUDE_PLUGIN, state: grants.isError ? "unknown" : claude ? "ok" : "available" });
   const connected = rows.filter((r) => r.state !== "available");
   const available = rows.filter((r) => r.state === "available");
   return (
@@ -47,7 +51,10 @@ export function PluginList({ headingId }: { headingId: string }) {
   );
 }
 
-function Group({ title, rows }: { title: string; rows: Array<{ id: PluginId; state: PluginState }> }) {
+/** "unknown": its connections couldn't be loaded, which says nothing about the other plugins. */
+type Row = { id: SettingsPluginId; state: PluginState | "unknown" };
+
+function Group({ title, rows }: { title: string; rows: Row[] }) {
   const t = useTranslations("plugins");
   if (rows.length === 0) return null;
   return (
@@ -61,13 +68,13 @@ function Group({ title, rows }: { title: string; rows: Array<{ id: PluginId; sta
               <PluginIcon id={id} />
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{t(`${id}.name`)}</span>
-                <span className="block text-meta text-muted">{t(`${id}.short`)}</span>
+                <span className="block text-meta text-muted">{state === "unknown" ? t("claude.loadError") : t(`${id}.short`)}</span>
               </span>
               {state === "available" ? (
                 <span className="shrink-0 rounded-pill bg-ink px-4 py-1.5 text-meta font-semibold text-bg">{t("connect")}</span>
               ) : (
                 <>
-                  <PluginStatus state={state} />
+                  {state !== "unknown" && <PluginStatus state={state} />}
                   <ChevronRight className="rtl-flip size-4 shrink-0 text-subtle" aria-hidden />
                 </>
               )}

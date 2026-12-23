@@ -76,3 +76,17 @@ describe("parseSettingsHash", () => {
     expect(parseSettingsHash(hash)).toEqual({ section, plugin });
   });
 });
+
+describe("Claude", () => {
+  it("has its own settings page", () => {
+    expect(parseSettingsHash("#plugins/claude")).toEqual({ section: "plugins", plugin: "claude" });
+    expect(parseSettingsHash("#account/claude").plugin).toBeNull();
+  });
+  it("is never offered in onboarding", () => {
+    for (const f of [...FACULTIES, null]) {
+      expect(availablePlugins(f)).not.toContain("claude");
+      expect(defaultTools(f)).not.toContain("claude");
+      expect(visiblePlugins(f, [], S)).not.toContain("claude");
+    }
+  });
+});

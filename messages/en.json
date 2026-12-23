@@ -836,6 +836,31 @@
       "questions": "Join questions of the same homework",
       "questionsHint": "Without a Moodle card, questions with the same homework number and deadline share one card and one calendar tag.",
       "saveFailed": "Couldn't save. Try again."
+    },
+    "claude": {
+      "name": "Claude",
+      "short": "Ask Claude about your week, or let it plan your work",
+      "about": "Ask Claude what's due, or have it plan your week, using what's in your Cheesefork++.",
+      "loadError": "Couldn't load your Claude connection.",
+      "since": "Connected {when}",
+      "disconnectNote": "It loses access right away.",
+      "how": "Connect Claude",
+      "another": "Connect it somewhere else",
+      "address": "Address",
+      "command": "Command",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the text instead.",
+      "s1": "In Claude, open Settings → Connectors and add a custom connector.",
+      "s2": "Paste the address above and press Connect.",
+      "s3": "Sign in to Cheesefork++ if asked, and press Allow.",
+      "newAccount": "If you created your Cheesefork++ account on the way, press Connect in Claude once more.",
+      "code": "In Claude Code",
+      "f1": "Reads your assignments, calendar, progress and notes.",
+      "f2": "Adds and edits tasks, work blocks, progress and notes when you ask.",
+      "cannot": "Never deletes anything, and can't change your account, courses or connections.",
+      "limits": "Up to 300 actions a day, 60 of them changes.",
+      "data": "Claude sees your data only after you connect it. What it reads is sent to Anthropic and handled under its terms. Claude gets no password and none of your saved links."
     }
   },
   "legal": {
@@ -856,6 +881,10 @@
         {
           "h": "Submitted tracking (optional)",
           "p": "If you turn on \"Deadlines + what I've submitted\", you sign in to Moodle yourself and paste back one line. From it we keep only Moodle's access key, the same kind the Moodle phone app uses. It is stored encrypted in the secrets vault, never shown in full, never logged, and used only to read your assignments and whether you submitted them.\nNot stored: your password, the rest of what you pasted (including Moodle's session cookies), Moodle's second \"private\" key, and Moodle's answers (your name, email and event lists). These are used in memory and dropped. What we keep is the result: which assignments are marked Submitted.\nThe one-time sign-in code lives in a short, signed cookie for 10 minutes and is erased after one use. Connecting and disconnecting are recorded in an audit log without the key.\nSettings → Plugins → Moodle → Disconnect deletes our copy right away. Moodle doesn't let students revoke the key themselves, and changing your Technion password doesn't end it; it expires on Moodle's own schedule."
+        },
+        {
+          "h": "Claude (optional)",
+          "p": "If you connect Claude in Settings → Plugins, it can read your courses, assignments, calendar, progress and notes, and add or edit tasks, work blocks, progress and notes. It can't delete anything, and it never gets your password or your saved links.\nWhat Claude reads is sent to Anthropic, the company behind Claude, and handled under its own terms. We log which action ran and when, not what was in it.\nDisconnecting in Settings → Plugins → Claude ends its access right away. It doesn't delete what Claude already read."
         },
         {
           "h": "Who can see what",
@@ -965,5 +994,43 @@
     "architecture_town_planning": "Architecture and Town Planning",
     "education_science_technology": "Education in Science and Technology",
     "other": "Other"
+  },
+  "consent": {
+    "metaTitle": "Connect an app",
+    "loading": "Loading",
+    "title": "{app} wants to connect to Cheesefork++",
+    "account": "You're signed in as <email></email>.",
+    "canTitle": "It will be able to",
+    "can": {
+      "read": "See your courses, assignments, calendar, progress and notes",
+      "add": "Add tasks, work blocks and notes",
+      "edit": "Edit your progress, tasks and work blocks"
+    },
+    "cannotTitle": "It will never be able to",
+    "cannot": {
+      "delete": "Delete anything",
+      "account": "See your password or change your account",
+      "others": "See other students' data"
+    },
+    "sentTo": "Your approval is sent to <host></host>. The app picked its own name, so check this address.",
+    "local": "This is an app on this computer, like Claude Code. Allow it only if you just started connecting it yourself.",
+    "deny": "Don't allow",
+    "allow": "Allow",
+    "later": "What it reads is sent to that app. You can disconnect it any time in Settings → Plugins → Claude.",
+    "home": "Go to Cheesefork++",
+    "problem": {
+      "expired": {
+        "title": "This request has expired",
+        "body": "Requests are good for 10 minutes. Go back to Claude and press Connect again."
+      },
+      "blocked": {
+        "title": "This app can't be connected",
+        "body": "Only Claude can connect to Cheesefork++. Nothing was shared."
+      },
+      "failed": {
+        "title": "Something went wrong",
+        "body": "Nothing was shared. Go back to Claude and press Connect again in a few minutes."
+      }
+    }
   }
 }

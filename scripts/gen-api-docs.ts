@@ -10,6 +10,7 @@ import * as feeds from "../shared/contracts/feeds";
 import * as gradescope from "../shared/contracts/gradescope";
 import * as moodleStatus from "../shared/contracts/moodle-status";
 import * as me from "../shared/contracts/me";
+import * as oauth from "../shared/contracts/oauth";
 import * as p from "../shared/contracts/planning";
 import * as semesters from "../shared/contracts/semesters";
 import * as webwork from "../shared/contracts/webwork";
@@ -53,6 +54,12 @@ const ROUTES: Record<string, Route[]> = {
     { method: "POST", path: "/api/v1/gradescope/courses", summary: "Gradescope via the companion extension: the student's course list, answered with the courses to read and the ones they must match", body: gradescope.GradescopeCoursesBody, response: gradescope.GradescopeCoursesSchema, notes: "`connect: true` creates the connection; otherwise `connected: false` until it exists. At most 12 courses to read. Rate limit 20 / 10 min." },
     { method: "POST", path: "/api/v1/gradescope/import", summary: "Gradescope via the companion extension: titles, dates and submitted or not, stored on the student's `gradescope` feed", body: gradescope.GradescopeImportBody, response: gradescope.GradescopeImportResultSchema, notes: "No grades. The course matching is checked again on the server. Rate limit 20 / 10 min." },
   ],
+  "Connected apps": [
+    { method: "GET", path: "/api/v1/oauth/authorizations/{id}", summary: "The app asking for access, for the approval page", response: oauth.OauthRequestSchema, notes: "`redirect` when it was approved before. 403 for an app that may not connect. Rate limit 10 / 10 min, shared with the decision." },
+    { method: "POST", path: "/api/v1/oauth/authorizations/{id}/decision", summary: "Allow the app or not", body: oauth.OauthDecisionBody, response: oauth.OauthDecisionSchema, notes: "The app is checked again. A request takes one answer and is good for 10 minutes." },
+    { method: "GET", path: "/api/v1/oauth/grants", summary: "The apps I connected", response: z.array(oauth.OauthGrantSchema) },
+    { method: "DELETE", path: "/api/v1/oauth/grants/{clientId}", summary: "Disconnect an app, at once", notes: "Returns 204." },
+  ],
   Courses: [
     { method: "GET", path: "/api/v1/courses", summary: "Catalog search (number prefix or name)", query: courses.CourseSearchQuery, response: z.array(courses.CourseSchema) },
     { method: "GET", path: "/api/v1/enrollments", summary: "My courses in a semester", query: courses.EnrollmentsQuery, response: z.array(courses.EnrollmentSchema) },
@@ -89,6 +96,7 @@ const out: string[] = [
   "- Another user's resource is a 404, never a 403.",
   "- `Idempotency-Key` on creates: a replay returns the first response with `meta.replay = true`.",
   "- State and notes use optimistic concurrency: send the version as `If-Match`; a stale one gets 409.",
+  "- `/api/mcp`, for Claude, is not part of this API: see docs/mcp.md.",
   "- Rate limits answer 429 with `Retry-After`.",
   "",
 ];

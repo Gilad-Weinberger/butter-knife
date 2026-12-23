@@ -24,6 +24,7 @@ import {
   type SuggestedSlots,
   type WorkBlock,
 } from "@/shared/contracts/planning";
+import { OauthDecisionSchema, OauthGrantSchema, OauthRequestSchema, type OauthDecision, type OauthGrant, type OauthRequest } from "@/shared/contracts/oauth";
 import { SemestersResponse, type SemestersData } from "@/shared/contracts/semesters";
 import { forgetGradescopeSync } from "@/lib/extension/gradescope-last-sync";
 import { applyCoupling } from "@/shared/domain/status";
@@ -43,6 +44,7 @@ export const qk = {
   calendar: ["calendar"] as const,
   calendarRange: (from: string, to: string) => ["calendar", from, to] as const,
   feeds: ["feeds"] as const,
+  grants: ["oauth-grants"] as const,
   enrollments: (semester: string) => ["enrollments", semester] as const,
   courses: (semester: string, q: string) => ["courses", semester, q] as const,
 };
@@ -266,6 +268,40 @@ export function useDeleteFeed() {
       void qc.invalidateQueries({ queryKey: qk.feeds });
       invalidatePlanning(qc);
     },
+  });
+}
+
+/** Apps the student connected (Claude). */
+export function useOauthGrants() {
+  const guest = useGuest();
+  return useQuery({ queryKey: qk.grants, queryFn: ({ signal }) => api<OauthGrant[]>("/api/v1/oauth/grants", z.array(OauthGrantSchema), { signal }), enabled: !guest });
+}
+
+export function useRevokeGrant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (clientId: string) => api<void>(`/api/v1/oauth/grants/${clientId}`, null, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: qk.grants }),
+  });
+}
+
+/** The approval page. A request is good for ten minutes and one answer, so nothing is retried or refetched. */
+export function useOauthRequest(id: string | null) {
+  return useQuery({
+    queryKey: ["oauth-request", id],
+    queryFn: ({ signal }) => api<OauthRequest>(`/api/v1/oauth/authorizations/${encodeURIComponent(id ?? "")}`, OauthRequestSchema, { signal }),
+    enabled: id !== null,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+export function useOauthDecision() {
+  return useMutation({
+    mutationFn: ({ id, approve }: { id: string; approve: boolean }) =>
+      api<OauthDecision>(`/api/v1/oauth/authorizations/${encodeURIComponent(id)}/decision`, OauthDecisionSchema, { method: "POST", body: { approve } }),
   });
 }
 

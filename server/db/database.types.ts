@@ -1630,6 +1630,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      app_session_active: { Args: Record<PropertyKey, never>; Returns: boolean }
       assignment_pulse: { Args: { p_assignment_id: string }; Returns: Json }
       claim_due_feeds: {
         Args: { p_limit?: number }
