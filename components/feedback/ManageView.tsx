@@ -9,7 +9,7 @@ import { SETTABLE_STATUSES, type AdminQuestion, type AdminRequest, type Settable
 import { localized } from "@/shared/domain/feedback";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionResultsPanel } from "./ResultBars";
-import { Chips, ConfirmButton, ListState, useErrorText } from "./parts";
+import { Chips, ConfirmButton, DeleteButton, ListState, useErrorText } from "./parts";
 
 /** Admins only (the API answers 404 to anyone else): approve requests, move them along, ask questions. */
 export function ManageView() {
@@ -141,7 +141,7 @@ function QuestionRow({ q, onEdit }: { q: AdminQuestion; onEdit: () => void }) {
             <Button variant="secondary" className="h-9 text-meta" onClick={onEdit}>
               {t("edit")}
             </Button>
-            <ConfirmButton danger label={t("deleteDraft")} confirm={t("deleteDraftConfirm")} busy={act.isPending} onConfirm={() => run("delete")} />
+            <DeleteButton label={t("deleteDraft")} subject={localized(q.promptHe, q.promptEn, locale)} confirm={t("deleteDraftConfirm")} busy={act.isPending} onConfirm={() => run("delete")} />
           </>
         ) : (
           <>

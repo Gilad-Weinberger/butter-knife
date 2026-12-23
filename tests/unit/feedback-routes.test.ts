@@ -11,6 +11,7 @@ const admin = vi.hoisted(() => ({
   pendingSummary: vi.fn(async () => ({ pending: 2 })),
   listAdminRequests: vi.fn(async () => []),
   setRequestStatus: vi.fn(),
+  deleteAnyComment: vi.fn(),
   listAdminQuestions: vi.fn(async () => []),
   createQuestion: vi.fn(async () => ({})),
   updateQuestion: vi.fn(async () => ({})),
@@ -20,7 +21,7 @@ const admin = vi.hoisted(() => ({
   questionResults: vi.fn(async () => ({})),
 }));
 vi.mock("@/server/services/admin-feedback.service", () => admin);
-const student = vi.hoisted(() => ({ answerQuestion: vi.fn(), vote: vi.fn(), unvote: vi.fn(), deleteRequest: vi.fn(), listOpenQuestions: vi.fn() }));
+const student = vi.hoisted(() => ({ answerQuestion: vi.fn(), vote: vi.fn(), unvote: vi.fn(), deleteRequest: vi.fn(), listOpenQuestions: vi.fn(), getRequest: vi.fn(async () => ({})), listComments: vi.fn(async () => ({ items: [], nextAfter: null })), createComment: vi.fn(async () => ({ id: 5, createdAt: "x" })), deleteComment: vi.fn() }));
 vi.mock("@/server/services/feedback.service", () => student);
 
 const ID = "22222222-2222-4222-8222-222222222222";
@@ -45,9 +46,13 @@ const close = await import("@/app/api/v1/admin/feedback/questions/[id]/close/rou
 const results = await import("@/app/api/v1/admin/feedback/questions/[id]/results/route");
 const answer = await import("@/app/api/v1/feedback/questions/[id]/answer/route");
 const vote = await import("@/app/api/v1/feedback/requests/[id]/vote/route");
+const one = await import("@/app/api/v1/feedback/requests/[id]/route");
+const comments = await import("@/app/api/v1/feedback/requests/[id]/comments/route");
+const comment = await import("@/app/api/v1/feedback/comments/[id]/route");
+const anyComment = await import("@/app/api/v1/admin/feedback/comments/[id]/route");
 const draft = { kind: "text", promptHe: "שאלה" };
 
-const ADMIN_CALLS: Array<[string, unknown, string, unknown?]> = [
+const ADMIN_CALLS: Array<[string, unknown, string, unknown?, string?]> = [
   ["summary", summary.GET, "GET"],
   ["requests", requests.GET, "GET"],
   ["set status", request.PATCH, "PATCH", { status: "open" }],
@@ -58,6 +63,7 @@ const ADMIN_CALLS: Array<[string, unknown, string, unknown?]> = [
   ["open", open.POST, "POST"],
   ["close", close.POST, "POST"],
   ["results", results.GET, "GET"],
+  ["delete a comment", anyComment.DELETE, "DELETE", undefined, "5"],
 ];
 
 beforeEach(() => {
@@ -66,13 +72,13 @@ beforeEach(() => {
 });
 
 describe("admin routes", () => {
-  it.each(ADMIN_CALLS)("%s: 404 for students and moderators, and nothing runs", async (_n, h, method, body) => {
-    for (role of ["user", "verified", "moderator"]) expect((await call(h, method, body)).status).toBe(404);
+  it.each(ADMIN_CALLS)("%s: 404 for students and moderators, and nothing runs", async (_n, h, method, body, id) => {
+    for (role of ["user", "verified", "moderator"]) expect((await call(h, method, body, id)).status).toBe(404);
     for (const f of Object.values(admin)) expect(f).not.toHaveBeenCalled();
   });
-  it.each(ADMIN_CALLS)("%s: works for an admin", async (_n, h, method, body) => {
+  it.each(ADMIN_CALLS)("%s: works for an admin", async (_n, h, method, body, id) => {
     role = "admin";
-    expect((await call(h, method, body)).status).toBeLessThan(300);
+    expect((await call(h, method, body, id)).status).toBeLessThan(300);
   });
   it("can't send a request back to pending", async () => {
     role = "admin";
@@ -90,6 +96,29 @@ describe("student routes", () => {
     expect((await call(vote.PUT, "PUT")).status).toBe(204);
     expect((await call(vote.DELETE, "DELETE")).status).toBe(204);
     expect([student.vote.mock.calls.length, student.unvote.mock.calls.length]).toEqual([1, 1]);
+  });
+  it("opens a request and its comments", async () => {
+    expect((await call(one.GET, "GET")).status).toBe(200);
+    expect((await call(comments.GET, "GET")).status).toBe(200);
+    expect(student.listComments).toHaveBeenCalledWith(expect.anything(), ID, 0);
+    student.getRequest.mockRejectedValueOnce(new AppError("not_found"));
+    expect((await call(one.GET, "GET")).status).toBe(404);
+  });
+  it("comments, trimmed, and deletes a comment", async () => {
+    expect((await call(comments.POST, "POST", { body: " hi " })).status).toBe(201);
+    expect(student.createComment).toHaveBeenCalledWith(expect.anything(), ID, "hi");
+    expect((await call(comments.POST, "POST", { body: " " })).status).toBe(422);
+    expect((await call(comment.DELETE, "DELETE", undefined, "5")).status).toBe(204);
+    expect(student.deleteComment).toHaveBeenCalledWith(expect.anything(), 5);
+  });
+  it("a malformed comment id is a 404", async () => {
+    role = "admin";
+    for (const id of ["0", "-1", "1.5", "5x", ID, "9999999999999999"]) {
+      expect((await call(comment.DELETE, "DELETE", undefined, id)).status, id).toBe(404);
+      expect((await call(anyComment.DELETE, "DELETE", undefined, id)).status, id).toBe(404);
+    }
+    expect(student.deleteComment).not.toHaveBeenCalled();
+    expect(admin.deleteAnyComment).not.toHaveBeenCalled();
   });
   it("a second answer is a 409", async () => {
     student.answerQuestion.mockRejectedValueOnce(new AppError("conflict"));

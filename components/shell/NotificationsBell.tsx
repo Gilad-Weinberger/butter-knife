@@ -22,8 +22,8 @@ export function NotificationsBell() {
   const unread = list.data?.unread ?? 0;
 
   return (
-    <details ref={menu} className="group sm:relative">
-      <summary className="relative grid size-9 cursor-pointer list-none place-items-center rounded-input text-muted outline-none group-open:bg-paper group-open:text-ink hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring)">
+    <details ref={menu} className="group me-1 sm:relative sm:me-3">
+      <summary className="relative grid size-9 cursor-pointer list-none place-items-center rounded-full border border-line text-muted outline-none group-open:bg-paper group-open:text-ink hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring)">
         <span className="relative">
           <Bell aria-hidden className="size-5" />
           {unread > 0 && <NotifyDot label={t("unread", { count: unread })} />}

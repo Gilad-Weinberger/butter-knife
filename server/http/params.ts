@@ -8,3 +8,10 @@ export function idParam(id: string, what: string): string {
   if (!r.success) throw notFound(what);
   return r.data;
 }
+
+/** The same for a numeric id. */
+export function intIdParam(id: string, what: string): number {
+  const n = /^[1-9]\d{0,15}$/.test(id) ? Number(id) : NaN;
+  if (!Number.isSafeInteger(n)) throw notFound(what);
+  return n;
+}

@@ -13,7 +13,8 @@ const HOUR = 3_600_000;
 const ago = (h: number) => new Date(Date.now() - h * HOUR).toISOString();
 
 type Obj = Record<string, unknown>;
-const request = (n: number, o: Obj = {}) => ({ id: uuid(n), title: `Request ${n}`, body: null, status: "open", votes: 10 - (n % 10), publishedAt: ago(n), mine: false, voted: false, ...o });
+const request = (n: number, o: Obj = {}) => ({ id: uuid(n), title: `Request ${n}`, body: null, status: "open", votes: 10 - (n % 10), comments: 0, publishedAt: ago(n), mine: false, voted: false, ...o });
+const comment = (n: number, o: Obj = {}) => ({ id: n, authorName: "Dana Levi", body: `Comment ${n}`, createdAt: ago(100 - n / 10), mine: false, ...o });
 const opts = [
   { id: "o1", he: "בוקר", en: "Morning" },
   { id: "o2", he: "ערב", en: "Evening" },
@@ -34,6 +35,8 @@ interface World {
   role?: string;
   feed?: ReturnType<typeof request>[];
   unpublished?: ReturnType<typeof request>[];
+  /** Of the one request the test opens. */
+  comments?: ReturnType<typeof comment>[];
   questions?: Obj[];
   news?: typeof NEWS | Obj[];
   pending?: number;
@@ -86,6 +89,23 @@ async function fake(page: Page, w: World = {}) {
       return ok(r, { items: all.slice(offset, offset + 30), nextOffset: all.length > offset + 30 ? offset + 30 : null, unpublished: offset ? [] : (w.unpublished ?? []) });
     }
     if (at === "POST /feedback/requests") return ok(r, { id: uuid(900) }, 201);
+    if (method === "GET" && /^\/feedback\/requests\/[^/]+$/.test(path)) {
+      const found = (w.feed ?? []).find((x) => path.endsWith(x.id));
+      return found ? ok(r, found) : fail(r, 404, "not_found");
+    }
+    if (path.endsWith("/comments")) {
+      if (method === "POST") {
+        const made = comment(500 + calls.length, { body: (body as { body: string }).body, authorName: "John", mine: true, createdAt: new Date().toISOString() });
+        w.comments = [...(w.comments ?? []), made];
+        return ok(r, { id: made.id, createdAt: made.createdAt }, 201);
+      }
+      const rest = (w.comments ?? []).filter((c) => c.id > Number(url.searchParams.get("after")));
+      return ok(r, { items: rest.slice(0, 50), nextAfter: rest.length > 50 ? rest[49]!.id : null });
+    }
+    if (method === "DELETE" && path.includes("/comments/")) {
+      w.comments = (w.comments ?? []).filter((c) => !path.endsWith(`/${c.id}`));
+      return r.fulfill({ status: 204 });
+    }
     if (at === "GET /feedback/questions") return ok(r, w.questions ?? []);
     if (method === "POST" && path.endsWith("/answer")) {
       w.questions = (w.questions ?? []).filter((q) => !path.includes(String(q.id)));
@@ -244,7 +264,28 @@ for (const look of [
       else expect(side.x > feed.x).toBe(rtl);
       for (const t of ["Finished thing", "Refused thing"]) await expect(card(page, t).locator("button[aria-pressed]")).toBeDisabled();
       await expect(card(page, "Dark mode").locator("button[aria-pressed]")).toBeEnabled();
-      await card(page, nasty).getByRole("button", { name: f.readMore }).click();
+      expect((await card(page, "Finished thing").boundingBox())!.height, "a short card stays short").toBeLessThanOrEqual(116.5);
+      const under = await card(page, "Finished thing").evaluate((li) => li.querySelector("[data-comments]")!.getBoundingClientRect().top - li.querySelector("button[aria-pressed]")!.getBoundingClientRect().bottom);
+      expect(under, "the comment count is under the vote button").toBeGreaterThanOrEqual(0);
+      await expect(card(page, "Finished thing").locator("[data-comments]")).toContainText("0");
+      for (const title of ["Finished thing", nasty]) {
+        // Measured in one go: the page still moves while it loads.
+        const gap = await card(page, title).evaluate((li) => {
+          const mid = (s: string) => ((r) => r.top + r.height / 2)(li.querySelector(s)!.getBoundingClientRect());
+          return Math.abs(mid("time") - mid("[data-comments]"));
+        });
+        expect(gap, "date and comment count in one row").toBeLessThan(2);
+      }
+      for (const [title, status] of [["Dark mode", "planned"], [nasty, "in_progress"], ["Finished thing", "done"], ["Refused thing", "declined"]] as const) {
+        await expect(card(page, title).locator(`[data-status=${status}]`)).toBeVisible();
+        const inset = await card(page, title).evaluate((li) => {
+          const [box, dot] = [li.getBoundingClientRect(), li.querySelector("[data-status]")!.getBoundingClientRect()];
+          return { top: dot.top - box.top, left: dot.left - box.left, right: box.right - dot.right };
+        });
+        expect(rtl ? inset.right : inset.left, "dot in the top corner").toBeLessThan(16);
+        expect(inset.top).toBeLessThan(16);
+        await expect(card(page, title)).toContainText(f.status[status]);
+      }
       for (const vote of await page.locator("[data-feed] button[aria-pressed]").all()) {
         const box = (await vote.boundingBox())!;
         expect(box.x >= 0 && box.x + box.width <= look.width, "vote box on screen").toBe(true);
@@ -253,6 +294,168 @@ for (const look of [
       await expect(page.locator("header details").first()).toContainText("John");
       await shot(page, `page-${look.name}`);
       await healthy(page);
+    });
+
+    const visit = async (page: Page, n = 1) => {
+      await page.goto(`/app/feedback/${uuid(n)}`);
+      await expect(page.locator("header details").first()).toContainText("John", { timeout: 30_000 });
+    };
+    const items = (page: Page) => page.locator("[data-comment-list]:visible > li");
+    const heading = (page: Page, text: string) => page.getByRole("heading", { level: 2, name: text, exact: true });
+    const nComments = (n: number) => (rtl ? `${n} תגובות` : `${n} comments`);
+
+    test("the whole block opens the request, the vote button only votes", async ({ page }) => {
+      await fake(page, { feed: [request(1, { title: "Dark mode", body: "At night", status: "planned", votes: 4, comments: 2 })], comments: [comment(1), comment(2)], unpublished: [request(2, { title: "Mine waiting", status: "pending", mine: true, publishedAt: null })] });
+      await open(page);
+      const c = card(page, "Dark mode");
+      await expect(c.locator("[data-comments]")).toContainText("2");
+      await expect(card(page, "Mine waiting").getByRole("link")).toHaveCount(0);
+      const at = new RegExp(`/app/feedback/${uuid(1)}$`);
+      const vote = c.locator("button[aria-pressed]");
+      await vote.click();
+      await expect(vote).toHaveText("5");
+      await expect(page).toHaveURL(/\/app\/feedback$/);
+      const back = page.getByRole("link", { name: f.backToFeed });
+      for (const target of ["p", "[data-status]", "[data-comments]"]) {
+        const box = (await c.locator(target).first().boundingBox())!;
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // where a finger lands, whatever is on top
+        await expect(page, target).toHaveURL(at);
+        await expect(heading(page, nComments(2))).toBeVisible();
+        await back.click();
+        await expect(page).toHaveURL(/\/app\/feedback$/);
+        await expect(c).toBeVisible();
+      }
+      await c.getByRole("link").focus();
+      await shot(page, `block-focus-${look.name}`);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(at);
+    });
+
+    test("request page: layout, unsafe text and counts", async ({ page }) => {
+      const nasty = "<img src=x onerror=window.__hit=1>";
+      await fake(page, {
+        feed: [request(1, { title: "Dark mode", body: "a line\nanother", status: "planned", votes: 4, comments: 3 })],
+        comments: [comment(1), comment(2, { authorName: "נועם כהן", body: `${nasty}\n${"x".repeat(300)}` }), comment(3, { authorName: "John", mine: true })],
+      });
+      await open(page);
+      await card(page, "Dark mode").getByRole("link").click();
+      await expect(items(page)).toHaveCount(3);
+      await expect(items(page).nth(0)).toContainText("Dana Levi");
+      await expect(items(page).nth(1)).toContainText(nasty);
+      expect(await page.evaluate(() => (window as unknown as { __hit?: number }).__hit)).toBeUndefined();
+      const details = page.locator("[data-request]:visible");
+      await expect(details).toContainText(f.status.planned);
+      const [frame, dot] = [(await details.boundingBox())!, (await details.locator("[data-status]").boundingBox())!];
+      expect(rtl ? frame.x + frame.width - dot.x - dot.width : dot.x - frame.x, "dot in the top corner").toBeLessThan(16);
+      expect(dot.y - frame.y).toBeLessThan(16);
+      const [side, list] = [(await details.boundingBox())!, (await items(page).first().boundingBox())!];
+      if (phone) expect(side.y + side.height).toBeLessThanOrEqual(list.y);
+      else expect(side.x > list.x).toBe(rtl);
+      await expect(items(page).getByRole("button", { name: f.delete, exact: true })).toHaveCount(1);
+      await expect(page.locator("form:visible")).toContainText("John");
+      await shot(page, `request-${look.name}`);
+      await healthy(page);
+
+      await details.locator("button[aria-pressed]").click();
+      await expect(details.locator("button[aria-pressed]")).toHaveText("5");
+      await page.getByLabel(f.writeComment).fill("One more");
+      await page.locator("form:visible").getByRole("button", { name: f.send, exact: true }).click();
+      await expect(heading(page, nComments(4))).toBeVisible();
+      await page.getByRole("link", { name: f.backToFeed }).click();
+      await expect(card(page, "Dark mode").locator("[data-comments]")).toContainText("4");
+      await expect(card(page, "Dark mode").locator("button[aria-pressed]")).toHaveText("5");
+    });
+
+    test("writing a comment", async ({ page }) => {
+      let answer: { status: number; code: string } | undefined = { status: 429, code: "rate_limited" };
+      const { sent } = await fake(page, { feed: [request(1)], on: (meth, p) => (meth === "POST" && p.endsWith("/comments") ? answer : undefined) });
+      await visit(page);
+      await expect(page.getByText(f.noComments)).toBeVisible();
+      await healthy(page);
+      const box = page.getByLabel(f.writeComment);
+      const send = page.locator("form:visible").getByRole("button", { name: f.send, exact: true });
+      await expect(send).toBeDisabled();
+      await box.fill("  \n ");
+      await expect(send).toBeDisabled();
+      await box.fill(" Yes please\nsoon ");
+      await send.click();
+      await expect(page.getByText(f.tooMany)).toBeVisible();
+      await expect(box).toHaveValue(" Yes please\nsoon ");
+      answer = undefined;
+      const before = sent("POST", "/comments").length;
+      await send.dblclick();
+      await expect(items(page)).toHaveCount(1);
+      await expect(items(page)).toContainText("John");
+      await expect(box).toHaveValue("");
+      await expect(page.getByText(f.commentSent)).toBeAttached();
+      expect(sent("POST", "/comments").slice(before).map((c) => c.body)).toEqual([{ body: "Yes please\nsoon" }]);
+      await box.fill("x".repeat(900));
+      await expect(page.getByText("900 / 1000")).toBeVisible();
+    });
+
+    test("more comments, and mine once", async ({ page }) => {
+      await fake(page, { feed: [request(1, { comments: 60 })], comments: Array.from({ length: 60 }, (_, i) => comment(i + 1)) });
+      await visit(page);
+      await expect(items(page)).toHaveCount(50);
+      await page.getByLabel(f.writeComment).fill("Mine");
+      await page.locator("form:visible").getByRole("button", { name: f.send, exact: true }).click();
+      await expect(items(page)).toHaveCount(51);
+      await page.getByRole("button", { name: f.more }).click();
+      await expect(items(page)).toHaveCount(61);
+      await expect(items(page).nth(50)).toContainText("Comment 51");
+      await expect(items(page).last()).toContainText("Mine");
+      await expect(page.getByRole("button", { name: f.more })).toHaveCount(0);
+    });
+
+    for (const role of ["user", "admin"]) {
+      test(`deleting a comment as ${role}`, async ({ page }) => {
+        const { sent, calls } = await fake(page, { role, feed: [request(1, { comments: 3 })], comments: [comment(1), comment(2, { mine: true }), comment(3)] });
+        await visit(page);
+        await expect(items(page)).toHaveCount(3);
+        const bins = items(page).getByRole("button", { name: f.delete, exact: true });
+        await expect(bins).toHaveCount(role === "admin" ? 3 : 1);
+        await bins.first().click();
+        const popup = page.getByRole("dialog", { name: f.delete, exact: true });
+        await expect(popup).toContainText(role === "admin" ? "Comment 1" : "Comment 2");
+        await healthy(page);
+        await popup.getByRole("button", { name: f.deleteConfirm }).click();
+        await expect(items(page)).toHaveCount(2);
+        await expect(heading(page, nComments(2))).toBeFocused();
+        await expect(page.getByText(f.commentDeleted)).toBeVisible();
+        expect(sent("DELETE", role === "admin" ? "/admin/feedback/comments/1" : "/feedback/comments/2")).toHaveLength(1);
+        expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+      });
+    }
+
+    test("a request that is gone, and an error with retry", async ({ page }) => {
+      let broken = false;
+      const { w } = await fake(page, { feed: [request(2)], on: (_m, p) => (broken && p.endsWith(uuid(2)) ? { status: 400, code: "invalid" } : undefined) });
+      await visit(page, 1);
+      await expect(page.getByText(f.gone)).toBeVisible();
+      await expect(page.locator("form:visible")).toHaveCount(0);
+      await healthy(page);
+      broken = true;
+      await visit(page, 2);
+      await expect(page.getByRole("alert").filter({ hasText: m.common.error })).toBeVisible();
+      broken = false;
+      await page.getByRole("button", { name: m.common.retry }).click();
+      await expect(page.getByRole("heading", { name: "Request 2" })).toBeVisible();
+      // Deleted while someone writes: sending fails, and the page says why.
+      w.on = (meth) => (meth === "POST" ? { status: 404, code: "not_found" } : undefined);
+      w.feed = [];
+      await page.getByLabel(f.writeComment).fill("Too late");
+      await page.locator("form:visible").getByRole("button", { name: f.send, exact: true }).click();
+      await expect(page.getByText(f.gone)).toBeVisible();
+    });
+
+    test("deleting my published request from its page", async ({ page }) => {
+      const { sent } = await fake(page, { feed: [request(1, { title: "Dark mode", mine: true })] });
+      await visit(page);
+      await page.locator("[data-request]:visible").getByRole("button", { name: f.delete, exact: true }).click();
+      await page.getByRole("dialog", { name: f.delete, exact: true }).getByRole("button", { name: f.deleteConfirm }).click();
+      await expect(page).toHaveURL(/\/app\/feedback$/);
+      await expect(page.getByText(f.deleted).filter({ visible: true })).toBeVisible(); // the page left behind stays in the DOM, hidden
+      expect(sent("DELETE", uuid(1))).toHaveLength(1);
     });
 
     test("voting", async ({ page }) => {
@@ -329,7 +532,14 @@ for (const look of [
       await expect(card(page, "Mine hidden")).toContainText(f.status.hidden);
       await healthy(page);
       await card(page, "Mine waiting").getByRole("button", { name: f.delete, exact: true }).click();
+      const popup = page.getByRole("dialog", { name: f.delete, exact: true });
+      await expect(popup).toContainText("Mine waiting");
+      await expect(popup.getByRole("button", { name: f.cancel, exact: true })).toBeFocused();
+      await healthy(page);
+      await popup.getByRole("button", { name: f.cancel, exact: true }).click();
+      await expect(popup).toBeHidden();
       expect(sent("DELETE", uuid(1))).toHaveLength(0);
+      await card(page, "Mine waiting").getByRole("button", { name: f.delete, exact: true }).click();
       await card(page, "Mine waiting").getByRole("button", { name: f.deleteConfirm }).click();
       await expect(card(page, "Mine waiting")).toHaveCount(0);
       expect(sent("DELETE", uuid(1))).toHaveLength(1);

@@ -16,6 +16,8 @@ export const FEED_PAGE = 30;
 export const TITLE_MIN = 3;
 export const TITLE_MAX = 120;
 export const BODY_MAX = 2000;
+export const COMMENT_MAX = 1000;
+export const COMMENTS_PAGE = 50;
 export const PROMPT_MIN = 3;
 export const PROMPT_MAX = 300;
 export const OPTION_MAX = 120;
@@ -24,7 +26,7 @@ export const OPTIONS_MAX = 8;
 
 const oneLine = (min: number, max: number) => z.string().trim().min(min).max(max).regex(/^\P{Cc}*$/u);
 /** Free text: line breaks and tabs are fine, other control characters are not. */
-const longText = z.string().trim().max(BODY_MAX).regex(/^(?:[\n\r\t]|\P{Cc})*$/u);
+const longText = (max: number) => z.string().trim().max(max).regex(/^(?:[\n\r\t]|\P{Cc})*$/u);
 
 export const FeedQuery = z.object({
   view: z.enum(FEED_VIEWS).default("all"),
@@ -38,6 +40,7 @@ export const FeatureRequestSchema = z.object({
   body: z.string().nullable(),
   status: z.enum(FEATURE_STATUSES),
   votes: z.number().int(),
+  comments: z.number().int(),
   publishedAt: z.string().nullable(),
   mine: z.boolean(),
   voted: z.boolean(),
@@ -53,10 +56,33 @@ export const FeedResponse = z.object({
 export type FeedData = z.infer<typeof FeedResponse>;
 
 export const CreateRequestBody = z
-  .object({ title: oneLine(TITLE_MIN, TITLE_MAX), body: longText.transform((s) => s || undefined).optional() })
+  .object({ title: oneLine(TITLE_MIN, TITLE_MAX), body: longText(BODY_MAX).transform((s) => s || undefined).optional() })
   .strict();
 export type CreateRequest = z.input<typeof CreateRequestBody>;
 export const CreatedRequestSchema = z.object({ id: z.uuid() });
+
+// --- comments ---------------------------------------------------------------------
+
+export const CommentSchema = z.object({
+  /** Also the reading order. */
+  id: z.number().int(),
+  authorName: z.string(),
+  body: z.string(),
+  createdAt: z.string(),
+  mine: z.boolean(),
+});
+export type Comment = z.infer<typeof CommentSchema>;
+
+/** `after`: the last comment already shown. */
+export const CommentsQuery = z.object({ after: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0) });
+export const CommentsResponse = z.object({ items: z.array(CommentSchema), nextAfter: z.number().int().nullable() });
+export type CommentsData = z.infer<typeof CommentsResponse>;
+
+export const CreateCommentBody = z.object({ body: longText(COMMENT_MAX).min(1) }).strict();
+export const CreatedCommentSchema = z.object({ id: z.number().int(), createdAt: z.string() });
+export type CreatedComment = z.infer<typeof CreatedCommentSchema>;
+
+// --- our questions ------------------------------------------------------------------
 
 export const QUESTION_KINDS = ["single", "multiple", "text"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
@@ -77,7 +103,7 @@ export const AnswerBody = z.union([
   z
     .object({ optionIds: z.array(z.string().min(1).max(8)).min(1).max(OPTIONS_MAX).refine((a) => new Set(a).size === a.length, "duplicate") })
     .strict(),
-  z.object({ text: longText.min(1) }).strict(),
+  z.object({ text: longText(BODY_MAX).min(1) }).strict(),
   z.object({ skip: z.literal(true) }).strict(),
 ]);
 export type Answer = z.infer<typeof AnswerBody>;

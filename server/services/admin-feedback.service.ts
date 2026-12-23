@@ -14,7 +14,7 @@ import { adminDb } from "../db/admin";
 import { AppError, fromDbError, notFound } from "../http/errors";
 import { QUESTION_COLUMNS, toQuestion } from "./feedback.service";
 
-/** Approving requests and asking questions. Service role: every caller is a route with `role: "admin"`. */
+/** Approving requests, removing comments and asking questions. Service role: every caller is a route with `role: "admin"`. */
 
 export async function pendingSummary(): Promise<AdminSummary> {
   const { count, error } = await adminDb().from("feature_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
@@ -45,6 +45,12 @@ export async function setRequestStatus(id: string, status: SettableStatus): Prom
   const { data, error } = await adminDb().rpc("set_feature_request_status", { p_id: id, p_status: status });
   if (error) throw fromDbError(error, "Request");
   if (!data) throw notFound("Request");
+}
+
+export async function deleteAnyComment(id: number): Promise<void> {
+  const { data, error } = await adminDb().from("feature_comments").delete().eq("id", id).select("id");
+  if (error) throw fromDbError(error, "Comment");
+  if (!data.length) throw notFound("Comment");
 }
 
 const ADMIN_COLUMNS = `${QUESTION_COLUMNS}, status, created_at, opened_at, closed_at` as const;

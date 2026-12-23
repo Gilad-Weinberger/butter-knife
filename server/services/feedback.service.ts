@@ -1,9 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import {
+  COMMENTS_PAGE,
   FEED_PAGE,
   QuestionOptionSchema,
   type Answer,
+  type CommentsData,
+  type CreatedComment,
   type CreateRequestBody,
   type FeatureRequest,
   type FeatureStatus,
@@ -17,7 +20,28 @@ import type { Session } from "../auth/session";
 import { AppError, fromDbError, notFound } from "../http/errors";
 import { logger } from "../observability/logger";
 
-/** Feature requests, votes and answers, as the student (RLS applies). Admin side: admin-feedback.service.ts. */
+/** Feature requests, votes, comments and answers, as the student (RLS applies). Admin side: admin-feedback.service.ts. */
+
+interface RequestRow {
+  id: string;
+  title: string;
+  body: string | null;
+  status: string;
+  votes: number;
+  comments: number;
+  published_at: string | null;
+}
+const toRequest = (r: RequestRow, mine: boolean, voted: boolean): FeatureRequest => ({
+  id: r.id,
+  title: r.title,
+  body: r.body,
+  status: r.status as FeatureStatus,
+  votes: r.votes,
+  comments: r.comments,
+  publishedAt: r.published_at,
+  mine,
+  voted,
+});
 
 export async function listRequests(session: Session, q: z.output<typeof FeedQuery>): Promise<FeedData> {
   const [feed, own] = await Promise.all([
@@ -26,7 +50,7 @@ export async function listRequests(session: Session, q: z.output<typeof FeedQuer
     q.offset === 0
       ? session.db
           .from("feature_requests")
-          .select("id, title, body, status, votes, published_at")
+          .select("id, title, body, status, votes, comments, published_at")
           .eq("author_id", session.userId)
           .in("status", ["pending", "hidden"])
           .order("created_at", { ascending: false })
@@ -35,22 +59,20 @@ export async function listRequests(session: Session, q: z.output<typeof FeedQuer
   ]);
   if (feed.error) throw fromDbError(feed.error, "Request");
   if (own.error) throw fromDbError(own.error, "Request");
-  type Row = { id: string; title: string; body: string | null; status: string; votes: number; published_at: string | null };
-  const toRequest = (r: Row, mine: boolean, voted: boolean): FeatureRequest => ({
-    id: r.id,
-    title: r.title,
-    body: r.body,
-    status: r.status as FeatureStatus,
-    votes: r.votes,
-    publishedAt: r.published_at,
-    mine,
-    voted,
-  });
   return {
     items: feed.data.slice(0, FEED_PAGE).map((r) => toRequest(r, r.mine, r.voted)),
     nextOffset: feed.data.length > FEED_PAGE ? q.offset + FEED_PAGE : null,
     unpublished: own.data.map((r) => toRequest(r, true, false)),
   };
+}
+
+/** A published request. My own unpublished ones are only in the list. */
+export async function getRequest(session: Session, id: string): Promise<FeatureRequest> {
+  const { data, error } = await session.db.rpc("get_feature_request", { p_id: id });
+  if (error) throw fromDbError(error, "Request");
+  const row = data[0];
+  if (!row) throw notFound("Request");
+  return toRequest(row, row.mine, row.voted);
 }
 
 export async function createRequest(session: Session, body: z.output<typeof CreateRequestBody>): Promise<{ id: string }> {
@@ -80,6 +102,32 @@ export async function vote(session: Session, requestId: string): Promise<void> {
 export async function unvote(session: Session, requestId: string): Promise<void> {
   const { error } = await session.db.from("feature_votes").delete().eq("request_id", requestId).eq("user_id", session.userId);
   if (error) throw fromDbError(error, "Request");
+}
+
+/** Oldest first. Empty when the request isn't published. */
+export async function listComments(session: Session, requestId: string, after: number): Promise<CommentsData> {
+  // One more than a page, to know whether there is a next one.
+  const { data, error } = await session.db.rpc("get_feature_comments", { p_request_id: requestId, p_after: after, p_limit: COMMENTS_PAGE + 1 });
+  if (error) throw fromDbError(error, "Comment");
+  const items = data.slice(0, COMMENTS_PAGE).map((c) => ({ id: c.id, authorName: c.author_name, body: c.body, createdAt: c.created_at, mine: c.mine }));
+  return { items, nextAfter: data.length > COMMENTS_PAGE ? items.at(-1)!.id : null };
+}
+
+/** 404 unless the request is published. Answers without the text, so the idempotency store keeps no copy of it. */
+export async function createComment(session: Session, requestId: string, body: string): Promise<CreatedComment> {
+  const { data, error } = await session.db
+    .from("feature_comments")
+    .insert({ request_id: requestId, author_id: session.userId, body })
+    .select("id, created_at")
+    .single();
+  if (error) throw fromDbError(error, "Request");
+  return { id: data.id, createdAt: data.created_at };
+}
+
+export async function deleteComment(session: Session, id: number): Promise<void> {
+  const { data, error } = await session.db.from("feature_comments").delete().eq("id", id).eq("author_id", session.userId).select("id");
+  if (error) throw fromDbError(error, "Comment");
+  if (!data.length) throw notFound("Comment");
 }
 
 const Options = z.array(QuestionOptionSchema);

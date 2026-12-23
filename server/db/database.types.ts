@@ -555,10 +555,51 @@ export type Database = {
           },
         ]
       }
+      feature_comments: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: number
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: never
+          request_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: never
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feature_comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feature_comments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "feature_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feature_requests: {
         Row: {
           author_id: string
           body: string | null
+          comments: number
           created_at: string
           id: string
           published_at: string | null
@@ -571,6 +612,7 @@ export type Database = {
         Insert: {
           author_id: string
           body?: string | null
+          comments?: number
           created_at?: string
           id?: string
           published_at?: string | null
@@ -582,6 +624,7 @@ export type Database = {
         Update: {
           author_id?: string
           body?: string | null
+          comments?: number
           created_at?: string
           id?: string
           published_at?: string | null
@@ -1853,10 +1896,35 @@ export type Database = {
         }[]
       }
       feedback_question_results: { Args: { p_id: string }; Returns: Json }
+      get_feature_comments: {
+        Args: { p_after?: number; p_limit?: number; p_request_id: string }
+        Returns: {
+          author_name: string
+          body: string
+          created_at: string
+          id: number
+          mine: boolean
+        }[]
+      }
+      get_feature_request: {
+        Args: { p_id: string }
+        Returns: {
+          body: string | null
+          comments: number
+          id: string
+          mine: boolean
+          published_at: string | null
+          status: string
+          title: string
+          voted: boolean
+          votes: number
+        }[]
+      }
       get_feature_requests: {
         Args: { p_limit?: number; p_offset?: number; p_sort?: string; p_view?: string }
         Returns: {
           body: string | null
+          comments: number
           id: string
           mine: boolean
           published_at: string | null

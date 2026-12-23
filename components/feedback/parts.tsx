@@ -1,22 +1,36 @@
 "use client";
+import { Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
 import { ApiError } from "@/lib/api-client/fetcher";
 import type { FeatureStatus } from "@/shared/contracts/feedback";
 
-const TAG: Record<Exclude<FeatureStatus, "open">, string> = {
+const TAG = {
   pending: "bg-(--status-not-started-bg) text-(--status-not-started-ink)",
-  planned: "bg-sky text-sky-ink",
-  in_progress: "bg-accent-soft text-accent-ink",
-  done: "bg-(--status-final-bg) text-(--status-final-ink)",
-  declined: "bg-(--status-ignored-bg) text-(--status-ignored-ink)",
   hidden: "bg-(--status-ignored-bg) text-(--status-ignored-ink)",
 };
+type Unpublished = keyof typeof TAG;
+type Published = Exclude<FeatureStatus, Unpublished>;
+export const isUnpublished = (s: FeatureStatus): s is Unpublished => s in TAG;
 
-/** Nothing for a plain open request: a tag on every card says nothing. */
-export function StatusTag({ status }: { status: FeatureStatus }) {
+const DOT: Record<Published, string> = {
+  open: "bg-dot-open",
+  planned: "bg-dot-planned",
+  in_progress: "bg-dot-progress",
+  done: "bg-dot-done",
+  declined: "bg-dot-declined",
+};
+
+/** A published request's status as a color. Always say the status in text too: color alone isn't enough. */
+export function StatusDot({ status, className = "" }: { status: Published; className?: string }) {
   const t = useTranslations("feedback.status");
-  if (status === "open") return null;
+  return <span aria-hidden data-status={status} title={t(status)} className={`size-2.5 shrink-0 rounded-full ${DOT[status]} ${className}`} />;
+}
+
+/** Why only its writer sees a request. */
+export function StatusTag({ status }: { status: Unpublished }) {
+  const t = useTranslations("feedback.status");
   return <span className={`rounded-pill px-2 py-0.5 text-meta font-semibold whitespace-nowrap ${TAG[status]}`}>{t(status)}</span>;
 }
 
@@ -53,6 +67,62 @@ export function ConfirmButton({ label, confirm, note, danger = false, busy = fal
         </button>
       </div>
     </div>
+  );
+}
+
+/** A round bin button that asks in a popup before it deletes. Cancel comes first, so it gets the focus. */
+export function DeleteButton({ label, subject, confirm, note, busy, onConfirm }: { label: string; subject: string; confirm: string; note?: string; busy: boolean; onConfirm: () => void }) {
+  const t = useTranslations("feedback");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="dialog"
+        disabled={busy}
+        onClick={() => dialog.current?.showModal()}
+        className="grid size-9 shrink-0 place-items-center rounded-full border border-current bg-overdue-tint text-overdue-ink transition-opacity duration-(--dur-fast) hover:opacity-80 disabled:opacity-50"
+      >
+        <Trash2 aria-hidden className="size-4" />
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-text`}
+        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-card bg-surface p-0 text-body text-ink shadow-lg backdrop:bg-black/30"
+      >
+        <div className="grid gap-4 p-6">
+          <h2 id={`${id}-title`} className="font-display text-title font-black">
+            {label}
+          </h2>
+          <div id={`${id}-text`} className="grid gap-1">
+            <p dir="auto" className="text-start font-semibold break-words">
+              {subject}
+            </p>
+            {note && <p className="text-muted">{note}</p>}
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={() => dialog.current?.close()}>
+              {t("cancel")}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                dialog.current?.close();
+                onConfirm();
+              }}
+            >
+              {confirm}
+            </Button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }
 

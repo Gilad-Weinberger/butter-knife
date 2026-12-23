@@ -117,7 +117,7 @@ export function SuggestFeature() {
               </p>
             )}
           </div>
-          <p className="text-meta text-muted">{t("privacy")}</p>
+          <p className="text-meta whitespace-pre-line text-muted">{t("privacy")}</p>
           {create.isError && (
             <p role="alert" className="rounded-tile bg-overdue-tint p-3 text-meta text-overdue-ink">
               {errorText(create.error)}

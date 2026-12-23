@@ -38,6 +38,8 @@ test("a request, from suggestion to done", async ({ browser, baseURL }) => {
     expect((await get(j, API)).unpublished.map((x: Item) => x.id)).toContain(id);
     expect(await (await n.get(`${API}?sort=new`)).text()).not.toContain(id);
     expect((await n.put(`${API}/${id}/vote`)).status()).toBe(404);
+    expect((await n.get(`${API}/${id}`)).status()).toBe(404);
+    expect((await n.post(`${API}/${id}/comments`, { data: { body: "too early" } })).status()).toBe(404);
     expect((await n.get(ADMIN)).status()).toBe(404);
     expect((await n.patch(`${ADMIN}/${id}`, { data: { status: "open" } })).status()).toBe(404);
 
@@ -46,13 +48,38 @@ test("a request, from suggestion to done", async ({ browser, baseURL }) => {
     expect((await a.patch(`${ADMIN}/${id}`, { data: { status: "open" } })).status()).toBe(204);
     const seen = await inFeed(n, id);
     expect(seen).toBeTruthy();
-    expect(Object.keys(seen!).sort()).toEqual(["body", "id", "mine", "publishedAt", "status", "title", "voted", "votes"]);
+    expect(Object.keys(seen!).sort()).toEqual(["body", "comments", "id", "mine", "publishedAt", "status", "title", "voted", "votes"]);
 
     for (let i = 0; i < 2; i++) expect((await n.put(`${API}/${id}/vote`)).status()).toBe(204);
     expect(await inFeed(n, id)).toMatchObject({ votes: 1, voted: true });
     expect(await inFeed(j, id)).toMatchObject({ votes: 1, voted: false });
     expect((await n.delete(`${API}/${id}/vote`)).status()).toBe(204);
     expect(await inFeed(n, id)).toMatchObject({ votes: 0, voted: false });
+
+    const say = async (r: APIRequestContext, body: string): Promise<number> => {
+      const res = await r.post(`${API}/${id}/comments`, { data: { body } });
+      expect(res.status()).toBe(201);
+      return (await res.json()).data.id;
+    };
+    const first = await say(n, "[e2e] one\ntwo");
+    const second = await say(n, "[e2e] second");
+    const raw = await (await j.get(`${API}/${id}/comments`)).text();
+    const listed = JSON.parse(raw).data;
+    expect(listed.nextAfter).toBeNull();
+    expect(listed.items.map((c: { id: number; body: string; mine: boolean }) => [c.id, c.body, c.mine])).toEqual([[first, "[e2e] one\ntwo", false], [second, "[e2e] second", false]]);
+    expect(Object.keys(listed.items[0]).sort()).toEqual(["authorName", "body", "createdAt", "id", "mine"]);
+    const noaMe = await get(n, "/api/v1/me");
+    expect(listed.items[0].authorName).toBe(noaMe.displayName);
+    expect(raw).not.toContain(noaMe.id);
+    expect((await get(j, `${API}/${id}/comments?after=${first}`)).items).toHaveLength(1);
+    expect(await get(j, `${API}/${id}`)).toMatchObject({ comments: 2, mine: true });
+    expect(await inFeed(n, id)).toMatchObject({ comments: 2 });
+    expect((await j.delete(`/api/v1/feedback/comments/${first}`)).status()).toBe(404);
+    expect((await j.delete(`/api/v1/admin/feedback/comments/${first}`)).status()).toBe(404);
+    expect((await a.delete(`/api/v1/admin/feedback/comments/${first}`)).status()).toBe(204);
+    expect((await n.delete(`/api/v1/feedback/comments/${second}`)).status()).toBe(204);
+    expect(await get(j, `${API}/${id}`)).toMatchObject({ comments: 0 });
+    await say(n, "[e2e] goes with the request");
 
     expect((await a.patch(`${ADMIN}/${id}`, { data: { status: "planned" } })).status()).toBe(204);
     const page = await john.newPage();
@@ -72,6 +99,8 @@ test("a request, from suggestion to done", async ({ browser, baseURL }) => {
     expect((await n.delete(`${API}/${id}`)).status()).toBe(404);
   } finally {
     if (id) expect((await j.delete(`${API}/${id}`)).status()).toBe(204);
+    if (id) expect((await n.get(`${API}/${id}`)).status()).toBe(404);
+    if (id) expect((await get(n, `${API}/${id}/comments`)).items).toEqual([]);
     if (id) expect(await (await n.get(`${API}?view=done&sort=new`)).text()).not.toContain(id);
     await Promise.all([john, noa, admin].map((c) => c.close()));
   }

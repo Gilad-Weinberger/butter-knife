@@ -5,7 +5,10 @@ import {
   AdminQuestionSchema,
   AdminRequestSchema,
   AdminSummarySchema,
+  CommentsResponse,
+  CreatedCommentSchema,
   CreatedRequestSchema,
+  FeatureRequestSchema,
   FeedResponse,
   QuestionResultsSchema,
   QuestionSchema,
@@ -13,7 +16,11 @@ import {
   type AdminRequest,
   type AdminSummary,
   type Answer,
+  type Comment,
+  type CommentsData,
+  type CreatedComment,
   type CreateRequest,
+  type FeatureRequest,
   type FeatureStatus,
   type FeedData,
   type FeedSort,
@@ -25,7 +32,7 @@ import {
 } from "@/shared/contracts/feedback";
 import { NotificationsResponse, type MarkRead, type NotificationsData } from "@/shared/contracts/notifications";
 import { useGuest } from "@/lib/guest";
-import { api } from "./fetcher";
+import { api, ApiError } from "./fetcher";
 import { useMe } from "./queries";
 
 const FEEDBACK = "/api/v1/feedback";
@@ -34,6 +41,8 @@ const ADMIN = "/api/v1/admin/feedback";
 const fk = {
   notifications: ["notifications"] as const,
   requests: ["feedback", "requests"] as const,
+  request: (id: string) => ["feedback", "request", id] as const,
+  comments: (id: string) => ["feedback", "comments", id] as const,
   questions: ["feedback", "questions"] as const,
   admin: ["feedback-admin"] as const,
   adminSummary: ["feedback-admin", "summary"] as const,
@@ -83,13 +92,18 @@ export function useFeatureRequests(view: FeedView, sort: FeedSort) {
   });
 }
 
+export function useFeatureRequest(id: string) {
+  return useQuery({ queryKey: fk.request(id), queryFn: ({ signal }) => api<FeatureRequest>(`${FEEDBACK}/requests/${id}`, FeatureRequestSchema, { signal }) });
+}
+
+/** Changes a request wherever it is shown: in the lists and on its own page. */
+function patchRequest(qc: QueryClient, id: string, fn: (r: FeatureRequest) => FeatureRequest) {
+  qc.setQueriesData<Feed>({ queryKey: fk.requests }, (d) => d && { ...d, pages: d.pages.map((p) => ({ ...p, items: p.items.map((r) => (r.id === id ? fn(r) : r)) })) });
+  qc.setQueryData<FeatureRequest>(fk.request(id), (r) => r && fn(r));
+}
 const patchVote = (qc: QueryClient, id: string, voted: boolean) =>
-  qc.setQueriesData<Feed>({ queryKey: fk.requests }, (d) =>
-    d && {
-      ...d,
-      pages: d.pages.map((p) => ({ ...p, items: p.items.map((r) => (r.id === id && r.voted !== voted ? { ...r, voted, votes: r.votes + (voted ? 1 : -1) } : r)) })),
-    },
-  );
+  patchRequest(qc, id, (r) => (r.voted === voted ? r : { ...r, voted, votes: r.votes + (voted ? 1 : -1) }));
+const patchCount = (qc: QueryClient, id: string, by: 1 | -1) => patchRequest(qc, id, (r) => ({ ...r, comments: Math.max(0, r.comments + by) }));
 
 /** Shown at once and taken back on failure. No refetch: cards would jump under the pointer. */
 export function useVote() {
@@ -97,7 +111,7 @@ export function useVote() {
   return useMutation({
     mutationFn: ({ id, voted }: { id: string; voted: boolean }) => api<void>(`${FEEDBACK}/requests/${id}/vote`, null, { method: voted ? "PUT" : "DELETE" }),
     onMutate: async ({ id, voted }) => {
-      await qc.cancelQueries({ queryKey: fk.requests });
+      await Promise.all([qc.cancelQueries({ queryKey: fk.requests }), qc.cancelQueries({ queryKey: fk.request(id) })]);
       patchVote(qc, id, voted);
     },
     onError: (_e, { id, voted }) => patchVote(qc, id, !voted),
@@ -124,6 +138,60 @@ export function useDeleteRequest() {
       void qc.invalidateQueries({ queryKey: fk.requests });
       void qc.invalidateQueries({ queryKey: fk.notifications });
       void qc.invalidateQueries({ queryKey: fk.admin });
+    },
+  });
+}
+
+// --- comments ---------------------------------------------------------------------------
+
+type Comments = InfiniteData<CommentsData, number>;
+
+export function useComments(requestId: string) {
+  return useInfiniteQuery({
+    queryKey: fk.comments(requestId),
+    queryFn: ({ pageParam, signal }) => api<CommentsData>(`${FEEDBACK}/requests/${requestId}/comments?after=${pageParam}`, CommentsResponse, { signal }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.nextAfter,
+  });
+}
+
+/** Adds the new comment to what is loaded: a refetch would drop it when there are more pages to load. */
+export function useCreateComment(requestId: string) {
+  const qc = useQueryClient();
+  const name = useMe().data?.displayName ?? "";
+  const key = fk.comments(requestId);
+  return useMutation({
+    mutationFn: ({ body, key }: { body: string; key: string }) =>
+      api<CreatedComment>(`${FEEDBACK}/requests/${requestId}/comments`, CreatedCommentSchema, { method: "POST", body: { body }, idempotencyKey: key }),
+    onSuccess: async (created, { body }) => {
+      patchCount(qc, requestId, 1);
+      if (!qc.getQueryData<Comments>(key)) return void qc.invalidateQueries({ queryKey: key });
+      // A refetch that started before the comment would take it away again.
+      await qc.cancelQueries({ queryKey: key });
+      const mine: Comment = { ...created, body, authorName: name, mine: true };
+      qc.setQueryData<Comments>(key, (d) => d && { ...d, pages: d.pages.map((p, i) => (i === d.pages.length - 1 ? { ...p, items: [...p.items, mine] } : p)) });
+    },
+    onError: (e) => {
+      // The request was deleted or hidden meanwhile: let the page say so.
+      if (e instanceof ApiError && e.status === 404) void qc.invalidateQueries({ queryKey: fk.request(requestId) });
+    },
+  });
+}
+
+/** My own comment or, for an admin, anyone's. */
+export function useDeleteComment(requestId: string) {
+  const qc = useQueryClient();
+  const key = fk.comments(requestId);
+  return useMutation({
+    mutationFn: (c: Comment) => api<void>(`${c.mine ? FEEDBACK : ADMIN}/comments/${c.id}`, null, { method: "DELETE" }),
+    onSuccess: async (_d, c) => {
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData<Comments>(key, (d) => d && { ...d, pages: d.pages.map((p) => ({ ...p, items: p.items.filter((x) => x.id !== c.id) })) });
+      patchCount(qc, requestId, -1);
+    },
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: key });
+      void qc.invalidateQueries({ queryKey: fk.request(requestId) });
     },
   });
 }

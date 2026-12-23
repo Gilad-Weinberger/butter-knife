@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AnswerBody, CreateRequestBody, QuestionBody, type QuestionOption } from "@/shared/contracts/feedback";
+import { AnswerBody, COMMENT_MAX, CommentsQuery, CreateCommentBody, CreateRequestBody, QuestionBody, type QuestionOption } from "@/shared/contracts/feedback";
 import { formatAgo } from "@/lib/format";
 import { checkAnswer, isVotable, localized, resultRows } from "@/shared/domain/feedback";
 
@@ -67,6 +67,18 @@ describe("contracts", () => {
     for (const title of ["  ab ", "x".repeat(121), "a\nbc", "ab\u0000c"]) expect(CreateRequestBody.safeParse({ title }).success, JSON.stringify(title)).toBe(false);
     expect(CreateRequestBody.safeParse({ title: "abc", status: "open" }).success).toBe(false);
     expect(CreateRequestBody.safeParse({ title: "abc", body: "x".repeat(2001) }).success).toBe(false);
+  });
+  it("checks a comment", () => {
+    const ok = (o: object) => CreateCommentBody.safeParse(o).success;
+    expect(CreateCommentBody.parse({ body: "  one\ntwo " })).toEqual({ body: "one\ntwo" });
+    expect(ok({ body: "x".repeat(COMMENT_MAX) })).toBe(true);
+    for (const body of ["", " \n ", "x".repeat(COMMENT_MAX + 1), "a\u0000b"]) expect(ok({ body }), JSON.stringify(body.slice(0, 9))).toBe(false);
+    expect(ok({ body: "hi", author_id: "someone" })).toBe(false);
+  });
+  it("starts from the first comment, or after one", () => {
+    expect(CommentsQuery.parse({})).toEqual({ after: 0 });
+    expect(CommentsQuery.parse({ after: "12" })).toEqual({ after: 12 });
+    for (const after of ["-1", "1.5", "x", "9007199254740993"]) expect(CommentsQuery.safeParse({ after }).success, after).toBe(false);
   });
   it("takes exactly one kind of answer", () => {
     expect(AnswerBody.safeParse({ optionIds: ["o1", "o1"] }).success).toBe(false);

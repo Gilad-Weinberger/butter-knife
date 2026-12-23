@@ -2058,7 +2058,11 @@ Returns 204.
 |---|---|---|
 | GET | `/api/v1/feedback/requests` | Published feature requests, and my unpublished ones on the first page |
 | POST | `/api/v1/feedback/requests` | Suggest a feature |
-| DELETE | `/api/v1/feedback/requests/{id}` | Delete my request and its votes |
+| DELETE | `/api/v1/feedback/requests/{id}` | Delete my request with its votes and comments |
+| GET | `/api/v1/feedback/requests/{id}` | One published request |
+| GET | `/api/v1/feedback/requests/{id}/comments` | Comments, oldest first, with their writers' names |
+| POST | `/api/v1/feedback/requests/{id}/comments` | Comment, shown at once with my name |
+| DELETE | `/api/v1/feedback/comments/{id}` | Delete my comment |
 | PUT | `/api/v1/feedback/requests/{id}/vote` | Vote |
 | DELETE | `/api/v1/feedback/requests/{id}/vote` | Take my vote back |
 | GET | `/api/v1/feedback/questions` | Open questions I haven't answered or skipped |
@@ -2150,6 +2154,11 @@ Response `data`:
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "comments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "publishedAt": {
             "type": [
               "string",
@@ -2169,6 +2178,7 @@ Response `data`:
           "body",
           "status",
           "votes",
+          "comments",
           "publishedAt",
           "mine",
           "voted"
@@ -2223,6 +2233,11 @@ Response `data`:
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "comments": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "publishedAt": {
             "type": [
               "string",
@@ -2242,6 +2257,7 @@ Response `data`:
           "body",
           "status",
           "votes",
+          "comments",
           "publishedAt",
           "mine",
           "voted"
@@ -2310,7 +2326,221 @@ Response `data`:
 
 ### DELETE `/api/v1/feedback/requests/{id}`
 
-Delete my request and its votes.
+Delete my request with its votes and comments.
+
+Returns 204.
+
+### GET `/api/v1/feedback/requests/{id}`
+
+One published request.
+
+Never says who wrote it. 404 unless it is published.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "body": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "open",
+        "planned",
+        "in_progress",
+        "done",
+        "declined",
+        "hidden"
+      ]
+    },
+    "votes": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "comments": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "publishedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mine": {
+      "type": "boolean"
+    },
+    "voted": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "body",
+    "status",
+    "votes",
+    "comments",
+    "publishedAt",
+    "mine",
+    "voted"
+  ]
+}
+```
+
+### GET `/api/v1/feedback/requests/{id}/comments`
+
+Comments, oldest first, with their writers' names.
+
+Send `nextAfter` as `after` for the next page. Empty when the request isn't published.
+
+Query:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "after": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  }
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "authorName",
+          "body",
+          "createdAt",
+          "mine"
+        ]
+      }
+    },
+    "nextAfter": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "items",
+    "nextAfter"
+  ]
+}
+```
+
+### POST `/api/v1/feedback/requests/{id}/comments`
+
+Comment, shown at once with my name.
+
+Idempotency-Key supported. 404 unless the request is published. At most 10 in 10 minutes and 50 a day.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "^(?:[\\n\\r\\t]|\\P{Cc})*$"
+    }
+  },
+  "required": [
+    "body"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "createdAt": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "createdAt"
+  ]
+}
+```
+
+### DELETE `/api/v1/feedback/comments/{id}`
+
+Delete my comment.
 
 Returns 204.
 
@@ -2703,6 +2933,7 @@ Body:
 | GET | `/api/v1/admin/feedback/summary` | How many requests wait for approval |
 | GET | `/api/v1/admin/feedback/requests` | Requests with a status, with their authors |
 | PATCH | `/api/v1/admin/feedback/requests/{id}` | Set a request's status |
+| DELETE | `/api/v1/admin/feedback/comments/{id}` | Delete anyone's comment |
 | GET | `/api/v1/admin/feedback/questions` | All questions |
 | POST | `/api/v1/admin/feedback/questions` | Create a draft question |
 | PATCH | `/api/v1/admin/feedback/questions/{id}` | Rewrite a draft |
@@ -2855,6 +3086,12 @@ Body:
   "additionalProperties": false
 }
 ```
+
+### DELETE `/api/v1/admin/feedback/comments/{id}`
+
+Delete anyone's comment.
+
+Returns 204.
 
 ### GET `/api/v1/admin/feedback/questions`
 
