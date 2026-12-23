@@ -4,6 +4,7 @@ import { avoidCollision } from "@/shared/domain/course-color";
 import { adminDb } from "../db/admin";
 import type { Database, Json } from "../db/database.types";
 import { isDev } from "../env";
+import { trackSystem } from "../observability/analytics";
 import { logger } from "../observability/logger";
 import { getConfig } from "../services/config.service";
 import { parseCheeseForkEvents, parseGenericEvents, type CalendarEventItem } from "./cheesefork";
@@ -213,6 +214,7 @@ async function markFailure(feed: FeedRow, errorClass: FetchErrorClass, opts: { s
       lease_until: null,
     })
     .eq("id", feed.id);
+  if (status !== "ok" && feed.status === "ok") trackSystem("feed_broken", { kind: feed.kind, reason: errorClass });
 }
 
 async function markOk(feed: FeedRow, patch: Partial<FeedRow>, intervalMin: number): Promise<void> {
@@ -231,6 +233,7 @@ async function markOk(feed: FeedRow, patch: Partial<FeedRow>, intervalMin: numbe
       lease_until: null,
     })
     .eq("id", feed.id);
+  if (feed.status !== "ok") trackSystem("feed_recovered", { kind: feed.kind });
 }
 
 /** Polls one feed end to end. Never throws: failures are recorded on the feed. */

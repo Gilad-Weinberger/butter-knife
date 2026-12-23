@@ -179,7 +179,7 @@ async function ownFeed(userId: string, feedId: string): Promise<FeedRow> {
 }
 
 /** Deletes a feed; the Vault secret goes with it (trigger), and its calendar layer cascades. */
-export async function deleteFeed(userId: string, feedId: string): Promise<void> {
+export async function deleteFeed(userId: string, feedId: string): Promise<FeedRow["kind"]> {
   const feed = await ownFeed(userId, feedId);
   const { error } = await adminDb().from("feeds").delete().eq("id", feedId).eq("user_id", userId);
   if (error) throw fromDbError(error, "Feed");
@@ -189,6 +189,7 @@ export async function deleteFeed(userId: string, feedId: string): Promise<void> 
       .from("audit_log")
       .insert({ actor_id: userId, action: "moodle_status.disconnect", target_type: "feed", target_id: feedId, meta: { mask: feed.display_mask } });
   }
+  return feed.kind;
 }
 
 export async function refreshFeed(userId: string, feedId: string): Promise<Feed> {

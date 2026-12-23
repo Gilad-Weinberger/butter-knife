@@ -714,7 +714,9 @@
     "faculty": "Faculty",
     "facultyNone": "Choose a faculty",
     "privacyPolicy": "Privacy Policy",
-    "termsOfService": "Terms of Service"
+    "termsOfService": "Terms of Service",
+    "analytics": "Usage statistics",
+    "analyticsHint": "Lets us count which features are used, under a code instead of your name. Never what you write, your courses or your assignments."
   },
   "plugins": {
     "title": "Plugins",
@@ -1107,5 +1109,12 @@
       "declined": "Your request <title></title> was declined",
       "hidden": "Your request <title></title> wasn't published"
     }
+  },
+  "analyticsNotice": {
+    "label": "Privacy update",
+    "body": "We count which features are used, under a code instead of your name. You can turn it off at any time.",
+    "policy": "Privacy policy",
+    "settings": "Settings",
+    "close": "Got it"
   }
 }

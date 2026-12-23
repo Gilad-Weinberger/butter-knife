@@ -5,6 +5,7 @@ import { redirectKind } from "@/shared/domain/oauth-clients";
 import type { Session } from "../auth/session";
 import { env } from "../env";
 import { AppError, notFound } from "../http/errors";
+import { track } from "../observability/analytics";
 import { logger } from "../observability/logger";
 
 /**
@@ -77,6 +78,7 @@ export async function decideAuthorization(session: Session, id: string, approve:
   if (status >= 400) throw notFound("Request");
   const { redirect_url: redirectUrl } = parse(Redirect, json);
   allowed(redirectUrl);
+  if (approve) track(session, "claude_connected", {});
   return { redirectUrl };
 }
 

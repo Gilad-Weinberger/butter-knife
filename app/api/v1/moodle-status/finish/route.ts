@@ -1,6 +1,7 @@
 import { MoodleStatusFinishBody } from "@/shared/contracts/moodle-status";
 import { route } from "@/server/http/route";
 import { reply } from "@/server/http/respond";
+import { track } from "@/server/observability/analytics";
 import { finishMoodleStatus } from "@/server/services/moodle-status.service";
 
 /**
@@ -9,6 +10,10 @@ import { finishMoodleStatus } from "@/server/services/moodle-status.service";
  */
 export const POST = route(
   { body: MoodleStatusFinishBody, rateLimit: { name: "moodle_status.finish", max: 10, windowSeconds: 600 } },
-  async ({ request, session, body, setCookie }) =>
-    reply(await finishMoodleStatus(session, body.pasted, request.headers.get("cookie"), setCookie), { status: 201 }),
+  async ({ request, session, body, setCookie }) => {
+    const done = await finishMoodleStatus(session, body.pasted, request.headers.get("cookie"), setCookie);
+    track(session, "feed_connected", { kind: "moodle_ws", first_sync: done.feed.status });
+    if (done.calendarCreated) track(session, "feed_connected", { kind: "moodle", first_sync: "ok" });
+    return reply(done, { status: 201 });
+  },
 );

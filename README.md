@@ -163,6 +163,8 @@ How it works: [docs/adr/0004-companion-extension.md](docs/adr/0004-companion-ext
 
 Students can connect Claude to their account from Settings → Plugins → Claude. Setup, tools and limits: [docs/mcp.md](docs/mcp.md).
 
+What we count about usage, and how to turn it on: [docs/analytics.md](docs/analytics.md).
+
 ## Commands
 
 | Command | What it does |

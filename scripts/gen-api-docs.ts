@@ -5,6 +5,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { z } from "zod";
+import * as analytics from "../shared/contracts/analytics";
 import * as courses from "../shared/contracts/courses";
 import * as feedback from "../shared/contracts/feedback";
 import * as feeds from "../shared/contracts/feeds";
@@ -42,6 +43,9 @@ const ROUTES: Record<string, Route[]> = {
     { method: "DELETE", path: "/api/v1/me", summary: "Delete my account now", body: me.DeleteMeBody, notes: "Hard delete (cascades); clears the session cookies. Returns 204." },
     { method: "GET", path: "/api/v1/me/export", summary: "Download my data", response: "application/zip: JSON files + calendar.ics + README" },
     { method: "GET", path: "/api/v1/semesters", summary: "Semesters with the current one marked", response: semesters.SemestersResponse },
+  ],
+  "Usage statistics": [
+    { method: "POST", path: "/api/v1/events", summary: "Count a page view or an opened side panel, by name only", body: analytics.AnalyticsEventBody, notes: "Does nothing for a student who turned usage statistics off. Returns 204. See docs/analytics.md." },
   ],
   Feeds: [
     { method: "GET", path: "/api/v1/feeds", summary: "My connected calendars (masked)", response: z.array(feeds.FeedSchema) },

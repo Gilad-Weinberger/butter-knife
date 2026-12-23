@@ -21,6 +21,7 @@ import { applyCoupling, IGNORED, statusForProgress, type Status } from "@/shared
 import type { Session } from "../auth/session";
 import type { Database, Json } from "../db/database.types";
 import { AppError, fromDbError, notFound } from "../http/errors";
+import { track } from "../observability/analytics";
 import { logger } from "../observability/logger";
 import { PrefsSchema } from "@/shared/contracts/me";
 import { effectiveMuted } from "@/shared/domain/source-choice";
@@ -579,6 +580,7 @@ export async function patchState(session: Session, ref: Ref, patch: PatchState, 
   }
   const result = applyCoupling(base, { status: patch.status, progress: patch.progress });
   const row = await writeState(session, ref, current, manualState(result, current, synced));
+  trackState(session, base, { status: row.status, progress: row.progress });
   return {
     status: row.status as Status,
     progress: row.progress,
@@ -587,6 +589,13 @@ export async function patchState(session: Session, ref: Ref, patch: PatchState, 
     suggestions: result.suggestions,
     estimateHours,
   };
+}
+
+/** Counts a change the student (or Claude) made: statuses by name, progress in steps of 25. */
+function trackState(session: Session, from: { status: string; progress: number }, to: { status: string; progress: number }): void {
+  if (from.status !== to.status) track(session, "status_changed", { from: from.status, to: to.status });
+  const bucket = (n: number) => Math.floor(n / 25) * 25;
+  if (bucket(from.progress) !== bucket(to.progress)) track(session, "progress_changed", { bucket_from: bucket(from.progress), bucket_to: bucket(to.progress) });
 }
 
 /**
@@ -608,6 +617,7 @@ async function patchGroupState(session: Session, ref: Ref, group: GradescopeRow[
     const row = states.get(r.assignmentId) ?? null;
     return { id: r.assignmentId, submitted: r.submitted, row, status: (row?.status ?? "not_started") as Status, progress: row?.progress ?? 0 };
   });
+  const before = groupState(members);
   const versionOf = () => members.reduce((n, m) => n + (m.row?.version ?? 0), 0);
   if (ifMatch !== null && ifMatch !== versionOf()) throw new AppError("version_conflict");
   const estimateHours = patch.estimateHours !== undefined ? await setEstimate(session, ref, patch.estimateHours) : await getEstimate(session, ref);
@@ -629,6 +639,7 @@ async function patchGroupState(session: Session, ref: Ref, group: GradescopeRow[
     );
   }
   const joined = groupState(members);
+  trackState(session, before, joined);
   return { ...joined, version: versionOf(), coupled: patch.status !== undefined && joined.status !== patch.status ? ["status"] : [], suggestions: [], estimateHours };
 }
 
@@ -706,6 +717,7 @@ export async function createTask(session: Session, body: z.infer<typeof CreateTa
     .select("*")
     .single();
   if (error) throw fromDbError(error, "Task");
+  track(session, "task_created", { has_due: data.due_at !== null, has_course: data.course_id !== null });
   return taskItem(data, await courseById(session, data.course_id), undefined, 0, Date.now());
 }
 

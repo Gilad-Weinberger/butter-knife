@@ -44,6 +44,7 @@ Handlers query Supabase with `session.db`, a client that carries the user's toke
 - New users (no `profiles.onboarded_at`) are sent to `/app/onboarding/language`.
 
 - Connected apps (Claude): `/api/mcp` takes an OAuth app token in the `Authorization` header instead of cookies (`route({ bearer: true })`). App tokens carry `client_id` and are refused everywhere else. See `docs/mcp.md` and ADR-0005.
+- Usage counts: `server/observability/analytics.ts` sends them to PostHog after the response. The browser never contacts PostHog. See `docs/analytics.md` and ADR-0006.
 
 Supabase tokens never reach JavaScript; there is no `NEXT_PUBLIC_SUPABASE_*`.
 

@@ -18,6 +18,7 @@ import {
 import { checkAnswer } from "@/shared/domain/feedback";
 import type { Session } from "../auth/session";
 import { AppError, fromDbError, notFound } from "../http/errors";
+import { track } from "../observability/analytics";
 import { logger } from "../observability/logger";
 
 /** Feature requests, votes, comments and answers, as the student (RLS applies). Admin side: admin-feedback.service.ts. */
@@ -82,6 +83,7 @@ export async function createRequest(session: Session, body: z.output<typeof Crea
     .select("id")
     .single();
   if (error) throw fromDbError(error, "Request");
+  track(session, "feature_requested", {});
   return data;
 }
 
@@ -97,6 +99,7 @@ export async function vote(session: Session, requestId: string): Promise<void> {
     .from("feature_votes")
     .upsert({ request_id: requestId, user_id: session.userId }, { onConflict: "request_id,user_id", ignoreDuplicates: true });
   if (error) throw fromDbError(error, "Request");
+  track(session, "feature_voted", {});
 }
 
 export async function unvote(session: Session, requestId: string): Promise<void> {
@@ -121,6 +124,7 @@ export async function createComment(session: Session, requestId: string, body: s
     .select("id, created_at")
     .single();
   if (error) throw fromDbError(error, "Request");
+  track(session, "feature_commented", {});
   return { id: data.id, createdAt: data.created_at };
 }
 
@@ -167,6 +171,7 @@ export async function answerQuestion(session: Session, id: string, answer: Answe
     skipped: "skip" in answer,
   });
   if (saved.error) throw fromDbError(saved.error, "Answer");
+  track(session, "question_answered", { skipped: "skip" in answer });
 
   // The answer is in: a notification that stays unread is not worth failing for.
   const read = await session.db
