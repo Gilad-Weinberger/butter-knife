@@ -27,7 +27,7 @@ function toIcs(entries: Array<{ uid: string; title: string; start: string; end: 
 export async function exportAccount(session: Session): Promise<Uint8Array> {
   const db = session.db;
   const uid = session.userId;
-  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope] = await Promise.all([
+  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, answers, notifications] = await Promise.all([
     db.from("profiles").select("*").eq("id", uid).maybeSingle(),
     db.from("enrollments").select("source, hidden, color_override, created_at, courses(semester, number, name_he, name_en)").eq("user_id", uid),
     db.from("feeds").select("kind, semester, display_mask, host, status, created_at, last_ok_at").eq("user_id", uid),
@@ -38,8 +38,12 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     db.from("user_assignment_overrides").select("assignment_id, due_at, origin").eq("user_id", uid),
     db.from("calendar_events").select("kind, title, location, starts_at, ends_at, all_day").eq("user_id", uid),
     db.from("gradescope_items").select("assignment_id, base_id, origin, submitted, seen_at, assignments!gradescope_items_assignment_id_fkey(title, due_at)").eq("user_id", uid),
+    db.from("feature_requests").select("title, body, status, votes, created_at, published_at").eq("author_id", uid),
+    db.from("feature_votes").select("request_id, created_at").eq("user_id", uid),
+    db.from("feedback_answers").select("question_id, option_ids, body, skipped, created_at").eq("user_id", uid),
+    db.from("notifications").select("kind, payload, created_at, read_at").eq("user_id", uid),
   ]);
-  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope]) {
+  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, answers, notifications]) {
     if (r.error) throw fromDbError(r.error);
   }
 
@@ -73,6 +77,10 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     "deadline-overrides.json": json(overrides.data),
     "calendar-events.json": json(events.data),
     "gradescope.json": json(gradescope.data),
+    "feature-requests.json": json(requests.data),
+    "feature-votes.json": json(votes.data),
+    "feedback-answers.json": json(answers.data),
+    "notifications.json": json(notifications.data),
     "calendar.ics": strToU8(ics),
   });
 }
