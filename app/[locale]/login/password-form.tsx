@@ -87,7 +87,7 @@ export function PasswordForm() {
             dir="ltr"
             className={field}
           />
-          {mode === "signup" && <span className="mt-1 block text-meta font-normal text-subtle">{t("passwordHint")}</span>}
+          {mode === "signup" && <span className="mt-1 block text-meta font-normal text-muted">{t("passwordHint")}</span>}
         </label>
         {error && (
           <p role="alert" className="rounded-input bg-overdue-tint px-4 py-3 text-body text-overdue-ink">

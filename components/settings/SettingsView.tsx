@@ -12,7 +12,7 @@ import { useActiveSemester, useEnrollments, useMe, usePatchMe, usePutEnrollments
 import { announce, toastError } from "@/lib/stores/toast";
 import { applyTheme } from "@/lib/theme";
 import { FACULTIES, type Faculty } from "@/shared/domain/faculty";
-import { SETTINGS_SECTIONS, parseSettingsHash, type SettingsSection } from "@/shared/domain/plugins";
+import { SETTINGS_SECTIONS, parsePluginTab, parseSettingsHash, type SettingsSection } from "@/shared/domain/plugins";
 
 const SECTION_ICONS: Record<SettingsSection, LucideIcon> = { account: UserRound, plugins: Blocks, courses: BookOpen, privacy: Shield };
 
@@ -26,7 +26,8 @@ const readHash = () => window.location.hash.slice(1);
 export function SettingsView() {
   const t = useTranslations("settings");
   // The section is in the URL hash, so /app/settings#plugins/moodle deep-links.
-  const { section: active, plugin } = parseSettingsHash(useSyncExternalStore(subscribeHash, readHash, () => ""));
+  const hash = useSyncExternalStore(subscribeHash, readHash, () => "");
+  const { section: active, plugin } = parseSettingsHash(hash);
   return (
     <div className="w-full self-start pb-24 sm:pb-10 sm:ps-20">
       <div className="mx-auto grid w-full max-w-2xl gap-4">
@@ -35,7 +36,7 @@ export function SettingsView() {
         </Link>
         <h1 className="font-display text-display font-black">{t("title")}</h1>
         {active === "account" && <Account />}
-        {active === "plugins" && <PluginsSection plugin={plugin} />}
+        {active === "plugins" && <PluginsSection plugin={plugin} tab={parsePluginTab(hash)} />}
         {active === "courses" && <Courses />}
         {active === "privacy" && <Privacy />}
       </div>
@@ -218,6 +219,14 @@ function Privacy() {
       <a href="/api/v1/me/export" className="mt-3 inline-flex items-center gap-2 rounded-pill bg-paper px-4 py-2 text-meta font-semibold" download>
         <Download className="size-4" aria-hidden /> {t("export")}
       </a>
+      <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted">
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+          {t("privacyPolicy")}
+        </Link>
+        <Link href="/terms" className="underline underline-offset-2 hover:text-ink">
+          {t("termsOfService")}
+        </Link>
+      </p>
       <hr className="my-6 border-line" />
       <h3 className="font-semibold text-overdue-ink">{t("deleteTitle")}</h3>
       <p className="mt-1 text-body text-muted">{t("deleteBody")}</p>

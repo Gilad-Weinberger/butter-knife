@@ -103,7 +103,12 @@ export function ConsentCard() {
           {t("allow")}
         </Button>
       </div>
-      <p className="mt-4 text-meta text-muted">{t("later")}</p>
+      <p className="mt-4 text-meta text-muted">
+        {t("later")}{" "}
+        <a href="/privacy#ai" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">
+          {t("policy")}
+        </a>
+      </p>
     </>
   );
 }

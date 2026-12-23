@@ -17,7 +17,9 @@ export function proxy(request: NextRequest) {
   if (isLocale(first)) {
     const url = request.nextUrl.clone();
     url.pathname = pathname.slice(first.length + 1) || "/";
-    const res = NextResponse.redirect(url, 308);
+    // Temporary and not stored: a remembered redirect would skip setting the cookie next time.
+    const res = NextResponse.redirect(url, 307);
+    res.headers.set("cache-control", "no-store");
     res.cookies.set(LOCALE_COOKIE, first, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365, httpOnly: true });
     return res;
   }

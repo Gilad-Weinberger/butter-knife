@@ -43,9 +43,9 @@ export default defineConfig({
       name: "Cheesefork++",
       description: "Connects CheeseFork, Moodle, WeBWorK, grades.cs and Gradescope to Cheesefork++ for you, so you never copy a link by hand.",
       ...(store ? {} : { key: MANIFEST_KEY }),
-      permissions: ["webRequest", "storage", "alarms"],
-      // Moodle/WebWork for the walk, the student's own Gradescope pages, and the app itself for the background WebWork sync.
-      host_permissions: [...new Set([...moodleHosts, toMatchPattern(GRADESCOPE_ORIGIN), ...origins.map(toMatchPattern)])],
+      permissions: ["webRequest", "storage"],
+      // Moodle/WebWork for the walk and the student's own Gradescope pages. The app itself only needs externally_connectable.
+      host_permissions: [...new Set([...moodleHosts, toMatchPattern(GRADESCOPE_ORIGIN)])],
       externally_connectable: { matches: [...new Set(origins.map(toMatchPattern))] },
     };
   },

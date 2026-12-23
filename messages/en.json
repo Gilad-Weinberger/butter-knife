@@ -47,7 +47,8 @@
     "passwordHint": "At least 8 characters",
     "submitSignin": "Sign in",
     "submitSignup": "Create account",
-    "pending": "One moment…"
+    "pending": "One moment…",
+    "agree": "By continuing, you agree to the <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>."
   },
   "shell": {
     "today": "Today",
@@ -337,16 +338,11 @@
       "sub": "Homework deadlines from grades.cs, for Computer Science courses.",
       "s1": "Sign in to grades.cs.",
       "open": "Open grades.cs",
-      "uid": "grades.cs user ID",
-      "password": "grades.cs calendar password",
-      "passwordHint": "The calendar password from grades.cs, not your Technion password.",
       "link": "grades.cs calendar link",
       "linkHint": "A grades.cs calendar link looks like https://grades.cs.technion.ac.il/cal/…",
-      "useLink": "Paste the calendar link instead",
-      "useFields": "No link? Type your user ID and calendar password instead",
       "privacy": "We keep the calendar link encrypted and show only a masked version. You can disconnect it anytime in Settings.",
       "errors": {
-        "auth": "grades.cs didn't accept this. Check the link (or the user ID and calendar password), or renew the password on grades.cs.",
+        "auth": "grades.cs didn't accept this link. Copy it again, or renew it on grades.cs.",
         "timeout": "That took too long. Try again.",
         "closed": "The grades.cs tab was closed before we found the link. Try again, and open Settings → Auto-update in that tab.",
         "extension": "Something went wrong in the extension. Copy the link by hand below.",
@@ -440,6 +436,7 @@
     "personal": "Personal tasks",
     "loadError": "Couldn't load your assignments.",
     "retry": "Try again",
+    "continueOnboarding": "Continue onboarding",
     "setupTitle": "Finish setup",
     "setup": {
       "moodle": "Connect Moodle",
@@ -715,7 +712,9 @@
     "deleteFailed": "Couldn't delete the account.",
     "plugins": "Plugins",
     "faculty": "Faculty",
-    "facultyNone": "Choose a faculty"
+    "facultyNone": "Choose a faculty",
+    "privacyPolicy": "Privacy Policy",
+    "termsOfService": "Terms of Service"
   },
   "plugins": {
     "title": "Plugins",
@@ -730,7 +729,7 @@
     "disconnectFailed": "Couldn't disconnect. Try again.",
     "loadError": "Couldn't load your plugins.",
     "retry": "Try again",
-    "back": "All plugins",
+    "back": "All connections",
     "connection": "Connection",
     "does": "What it does",
     "data": "Your data",
@@ -861,99 +860,34 @@
       "cannot": "Never deletes anything, and can't change your account, courses or connections.",
       "limits": "Up to 300 actions a day, 60 of them changes.",
       "data": "Claude sees your data only after you connect it. What it reads is sent to Anthropic and handled under its terms. Claude gets no password and none of your saved links."
+    },
+    "tabs": {
+      "label": "Connection type",
+      "sites": "Course sites",
+      "mcp": "MCP"
+    },
+    "mcp": {
+      "sub": "Connect AI tools to Cheesefork++, so they can read your calendar and help you plan.",
+      "tag": "MCP connection",
+      "privacy": "What happens to your data"
     }
   },
   "legal": {
     "updated": "Last updated: {date}",
+    "language": "Language",
+    "contents": "On this page",
+    "short": "In short",
     "privacy": {
-      "title": "Privacy",
-      "updated": "December 2026",
-      "intro": "Cheesefork++ collects only what it needs to put your deadlines and classes in one calendar. This page says what that is, where it lives and how to take it with you or delete it.",
-      "sections": [
-        {
-          "h": "What we store",
-          "p": "Your account: email, display name and, if you sign in with Google, your profile picture.\nYour preferences: language, theme, semester, faculty and the tools you chose to connect.\nThe calendar export links you connect (Moodle, CheeseFork). They are stored encrypted in a secrets vault and only ever shown masked.\nWhat those links contain: assignments, deadlines, lessons and exams of your courses.\nWhat you add: status, progress, estimates, notes, planned work blocks and personal tasks."
-        },
-        {
-          "h": "What we never store",
-          "p": "Your Technion password. Cheesefork++ never asks for it. With the export link alone it only reads your calendar."
-        },
-        {
-          "h": "Submitted tracking (optional)",
-          "p": "If you turn on \"Deadlines + what I've submitted\", you sign in to Moodle yourself and paste back one line. From it we keep only Moodle's access key, the same kind the Moodle phone app uses. It is stored encrypted in the secrets vault, never shown in full, never logged, and used only to read your assignments and whether you submitted them.\nNot stored: your password, the rest of what you pasted (including Moodle's session cookies), Moodle's second \"private\" key, and Moodle's answers (your name, email and event lists). These are used in memory and dropped. What we keep is the result: which assignments are marked Submitted.\nThe one-time sign-in code lives in a short, signed cookie for 10 minutes and is erased after one use. Connecting and disconnecting are recorded in an audit log without the key.\nSettings → Plugins → Moodle → Disconnect deletes our copy right away. Moodle doesn't let students revoke the key themselves, and changing your Technion password doesn't end it; it expires on Moodle's own schedule."
-        },
-        {
-          "h": "Claude (optional)",
-          "p": "If you connect Claude in Settings → Plugins, it can read your courses, assignments, calendar, progress and notes, and add or edit tasks, work blocks, progress and notes. It can't delete anything, and it never gets your password or your saved links.\nWhat Claude reads is sent to Anthropic, the company behind Claude, and handled under its own terms. We log which action ran and when, not what was in it.\nDisconnecting in Settings → Plugins → Claude ends its access right away. It doesn't delete what Claude already read."
-        },
-        {
-          "h": "Who can see what",
-          "p": "Your notes, plans, progress and tasks are visible only to you. Deadlines of a course are shared between the students of that course, because they come from the course itself. A classmate count such as \"12 of 40 have started\" appears only when at least 5 students are counted, and never names anyone."
-        },
-        {
-          "h": "Cookies",
-          "p": "Only what the site needs: a session cookie that keeps you signed in (not readable by page scripts) and one that remembers your language. No advertising or third-party tracking cookies."
-        },
-        {
-          "h": "Where data lives",
-          "p": "In a managed Postgres database (Supabase) with row-level security, behind our own server: your browser never talks to the database directly."
-        },
-        {
-          "h": "Export and deletion",
-          "p": "Settings → Privacy → Download my data gives you a ZIP with everything above, plus a calendar file. Settings → Privacy → Delete account deletes your account, links, notes and plans right away. It can't be undone."
-        }
-      ]
+      "title": "Privacy Policy"
     },
     "terms": {
-      "title": "Terms",
-      "updated": "December 2026",
-      "intro": "Cheesefork++ is an independent student project. By using it you agree to the following.",
-      "sections": [
-        {
-          "h": "Not official",
-          "p": "Cheesefork++ is not affiliated with or endorsed by the Technion. The official source for every deadline and exam is your course's Moodle page and the Technion's systems. If they disagree with Cheesefork++, they are right."
-        },
-        {
-          "h": "Your responsibility",
-          "p": "Deadlines are copied from feeds and can be late, missing or wrong (for example when a link stops working). You remain responsible for submitting on time."
-        },
-        {
-          "h": "Fair use",
-          "p": "Connect only your own export links. Don't try to access other people's data, overload the service or get around its limits."
-        },
-        {
-          "h": "The service",
-          "p": "Cheesefork++ is provided as is, without warranties. Features may change or stop. We may suspend accounts that abuse the service."
-        },
-        {
-          "h": "Your content",
-          "p": "Your notes and tasks remain yours. You can export or delete them at any time from Settings."
-        }
-      ]
+      "title": "Terms of Service"
     },
     "integrity": {
-      "title": "Academic integrity",
-      "updated": "December 2026",
-      "intro": "Cheesefork++ helps you plan your work, not do it.",
-      "sections": [
-        {
-          "h": "Planning, not solutions",
-          "p": "The app shows deadlines, helps you estimate and schedule time, and keeps your private notes. It does not solve, share or collect homework solutions."
-        },
-        {
-          "h": "Your notes are private",
-          "p": "Notes are visible only to you. Don't paste in material your course doesn't allow you to keep or share."
-        },
-        {
-          "h": "Future shared features",
-          "p": "Planned features such as course tips or study partners will follow each course's collaboration rules: no answers, no solution sharing, and a way to report misuse."
-        },
-        {
-          "h": "When in doubt",
-          "p": "Your course staff's rules always win. If you're not sure whether something is allowed, ask them."
-        }
-      ]
-    }
+      "title": "Academic integrity"
+    },
+    "pages": "Legal pages",
+    "contactSoon": "The contact address will be added here soon."
   },
   "extension": {
     "install": {
@@ -969,8 +903,8 @@
       "s4": "Come back to this tab. It shows <b>installed</b> within a few seconds.",
       "dataTitle": "What it does with your data",
       "d1": "It opens only the sites you ask it to connect. From Moodle, CheeseFork and grades.cs it takes just the link to your account, and closes the tab.",
-      "d2": "It talks only to Cheesefork++. It never reads your password, your cookies or other pages.",
-      "d3": "It stores nothing: the link goes straight to Cheesefork++, which keeps only an encrypted access key you can disconnect in Settings.",
+      "d2": "It talks only to Cheesefork++. It never reads your password or your cookies, and it opens a site only when you connect, open or refresh Cheesefork++.",
+      "d3": "It keeps nothing on your computer after a connection ends: what it finds goes straight to Cheesefork++, and it does nothing while Cheesefork++ is closed.",
       "store": "Add to Chrome from the Chrome Web Store",
       "devTitle": "For developers: load your local build"
     }
@@ -1031,6 +965,12 @@
         "title": "Something went wrong",
         "body": "Nothing was shared. Go back to Claude and press Connect again in a few minutes."
       }
-    }
+    },
+    "policy": "How AI connections work"
+  },
+  "connectNotice": {
+    "moodle": "This is optional. It uses a Moodle access key that acts as you, and the Technion hasn't approved it.",
+    "gradescope": "This is optional. Gradescope's terms don't allow tools like this to read its pages, so it could limit your access.",
+    "more": "What this means"
   }
 }

@@ -1,0 +1,274 @@
+import type { LegalText } from "./types";
+
+const text: LegalText = {
+  intro: "Cheesefork++ puts your Technion classes, deadlines and exams in one calendar. This page says what we keep to do that, why, who else sees it, and how to take it with you or delete it.",
+  short: [
+    { icon: "key", text: "We never ask for your Technion password and never store it." },
+    { icon: "ban", text: "No ads, no tracking and no selling of data." },
+    { icon: "eye", text: "Your notes, tasks, plans and progress are visible only to you." },
+    { icon: "bot", text: "AI gets your data only if you connect it yourself." },
+    { icon: "trash", text: "You can download or delete everything from Settings, at any time." },
+  ],
+  sections: [
+    {
+      id: "who",
+      icon: "user",
+      title: "Who we are",
+      blocks: [
+        { p: "Cheesefork++ is an independent student project. The people responsible for it, and for the database behind it, are:" },
+        { contact: true },
+        { p: "It isn't a Technion service, and the Technion doesn't run, check or approve it." },
+      ],
+    },
+    {
+      id: "collect",
+      icon: "database",
+      title: "What we collect and why",
+      blocks: [
+        {
+          table: {
+            head: ["What", "Details", "Why"],
+            rows: [
+              ["Account", "Email and display name. With Google sign-in, also your profile picture. If you chose a password, a scrambled (hashed) form of it that can't be read back.", "To open your account and sign you in"],
+              ["Preferences", "Language, theme, form of address, semester, faculty and the tools you chose", "To show the site the way you want it"],
+              ["Connections", "The private calendar links or access keys of the services you connect, encrypted", "To update your deadlines and schedule"],
+              ["Studies", "Your courses, assignments, deadlines, lessons, exams, what you submitted, and WeBWorK progress", "To build your calendar and mark what's done"],
+              ["What you add", "Status, progress, notes, time estimates, tasks, planned work and changed deadlines", "To help you plan"],
+              ["Protection", "A counter by IP address or account, and a record of connecting and disconnecting Moodle", "To stop abuse and look into security problems"],
+            ],
+          },
+        },
+        { p: "We use your data only for these purposes: running Cheesefork++, keeping it safe and fixing faults." },
+        { note: "Notes are free text. Please don't put sensitive details in them, such as health information, passwords or details about other people.", tone: "info" },
+      ],
+    },
+    {
+      id: "choice",
+      icon: "sliders",
+      title: "Do you have to give it?",
+      blocks: [
+        { p: "No. No law requires you to give us any information, and it is entirely your choice." },
+        { ul: ["Without an email address we can't open an account. You can still look at the public calendar as a guest.", "Each connection is separate and optional. Without it, only the information it brings will be missing.", "You can disconnect a service at any time in Settings → Plugins."] },
+      ],
+    },
+    {
+      id: "services",
+      icon: "link",
+      title: "Services you connect",
+      blocks: [
+        { p: "We read a service only after you connect it, and only your own account." },
+        {
+          table: {
+            head: ["Service", "What we keep to connect", "What we read"],
+            rows: [
+              ["Moodle, calendar only", "Your private calendar link", "Assignments and dates"],
+              ["Moodle, with submissions", "A Moodle access key", "Your courses and assignments, and whether you submitted"],
+              ["CheeseFork", "Your private calendar link", "Lessons and exams"],
+              ["grades.cs (GR++)", "Your private calendar link", "Computer Science homework and dates"],
+              ["WeBWorK", "Nothing. The Chrome extension reads it in your browser", "Homework sets, dates and your progress"],
+              ["Gradescope", "Nothing. The Chrome extension reads it in your browser", "Course names, assignment names, dates and whether you submitted. Grades aren't kept"],
+            ],
+          },
+        },
+        { p: "Links and keys are stored in an encrypted vault and shown only partly hidden. Disconnecting deletes our copy right away." },
+        { note: "**The Moodle access key** acts as you on Moodle. We use it only to read, never to submit or change anything. Moodle doesn't let students cancel the key themselves, and changing your Technion password doesn't cancel it. More in the [terms](/terms#moodle).", tone: "warn" },
+      ],
+    },
+    {
+      id: "extension",
+      icon: "puzzle",
+      title: "The Chrome extension",
+      blocks: [
+        { p: "The extension is optional. It connects services from your own browser, where you're already signed in, so you don't have to copy links." },
+        {
+          ul: [
+            "It opens a site only when you connect, open or refresh Cheesefork++. When Cheesefork++ is closed, it does nothing.",
+            "It takes only what appears in the table above and sends it to Cheesefork++.",
+            "It doesn't read passwords, doesn't copy cookies and doesn't collect your browsing history.",
+            "It holds what it found in the browser's temporary memory until Cheesefork++ picks it up. It keeps no permanent copy.",
+          ],
+        },
+        { p: "The use of information received from Google APIs, and by the extension, adheres to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements. The data is used only to provide the features described here. It isn't sold, isn't used for ads or credit checks, and no person reads it unless you ask us to, it's needed for security, or the law requires it." },
+      ],
+    },
+    {
+      id: "google",
+      icon: "log-in",
+      title: "Signing in with Google",
+      blocks: [
+        { p: "If you sign in with Google, we receive your name, email address and profile picture from Google. We use them only to open your account, sign you in and show your name and picture. We don't get your Google password, and we have no access to your Gmail, Google Drive or Google Calendar." },
+        { p: "Your picture is loaded straight from Google, so your browser contacts Google when it's shown. You can remove the access in your [Google account settings](https://myaccount.google.com/connections)." },
+      ],
+    },
+    {
+      id: "ai",
+      icon: "bot",
+      title: "Claude and other AI",
+      blocks: [
+        { p: "Cheesefork++ doesn't send your data to any AI model on its own and doesn't train models. You can choose to connect Claude, made by Anthropic, in Settings → Plugins." },
+        {
+          ul: [
+            "**Can:** read your courses, assignments, calendar, progress and notes, and add or edit tasks, planned work, progress and notes.",
+            "**Can't:** delete anything, see your password or saved links and keys, or see other students' data.",
+            "**What we record:** which action ran, when, and whether it worked. Not what was in it.",
+          ],
+        },
+        { note: "What Claude reads is sent to Anthropic and handled under [Anthropic's own privacy policy](https://www.anthropic.com/legal/privacy). Depending on your settings in Claude, it may be used to train models, and you can turn that off there. Disconnecting stops access right away but doesn't delete what Claude has already read.", tone: "warn" },
+      ],
+    },
+    {
+      id: "staff",
+      icon: "graduation",
+      title: "Lecturers and course staff",
+      blocks: [
+        { p: "The timetable shows the names of lecturers and teaching assistants. They come from the Technion's public course catalogue, through the open data of the CheeseFork project. We use them only to show who teaches each class. We don't rate staff or build profiles of them." },
+        { p: "Text that staff wrote in an assignment is shown only to students who received it through their own connection." },
+        { p: "Staff members can ask us to correct or remove their details: [contact us](#contact)." },
+      ],
+    },
+    {
+      id: "sharing",
+      icon: "users",
+      title: "Who sees what",
+      blocks: [
+        {
+          ul: [
+            "**Only you:** your notes, tasks, plans, progress, submissions and connections.",
+            "**Students in the same course:** the course's assignment names, dates and links. They don't show who they came from.",
+            "**Classmate counts,** such as “12 of 40 have started”, appear only when at least 5 students are counted, and never with names.",
+            "**Us:** we can reach the database to run the service, and do so only for a fault, a security problem or a request from you.",
+          ],
+        },
+        { p: "We don't sell data or give it to advertisers. We hand over data to the authorities only if the law requires it." },
+      ],
+    },
+    {
+      id: "where",
+      icon: "globe",
+      title: "Where the data is",
+      blocks: [
+        {
+          table: {
+            head: ["Provider", "What it does", "Where"],
+            rows: [
+              ["Supabase", "Database, sign-in and the encrypted vault", "Stored in the European Union"],
+              ["Vercel", "Runs the site and its server", "Server in Frankfurt, Germany. Vercel is a US company"],
+              ["Google", "Sign-in, only if you chose it", "Google's servers around the world"],
+              ["Anthropic", "Claude, only if you connected it", "United States and other countries"],
+            ],
+          },
+        },
+        { p: "So your data is stored outside Israel. The providers that work for us, Supabase and Vercel, may use it only to provide their service to us. They may be able to reach it from other countries, including the United States, for support and security." },
+      ],
+    },
+    {
+      id: "retention",
+      icon: "clock",
+      title: "How long we keep it",
+      blocks: [
+        {
+          table: {
+            head: ["What", "How long"],
+            rows: [
+              ["Account and everything you added", "Until you delete it or your account"],
+              ["Links and access keys", "Until you disconnect the service"],
+              ["Abuse counters (including IP address)", "About 1 day"],
+              ["Copies that prevent an action from running twice", "About 1 day"],
+              ["Record of calendar updates", "30 days"],
+              ["Security record", "Up to 2 years"],
+            ],
+          },
+        },
+        { p: "**After you delete your account** everything personal is deleted right away. Two things stay: the course's own assignment names and dates, which aren't linked to you, and the security record. In it, connecting and disconnecting Moodle appear with an internal account number, without your name or email." },
+        { p: "Our providers also keep short-term technical logs and backups, which can include IP addresses. These are deleted on the providers' own schedule." },
+      ],
+    },
+    {
+      id: "security",
+      icon: "lock",
+      title: "Keeping it safe",
+      blocks: [
+        {
+          ul: [
+            "All traffic is encrypted.",
+            "Links and access keys are encrypted in a separate vault and never written to our logs.",
+            "The database itself checks that each account reaches only its own data, and your browser never talks to it directly.",
+            "The sign-in cookies can't be read by scripts on the page.",
+          ],
+        },
+        { p: "No system is perfectly safe. If a security incident affects your data, we'll act to limit it and tell you and the Privacy Protection Authority when the law requires it. Found a weakness? Please [tell us](#contact) before publishing it." },
+      ],
+    },
+    {
+      id: "rights",
+      icon: "check",
+      title: "Your rights",
+      blocks: [
+        {
+          table: {
+            head: ["You can", "How"],
+            rows: [
+              ["See and take your data", "Settings → Privacy → Download my data"],
+              ["Correct it", "In the site itself, or by contacting us"],
+              ["Stop a connection", "Settings → Plugins → Disconnect"],
+              ["Delete everything", "Settings → Privacy → Delete account. This can't be undone"],
+            ],
+          },
+        },
+        { p: "Under the Israeli Privacy Protection Law you may see the information held about you, and ask to correct or delete it if it's wrong, incomplete, unclear or out of date. You can also [write to us](#contact), and we'll answer within 30 days. We may ask you to show that the account is yours." },
+        { p: "If you're not satisfied with our answer, you can contact the [Privacy Protection Authority](https://www.gov.il/en/departments/the_privacy_protection_authority) or go to court." },
+      ],
+    },
+    {
+      id: "cookies",
+      icon: "cookie",
+      title: "Cookies and browser storage",
+      blocks: [
+        { p: "Only what the site needs to work. No advertising or tracking cookies, and no analytics service." },
+        {
+          table: {
+            head: ["Name", "What for", "How long"],
+            rows: [
+              ["cfpp_at", "Keeps you signed in", "About 1 hour"],
+              ["cfpp_rt", "Renews the sign-in", "30 days"],
+              ["cfpp_pkce", "Protects Google sign-in", "10 minutes"],
+              ["Moodle connection cookie", "Protects connecting Moodle", "10 minutes"],
+              ["NEXT_LOCALE", "Remembers your language", "1 year"],
+              ["Browser storage", "Theme, layout and the time of the last update", "Until you clear it"],
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: "age",
+      icon: "users",
+      title: "Under 18",
+      blocks: [{ p: "Cheesefork++ is meant for students aged 16 and over. If you're under 18, use it only with the agreement of a parent or guardian. If we learn that a younger child opened an account, we'll delete it." }],
+    },
+    {
+      id: "technion",
+      icon: "landmark",
+      title: "The Technion's own policy",
+      blocks: [
+        { p: "What the Technion itself does with your information, on Moodle and its other sites, is covered by the [Technion's privacy policy](https://www.technion.ac.il/en/privacy-policy/) and not by this page. Nothing here changes the Technion's rules or your duties under them." },
+      ],
+    },
+    {
+      id: "changes",
+      icon: "refresh",
+      title: "Changes to this policy",
+      blocks: [
+        { p: "We'll post every change here and update the date at the top. If a change matters, such as a new kind of data, a new purpose or a new recipient, we'll announce it on the site at least 14 days ahead, and ask for your consent where the law requires it." },
+        { p: "The Hebrew version is the binding one if the two differ." },
+      ],
+    },
+    {
+      id: "contact",
+      icon: "mail",
+      title: "Contact",
+      blocks: [{ p: "For questions, requests about your data or a security report:" }, { contact: true }],
+    },
+  ],
+};
+export default text;

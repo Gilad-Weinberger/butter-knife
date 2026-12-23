@@ -27,7 +27,7 @@ export function ClaudePlugin({ headingId }: { headingId: string }) {
 
   return (
     <>
-      <a href="#plugins" className="inline-flex w-fit items-center gap-1.5 rounded-pill px-3 py-1.5 text-meta font-semibold text-muted hover:bg-surface">
+      <a href="#plugins/mcp" className="inline-flex w-fit items-center gap-1.5 rounded-pill px-3 py-1.5 text-meta font-semibold text-muted hover:bg-surface">
         <ArrowLeft className="rtl-flip size-4" aria-hidden /> {t("back")}
       </a>
 
@@ -39,6 +39,7 @@ export function ClaudePlugin({ headingId }: { headingId: string }) {
               <h2 id={headingId} tabIndex={-1} className="font-display text-title font-black outline-none">
                 {t("claude.name")}
               </h2>
+              <span className="rounded-pill bg-paper px-2.5 py-0.5 text-meta font-semibold text-muted">{t("mcp.tag")}</span>
               {connected && <PluginStatus state="ok" />}
             </div>
             <p className="mt-1 text-muted">{t("claude.about")}</p>
@@ -107,7 +108,12 @@ export function ClaudePlugin({ headingId }: { headingId: string }) {
         <h3 className="mt-5 font-semibold">{t("data")}</h3>
         <p className="mt-1 flex items-start gap-2 text-meta text-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {t("claude.data")}
+          <span>
+            {t("claude.data")}{" "}
+            <a href="/privacy#ai" target="_blank" rel="noopener" className="font-semibold underline underline-offset-2">
+              {t("mcp.privacy")}
+            </a>
+          </span>
         </p>
       </Card>
     </>

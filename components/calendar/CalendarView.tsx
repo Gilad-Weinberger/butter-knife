@@ -125,6 +125,63 @@ export function CalendarView() {
     ref.current?.getApi().changeView(FC_VIEW[view]);
   }, [view]);
 
+  // FullCalendar's scroll area can't be focused, and has no option for it: without this, the hours
+  // out of view can't be reached by keyboard.
+  const gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const watched = new WeakSet<Element>();
+    const mark = () => {
+      for (const el of grid.querySelectorAll<HTMLElement>("div")) {
+        if (!/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+        // The library settles its layout after rendering: look again whenever the content changes size.
+        for (const child of [el, ...el.children]) {
+          if (watched.has(child)) continue;
+          watched.add(child);
+          resized.observe(child);
+        }
+        const scrolls = el.scrollHeight > el.clientHeight;
+        const marked = el.dataset.scrollArea !== undefined;
+        if (scrolls === marked) continue;
+        // A table may only hold rows and row groups, so a focusable scroll area takes over the role of
+        // the row group right around it (day, week) or inside it (month).
+        const group = marked
+          ? grid.querySelector("[data-was-rowgroup]")
+          : el.parentElement?.getAttribute("role") === "rowgroup"
+            ? el.parentElement
+            : el.querySelector("[role=rowgroup]");
+        if (scrolls) {
+          el.tabIndex = 0;
+          el.dataset.scrollArea = "";
+          if (group) {
+            el.setAttribute("role", "rowgroup");
+            group.setAttribute("role", "presentation");
+            group.setAttribute("data-was-rowgroup", "");
+          }
+        } else {
+          el.removeAttribute("tabindex");
+          delete el.dataset.scrollArea;
+          if (group) {
+            el.removeAttribute("role");
+            group.setAttribute("role", "rowgroup");
+            group.removeAttribute("data-was-rowgroup");
+          }
+        }
+      }
+    };
+    // Observing also reports once right away, after layout.
+    const resized = new ResizeObserver(mark);
+    resized.observe(grid);
+    // A new view replaces the scroll area.
+    const replaced = new MutationObserver(mark);
+    replaced.observe(grid, { childList: true, subtree: true });
+    return () => {
+      resized.disconnect();
+      replaced.disconnect();
+    };
+  }, []);
+
   // T = today; ←/→ = previous/next period, mirrored in RTL (PRD §5.5).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -241,7 +298,7 @@ export function CalendarView() {
         </p>
       )}
 
-      <div className="min-h-0 flex-1">
+      <div ref={gridRef} className="min-h-0 flex-1 [&_[data-scroll-area]:focus-visible]:outline-2 [&_[data-scroll-area]:focus-visible]:-outline-offset-2 [&_[data-scroll-area]:focus-visible]:outline-accent">
         <FullCalendar
           ref={ref}
           plugins={[classicThemePlugin, timeGridPlugin, dayGridPlugin, listPlugin, interactionPlugin]}
@@ -328,9 +385,9 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
   const style = courseVars(item.colorIndex);
   if (item.layer === "deadline") {
     return (
-      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint relative flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 pt-0.5 text-meta ${item.parts.length > 1 ? "pb-2" : "pb-0.5"} ${item.done ? "line-through opacity-60" : ""}`}>
+      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint relative flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 pt-0.5 text-meta ${item.parts.length > 1 ? "pb-2" : "pb-0.5"} ${item.done ? "course-tint-soft line-through" : ""}`}>
         {icon ? (
-          <span aria-hidden className="shrink-0 leading-none">
+          <span aria-hidden className={`shrink-0 leading-none ${item.done ? "opacity-60" : ""}`}>
             {icon}
           </span>
         ) : (
@@ -358,7 +415,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
     return (
       <div
         style={style}
-        className={`cfpp-ev cfpp-ev-block flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta shadow-sm ${pending ? "animate-pulse" : ""} ${item.done ? "opacity-60" : ""} ${item.afterDeadline ? "cfpp-after-deadline" : ""}`}
+        className={`cfpp-ev cfpp-ev-block flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta ${pending ? "animate-pulse" : ""} ${item.done ? "text-muted" : "shadow-sm"} ${item.afterDeadline ? "cfpp-after-deadline" : ""}`}
         title={item.afterDeadline ? t("afterDeadline") : undefined}
       >
         <span className="truncate font-semibold" dir="auto">
@@ -377,7 +434,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
     <div
       style={style}
       title={[item.title, item.location, item.staff].filter(Boolean).join("\n")}
-      className={`cfpp-ev course-tint flex h-full flex-col overflow-hidden rounded-[10px] px-2 py-1 text-meta ${item.layer === "exam" ? "cfpp-ev-exam" : "opacity-90"}`}
+      className={`cfpp-ev course-tint flex h-full flex-col overflow-hidden rounded-[10px] px-2 py-1 text-meta ${item.layer === "exam" ? "cfpp-ev-exam" : "course-tint-soft"}`}
     >
       <span className="truncate font-semibold" dir="auto">
         {item.layer === "exam" ? "📝 " : ""}
@@ -385,7 +442,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
         {item.title}
       </span>
       {item.location && !(inAllDay && !item.allDay) && (
-        <span className="flex min-w-0 items-center gap-1 opacity-80">
+        <span className="flex min-w-0 items-center gap-1 opacity-90">
           <MapPin aria-hidden className="size-3 shrink-0" />
           <span className="truncate" dir="auto">
             {item.location}
@@ -394,7 +451,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
       )}
       {/* Hour-long (or shorter) lessons have no room for the staff line: it stays in the tooltip. */}
       {item.staff && !inAllDay && new Date(item.end).getTime() - new Date(item.start).getTime() > 60 * 60_000 && (
-        <span className="flex min-w-0 items-center gap-1 opacity-80">
+        <span className="flex min-w-0 items-center gap-1 opacity-90">
           <UserRound aria-hidden className="size-3 shrink-0" />
           <span className="truncate" dir="auto">
             {item.staff}

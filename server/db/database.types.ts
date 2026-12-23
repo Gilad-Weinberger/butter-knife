@@ -1632,6 +1632,7 @@ export type Database = {
     Functions: {
       app_session_active: { Args: Record<PropertyKey, never>; Returns: boolean }
       assignment_pulse: { Args: { p_assignment_id: string }; Returns: Json }
+      assignment_text: { Args: { p_assignment_id: string }; Returns: string | null }
       claim_due_feeds: {
         Args: { p_limit?: number }
         Returns: {

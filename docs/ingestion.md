@@ -119,6 +119,7 @@ The student's GR++ calendar, `https://grades.cs.technion.ac.il/cal/{uid}/{calend
 - Date-only events are due at 23:59 Asia/Jerusalem. Titles matching `app_config.grpp_ban_list` are dropped.
 - `icspasswordexpired` in the body sets the feed `expired`.
 - Polled every 60 minutes.
+- Offered on CS courses (234xxx / 236xxx) only, minus the ones that do not use GR++ in a semester (`NO_GRPP` in `shared/domain/source-choice.ts`: 234114 and 234117 in 202601). There it is not offered in the course list, and its assignments are not shown.
 - Links are built when items are read (`grppCourseUrl`), not taken from the feed: the course's login page, `/{8-digit course}/{semester}/`. The homework page needs the student's session in its address, so only the extension opens it (docs/adr/0004, "Opening an assignment").
 
 The parser follows the PRD. Check it against one real export before relying on it.
@@ -139,9 +140,9 @@ When it runs:
 - In the extension onboarding step, right after Moodle connects.
 - Quietly when the app opens, at most every 10 minutes (`WebworkAutoSync`).
 - From the sidebar's refresh button, which also polls GR++.
-- Every 30 minutes from the extension's own alarm (`ww-sync`), even with no app tab open. The app hands the extension its semester (`config.set`). The extension then calls the same two routes with the student's app session: `/api/v1/webwork/import` accepts the extension's origin (`allowExtension`, still with the `X-CFPP` header). No walk runs within 10 minutes of the last one, whoever started it.
+- Never by itself: since 0.10.0 the extension has no timers, so nothing is read while the app is closed (docs/adr/0004). The import routes accept only the app's own origin.
 
-**Disconnecting** (Settings → Plugins → WeBWorK) deletes the `extension` feed and sets `prefs.disabledPlugins = ["webwork"]`. While it is set, `tools` answers with an empty list and `import` stores nothing, so the extension's own schedule can't bring the feed back. Connecting again (there or in onboarding) clears it.
+**Disconnecting** (Settings → Plugins → WeBWorK) deletes the `extension` feed and sets `prefs.disabledPlugins = ["webwork"]`. While it is set, `tools` answers with an empty list and `import` stores nothing, so a sync from another open tab can't bring the feed back. Connecting again (there or in onboarding) clears it.
 
 The set-list and Grades parsers follow the PRD's description of the pages. Check them against a real WebWork page.
 
@@ -162,7 +163,7 @@ Both kinds of joining have a switch under Settings → Plugins → Moodle (`pref
 
 **Status** (`ingest_apply_gradescope_status`, `status_source = auto_extension`): all parts in → Submitted; some → In progress with their share; none → undoes only what this sync set. It never lowers a status set by the student or by Moodle, and never touches Ignored.
 
-When it runs: when connecting, when the app opens and from the extension's own alarm (`gs-sync`), both at most every 6 hours, and from the sidebar's refresh button. Disconnecting deletes the feed, and `gradescope_items` with it.
+When it runs: when connecting, when the app opens (at most every 6 hours), and from the sidebar's refresh button. Disconnecting deletes the feed, and `gradescope_items` with it.
 
 **Dev.** `WXT_GRADESCOPE_FIXTURE=1 npm run ext:build:dev` builds an extension that reads the fixture server's Gradescope (`dev/fixture-server/gradescope.ts`) instead of gradescope.com.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assertSameOrigin } from "@/server/http/csrf";
-import { LOCAL_EXTENSION_ID, extensionOrigins } from "@/shared/extension-ids";
+import { LOCAL_EXTENSION_ID } from "@/shared/extension-ids";
 
 const APP = "http://localhost:3000";
 const EXT = `chrome-extension://${LOCAL_EXTENSION_ID}`;
@@ -14,24 +14,14 @@ const code = (fn: () => void) => {
   }
 };
 
-describe("assertSameOrigin with the extension", () => {
-  it("accepts the extension's origin only on routes that opt in", () => {
-    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: EXT }), APP, [EXT]))).toBe("ok");
+describe("assertSameOrigin", () => {
+  it("accepts our own origin with the header", () => {
+    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: APP }), APP))).toBe("ok");
+    expect(code(() => assertSameOrigin(post({ origin: APP }), APP))).toBe("csrf");
+  });
+
+  it("rejects every extension, ours included: it never syncs by itself", () => {
     expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: EXT }), APP))).toBe("csrf");
-  });
-
-  it("still requires the header", () => {
-    expect(code(() => assertSameOrigin(post({ origin: EXT }), APP, [EXT]))).toBe("csrf");
-  });
-
-  it("rejects any other extension", () => {
-    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: `chrome-extension://${"a".repeat(32)}` }), APP, [EXT]))).toBe("csrf");
-  });
-});
-
-describe("extensionOrigins", () => {
-  it("includes the local build outside production only", () => {
-    expect(extensionOrigins(false)).toContain(EXT);
-    expect(extensionOrigins(true)).not.toContain(EXT);
+    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: `chrome-extension://${"a".repeat(32)}` }), APP))).toBe("csrf");
   });
 });

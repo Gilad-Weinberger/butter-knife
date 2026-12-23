@@ -189,13 +189,3 @@ export async function openThroughExtension(target: { type: "grpp.open"; url: str
     () => false,
   );
 }
-
-/**
- * Tells the extension which semester to sync, so its 30-minute background WebWork sync
- * works with no app tab open, and whether Gradescope is connected (its own 6-hour sync). Extensions before 0.4.0 answer bad_request: ignored.
- */
-export async function sendSyncConfig(semester: string, gradescope: boolean): Promise<void> {
-  if (!activeId) await detectExtension();
-  if (!activeId) return;
-  await call(activeId, { type: "config.set", semester, gradescope }).catch(() => undefined);
-}

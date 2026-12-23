@@ -59,3 +59,5 @@ supabase/.branches/
 /extension/.output/
 /extension/.wxt/
 
+# internal security documents (privacy regulations): never in the public repository
+/private/

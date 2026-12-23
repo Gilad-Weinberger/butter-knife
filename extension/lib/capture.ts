@@ -135,7 +135,6 @@ export type Request =
   | { type: "webwork.start"; tools: unknown }
   | { type: "gradescope.list"; signIn: boolean }
   | { type: "gradescope.read"; courses: string[] }
-  | { type: "config.set"; semester: string; gradescope: boolean }
   | { type: "capture.poll"; attemptId: string }
   | { type: "capture.cancel"; attemptId: string };
 
@@ -175,8 +174,6 @@ export function parseRequest(msg: unknown): Request | null {
       const courses = parseCourseIds(m.courses);
       return courses ? { type: "gradescope.read", courses } : null;
     }
-    case "config.set":
-      return typeof m.semester === "string" && SEMESTER_RE.test(m.semester) ? { type: "config.set", semester: m.semester, gradescope: m.gradescope === true } : null;
     case "capture.poll":
     case "capture.cancel":
       return typeof m.attemptId === "string" && /^[0-9a-f-]{36}$/.test(m.attemptId) ? { type: m.type, attemptId: m.attemptId } : null;

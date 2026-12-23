@@ -1,7 +1,4 @@
-/**
- * The companion extension's IDs (docs/adr/0004), shared by the page bridge and the server's
- * CSRF check (the extension's background sync posts to /api/v1/webwork/import itself).
- */
+/** The companion extension's IDs (docs/adr/0004), used by the page bridge. */
 
 /** The ID of the unpacked (local) build, pinned by the manifest key in extension/lib/config.ts. */
 export const LOCAL_EXTENSION_ID = "ilidipjekbndnjeodfdabdailikhdlhf";
@@ -19,12 +16,3 @@ function envIds(): string[] {
  * developer's unpacked copy keeps working.
  */
 export const EXTENSION_IDS: readonly string[] = [...new Set([...envIds(), LOCAL_EXTENSION_ID])];
-
-/**
- * Origins whose requests the server accepts like its own on extension-enabled routes. The
- * local build's key is public, so in production only the configured IDs count.
- */
-export function extensionOrigins(production = process.env.NODE_ENV === "production"): string[] {
-  const ids = production ? envIds() : [...EXTENSION_IDS];
-  return [...new Set(ids)].map((id) => `chrome-extension://${id}`);
-}

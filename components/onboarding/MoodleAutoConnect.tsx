@@ -2,6 +2,7 @@
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { ConnectNotice } from "@/components/connect/ConnectNotice";
 import { Button } from "@/components/ui/Button";
 import { ApiError } from "@/lib/api-client/fetcher";
 import { useFinishMoodleStatus, useStartMoodleStatus } from "@/lib/api-client/queries";
@@ -99,6 +100,8 @@ export function MoodleAutoConnect({
   return (
     <div className={compact ? "grid gap-3" : "grid gap-4"}>
       {!compact && <p>{t("body")}</p>}
+      {/* With autoStart the screen before this one already showed it. */}
+      {!autoStart && <ConnectNotice kind="moodle" />}
       <div className="flex flex-wrap items-center gap-3">
         {phase === "signing-in" || phase === "connecting" ? (
           <>

@@ -242,6 +242,13 @@ body {
   background-color: color-mix(in oklab, var(--c-bar) 24%, var(--surface));
   color: color-mix(in oklab, var(--c-bar) 35%, white);
 }
+/* Lessons and finished work step back by their background only: fading the text makes it unreadable. */
+.course-tint-soft {
+  background-color: color-mix(in oklab, var(--c-tint) 75%, var(--surface));
+}
+[data-theme="dark"] .course-tint-soft {
+  background-color: color-mix(in oklab, var(--c-bar) 16%, var(--surface));
+}
 .course-ink {
   color: var(--c-ink);
 }
