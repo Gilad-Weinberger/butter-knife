@@ -2369,7 +2369,7 @@ Response `data`:
 
 Suggest a feature.
 
-Waits for an admin's approval. Idempotency-Key supported. At most 5 an hour and 15 a day.
+Waits for an admin's approval. Idempotency-Key supported. At most 20 an hour and 50 a day.
 
 Body:
 
@@ -2584,7 +2584,7 @@ Response `data`:
 
 Comment, shown at once with my name.
 
-Idempotency-Key supported. 404 unless the request is published. At most 10 in 10 minutes and 50 a day.
+Idempotency-Key supported. 404 unless the request is published. At most 30 in 10 minutes and 200 a day.
 
 Body:
 

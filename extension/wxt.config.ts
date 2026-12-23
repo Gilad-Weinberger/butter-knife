@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { defineConfig } from "wxt";
 import { FIXTURE_ORIGIN, MANIFEST_KEY, appOrigins, toMatchPattern } from "./lib/config";
 import { GRADESCOPE_ORIGIN } from "./lib/gradescope";
+import { GRADESCOPE_ENABLED } from "../shared/gradescope-switch";
 
 /**
  * Cheesefork++ companion extension (docs/adr/0004). Three builds:
@@ -41,11 +42,11 @@ export default defineConfig({
     const moodleHosts = ["https://*.technion.ac.il/*", ...(dev ? [toMatchPattern(FIXTURE_ORIGIN)] : [])];
     return {
       name: "Cheesefork++",
-      description: "Connects CheeseFork, Moodle, WeBWorK, grades.cs and Gradescope to Cheesefork++ for you, so you never copy a link by hand.",
+      description: `Connects CheeseFork, Moodle, WeBWorK${GRADESCOPE_ENABLED ? ", grades.cs and Gradescope" : " and grades.cs"} to Cheesefork++ for you, so you never copy a link by hand.`,
       ...(store ? {} : { key: MANIFEST_KEY }),
       permissions: ["webRequest", "storage"],
-      // Moodle/WebWork for the walk and the student's own Gradescope pages. The app itself only needs externally_connectable.
-      host_permissions: [...new Set([...moodleHosts, toMatchPattern(GRADESCOPE_ORIGIN)])],
+      // Moodle/WebWork for the walk and the student's own Gradescope pages (only while it is switched on). The app itself only needs externally_connectable.
+      host_permissions: [...new Set([...moodleHosts, ...(GRADESCOPE_ENABLED ? [toMatchPattern(GRADESCOPE_ORIGIN)] : [])])],
       externally_connectable: { matches: [...new Set(origins.map(toMatchPattern))] },
     };
   },

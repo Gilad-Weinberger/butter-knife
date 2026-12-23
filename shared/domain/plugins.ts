@@ -1,3 +1,4 @@
+import { GRADESCOPE_ENABLED } from "../gradescope-switch";
 import type { Faculty } from "./faculty";
 
 /**
@@ -34,18 +35,18 @@ export const PLUGIN_FEED_KINDS: Record<PluginId, readonly FeedKind[]> = {
 /** Plugins with nothing to paste: only the Chrome extension can connect them. */
 export const EXTENSION_ONLY: readonly PluginId[] = ["webwork", "gradescope"];
 
-/** The plugins offered to a student: grades.cs is only for Computer Science. */
+/** The plugins offered to a student: grades.cs is only for Computer Science, Gradescope only while it is switched on. */
 export function availablePlugins(faculty: Faculty | null): PluginId[] {
-  return PLUGIN_IDS.filter((id) => id !== "grpp" || faculty === "computer_science");
+  return PLUGIN_IDS.filter((id) => (id !== "grpp" || faculty === "computer_science") && (id !== "gradescope" || GRADESCOPE_ENABLED));
 }
 
 /**
- * The plugins Settings shows: the offered ones, plus grades.cs when it is already connected
- * (it must stay reachable to disconnect) or while the faculty isn't known (accounts from before it).
+ * The plugins Settings shows: the offered ones, plus any already connected one (it must stay
+ * reachable to disconnect), plus grades.cs while the faculty isn't known (accounts from before it).
  */
 export function visiblePlugins(faculty: Faculty | null, feeds: readonly FeedLike[], semester: string | null): PluginId[] {
   const offered = availablePlugins(faculty);
-  return PLUGIN_IDS.filter((id) => offered.includes(id) || faculty === null || pluginFeeds(id, feeds, semester).length > 0);
+  return PLUGIN_IDS.filter((id) => offered.includes(id) || (id === "grpp" && faculty === null) || pluginFeeds(id, feeds, semester).length > 0);
 }
 
 /** Ticked before the student chooses. */

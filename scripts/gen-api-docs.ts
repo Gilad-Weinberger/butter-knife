@@ -68,11 +68,11 @@ const ROUTES: Record<string, Route[]> = {
   ],
   Feedback: [
     { method: "GET", path: "/api/v1/feedback/requests", summary: "Published feature requests, and my unpublished ones on the first page", query: feedback.FeedQuery, response: feedback.FeedResponse, notes: "Never says who wrote a request." },
-    { method: "POST", path: "/api/v1/feedback/requests", summary: "Suggest a feature", body: feedback.CreateRequestBody, response: feedback.CreatedRequestSchema, notes: "Waits for an admin's approval. Idempotency-Key supported. At most 5 an hour and 15 a day." },
+    { method: "POST", path: "/api/v1/feedback/requests", summary: "Suggest a feature", body: feedback.CreateRequestBody, response: feedback.CreatedRequestSchema, notes: "Waits for an admin's approval. Idempotency-Key supported. At most 20 an hour and 50 a day." },
     { method: "DELETE", path: "/api/v1/feedback/requests/{id}", summary: "Delete my request with its votes and comments", notes: "Returns 204." },
     { method: "GET", path: "/api/v1/feedback/requests/{id}", summary: "One published request", response: feedback.FeatureRequestSchema, notes: "Never says who wrote it. 404 unless it is published." },
     { method: "GET", path: "/api/v1/feedback/requests/{id}/comments", summary: "Comments, oldest first, with their writers' names", query: feedback.CommentsQuery, response: feedback.CommentsResponse, notes: "Send `nextAfter` as `after` for the next page. Empty when the request isn't published." },
-    { method: "POST", path: "/api/v1/feedback/requests/{id}/comments", summary: "Comment, shown at once with my name", body: feedback.CreateCommentBody, response: feedback.CreatedCommentSchema, notes: "Idempotency-Key supported. 404 unless the request is published. At most 10 in 10 minutes and 50 a day." },
+    { method: "POST", path: "/api/v1/feedback/requests/{id}/comments", summary: "Comment, shown at once with my name", body: feedback.CreateCommentBody, response: feedback.CreatedCommentSchema, notes: "Idempotency-Key supported. 404 unless the request is published. At most 30 in 10 minutes and 200 a day." },
     { method: "DELETE", path: "/api/v1/feedback/comments/{id}", summary: "Delete my comment", notes: "Returns 204." },
     { method: "PUT", path: "/api/v1/feedback/requests/{id}/vote", summary: "Vote", notes: "One vote per student; repeating it changes nothing. 404 unless the request is open, planned or in progress. Returns 204." },
     { method: "DELETE", path: "/api/v1/feedback/requests/{id}/vote", summary: "Take my vote back", notes: "Returns 204." },

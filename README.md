@@ -145,7 +145,7 @@ Then open http://localhost:3000/api/auth/dev-login?as=noa (or `amit`, `john`, `a
 
 ## Chrome extension (optional)
 
-The companion extension connects CheeseFork, Moodle, WeBWorK, GR++ and Gradescope without copying links by hand. The app works without it, except for WeBWorK and Gradescope, which need it.
+The companion extension connects CheeseFork, Moodle, WeBWorK and GR++ without copying links by hand. The app works without it, except for WeBWorK, which needs it. Gradescope is built but switched off (`shared/gradescope-switch.ts`).
 
 1. Build it:
 

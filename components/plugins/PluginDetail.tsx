@@ -15,6 +15,7 @@ import { announce, toast, toastError } from "@/lib/stores/toast";
 import type { Feed } from "@/shared/contracts/feeds";
 import type { MoodleStatusFinish } from "@/shared/contracts/moodle-status";
 import { needsReconnect, pluginFeeds, pluginState, type PluginId } from "@/shared/domain/plugins";
+import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 import { DisconnectButton, FeedRow } from "./FeedRow";
 import { GradescopeCourses } from "./GradescopeConnect";
 import { GradescopeJoining } from "./GradescopeJoining";
@@ -43,7 +44,9 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
   const loading = query.isPending || !semester;
   const feeds = pluginFeeds(id, query.data ?? [], semester);
   const state = pluginState(id, query.data ?? [], semester);
-  const connecting = !loading && !query.isError && (way !== null || (state === "available" && !justConnected));
+  // Switched off: no connecting or matching, only disconnecting.
+  const paused = id === "gradescope" && !GRADESCOPE_ENABLED;
+  const connecting = !paused && !loading && !query.isError && (way !== null || (state === "available" && !justConnected));
   const canSync = id === "webwork" ? webwork.ready && feeds.length > 0 : id === "gradescope" ? gradescope.ready : feeds.some((f) => !needsReconnect(f.status));
 
   const open = (next: MoodleWay) => {
@@ -127,6 +130,7 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
             <p className="mt-1 text-muted">{t(`${id}.about`)}</p>
           </div>
         </div>
+        {paused && <p className="mt-4 rounded-tile bg-paper p-3 text-meta">{t("gradescope.paused")}</p>}
         {feeds.length > 0 && (
           <div className="mt-5 flex flex-wrap items-start gap-2">
             {canSync && (
@@ -205,7 +209,7 @@ export function PluginDetail({ id, headingId }: { id: PluginId; headingId: strin
         </Card>
       )}
 
-      {id === "gradescope" && feeds.length > 0 && (
+      {id === "gradescope" && !paused && feeds.length > 0 && (
         <Card title={t("gradescope.match.title")}>
           <GradescopeCourses />
           <a href="#plugins/moodle" className="mt-4 inline-block text-meta font-semibold underline">

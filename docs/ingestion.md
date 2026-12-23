@@ -148,6 +148,8 @@ The set-list and Grades parsers follow the PRD's description of the pages. Check
 
 ## Gradescope (through the companion extension)
 
+**Switched off for now:** `GRADESCOPE_ENABLED` in `shared/gradescope-switch.ts` (docs/adr/0004). What follows is how it works when on.
+
 Why and how carefully: docs/adr/0004. Code: `server/ingest/gradescope.ts`, `shared/domain/gradescope-match.ts`, `extension/lib/gradescope.ts`, `lib/extension/gradescope-sync.ts`.
 
 1. The extension reads `/account`: the student's courses, with their terms. Signed out: it says so, or (when the student clicked Connect) opens Gradescope's sign-in in a tab and closes it once `/account` is readable.

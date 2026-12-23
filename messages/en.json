@@ -445,7 +445,7 @@
     "feedBroken": "A plugin stopped working.",
     "feedDegraded": "A plugin is having trouble.",
     "fixFeed": "Fix it",
-    "refreshSources": "Refresh WeBWorK, grades.cs and Gradescope",
+    "refreshSources": "Refresh WeBWorK and grades.cs",
     "refreshFailed": "Refresh failed. Try again in a moment.",
     "refreshRateLimited": "Too many refreshes. Try again in a few minutes.",
     "filterCount": "{label}: {count, plural, =0 {none} one {# item} other {# items}}",
@@ -796,6 +796,7 @@
     "gradescope": {
       "name": "Gradescope",
       "short": "Homework you hand in on Gradescope",
+      "paused": "Gradescope is off for now, so nothing new is read from it. What was already imported stays until you disconnect.",
       "about": "Homework from your Gradescope courses, read by the Chrome extension.",
       "f1": "Puts Gradescope deadlines on your calendar, with a link straight to each assignment.",
       "f2": "Marks what you've submitted. Homework that is also on Moodle becomes one card.",

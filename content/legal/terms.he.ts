@@ -1,4 +1,5 @@
 import type { LegalText } from "./types";
+import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
 const text: LegalText = {
   intro: "אלה הכללים לשימוש ב-Cheesefork++, ומה אפשר ואי אפשר לצפות ממנו.",
@@ -6,7 +7,7 @@ const text: LegalText = {
     { icon: "landmark", text: "Cheesefork++ הוא פרויקט סטודנטים עצמאי, לא שירות של הטכניון." },
     { icon: "calendar", text: "הדדליינים כאן עלולים לטעות או לאחר. אתר הקורס תמיד קובע." },
     { icon: "user", text: "מחברים רק חשבונות שלך." },
-    { icon: "warning", text: "בשני חיבורי רשות יש סיכון: Moodle עם הגשות, ו-Gradescope." },
+    { icon: "warning", text: GRADESCOPE_ENABLED ? "בשני חיבורי רשות יש סיכון: Moodle עם הגשות, ו-Gradescope." : "בחיבור רשות אחד יש סיכון: Moodle עם הגשות." },
     { icon: "bot", text: "מותר לחבר AI למידע שלך. כללי הקורס לגבי AI עדיין חלים." },
   ],
   sections: [
@@ -78,22 +79,26 @@ const text: LegalText = {
         },
       ],
     },
-    {
-      id: "gradescope",
-      icon: "warning",
-      title: "Gradescope: חשוב לקרוא",
-      blocks: [
-        { note: "**התנאים של Gradescope לא מתירים לכלים כאלה לקרוא את הדפים שלו.** החיבור הוא רשות ובהחלטתך, ו-Gradescope עלול להגביל או לסגור לך את הגישה בגללו.", tone: "warn" },
-        {
-          ul: [
-            "התוסף לכרום קורא את דפי Gradescope שלך, בדפדפן שלך, כשפותחים או מרעננים את Cheesefork++.",
-            "הוא קורא לאט, דף אחר דף, ולכל היותר 12 קורסים.",
-            "אם אובדן הגישה ל-Gradescope יפגע בלימודים שלך, עדיף לא לחבר. אפשר להוסיף את הדדליינים האלה ידנית.",
-            "הכללים של Gradescope נמצאים ב[תנאי השימוש שלו](https://www.gradescope.com/tos).",
-          ],
-        },
-      ],
-    },
+    ...(GRADESCOPE_ENABLED
+      ? [
+          {
+            id: "gradescope",
+            icon: "warning",
+            title: "Gradescope: חשוב לקרוא",
+            blocks: [
+              { note: "**התנאים של Gradescope לא מתירים לכלים כאלה לקרוא את הדפים שלו.** החיבור הוא רשות ובהחלטתך, ו-Gradescope עלול להגביל או לסגור לך את הגישה בגללו.", tone: "warn" },
+              {
+                ul: [
+                  "התוסף לכרום קורא את דפי Gradescope שלך, בדפדפן שלך, כשפותחים או מרעננים את Cheesefork++.",
+                  "הוא קורא לאט, דף אחר דף, ולכל היותר 12 קורסים.",
+                  "אם אובדן הגישה ל-Gradescope יפגע בלימודים שלך, עדיף לא לחבר. אפשר להוסיף את הדדליינים האלה ידנית.",
+                  "הכללים של Gradescope נמצאים ב[תנאי השימוש שלו](https://www.gradescope.com/tos).",
+                ],
+              },
+            ],
+          },
+        ] satisfies LegalText["sections"]
+      : []),
     {
       id: "ai",
       icon: "bot",

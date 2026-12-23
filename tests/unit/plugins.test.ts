@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FACULTIES } from "@/shared/domain/faculty";
 import { availablePlugins, connectedPlugins, defaultTools, fixHref, parsePluginTab, parseSettingsHash, pluginFeeds, pluginOfFeed, pluginState, selectedTools, toggleTool, visiblePlugins } from "@/shared/domain/plugins";
+import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
 const S = "202601";
 const feed = (kind: Parameters<typeof pluginOfFeed>[0]["kind"], status: Parameters<typeof pluginOfFeed>[0]["status"] = "ok", semester: string | null = S) => ({ kind, status, semester });
@@ -56,6 +57,18 @@ describe("tools by faculty", () => {
     expect(visiblePlugins("physics", [feed("grpp", "expired")], S)).toContain("grpp");
     expect(visiblePlugins(null, [], S)).toContain("grpp");
     expect(visiblePlugins("computer_science", [], S)).toContain("grpp");
+  });
+});
+
+describe("Gradescope while it is switched off", () => {
+  it("is never offered, picked or shown, except to disconnect it", () => {
+    expect(GRADESCOPE_ENABLED).toBe(false);
+    for (const f of [...FACULTIES, null]) {
+      expect(availablePlugins(f)).not.toContain("gradescope");
+      expect(selectedTools(["moodle", "gradescope"], f)).toEqual(["moodle"]);
+      expect(visiblePlugins(f, [], S)).not.toContain("gradescope");
+      expect(visiblePlugins(f, [feed("gradescope")], S)).toContain("gradescope");
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import type { LegalText } from "./types";
+import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
 const text: LegalText = {
   intro: "These are the rules for using Cheesefork++, and what you can and can't expect from it.",
@@ -6,7 +7,7 @@ const text: LegalText = {
     { icon: "landmark", text: "Cheesefork++ is an independent student project, not a Technion service." },
     { icon: "calendar", text: "Deadlines here can be wrong or late. The course site always decides." },
     { icon: "user", text: "Connect only your own accounts." },
-    { icon: "warning", text: "Two optional connections carry a risk: Moodle with submissions, and Gradescope." },
+    { icon: "warning", text: GRADESCOPE_ENABLED ? "Two optional connections carry a risk: Moodle with submissions, and Gradescope." : "One optional connection carries a risk: Moodle with submissions." },
     { icon: "bot", text: "You may connect AI to your own data. Course rules on AI still apply." },
   ],
   sections: [
@@ -78,22 +79,26 @@ const text: LegalText = {
         },
       ],
     },
-    {
-      id: "gradescope",
-      icon: "warning",
-      title: "Gradescope: please read",
-      blocks: [
-        { note: "**Gradescope's terms don't allow tools like this one to read its pages.** Connecting it is optional and your decision, and Gradescope could limit or close your access because of it.", tone: "warn" },
-        {
-          ul: [
-            "The Chrome extension reads your own Gradescope pages, in your browser, when you open or refresh Cheesefork++.",
-            "It reads slowly, one page at a time, and at most 12 courses.",
-            "If losing access to Gradescope would hurt your studies, don't connect it. You can add those deadlines by hand.",
-            "Gradescope's rules are in its [terms](https://www.gradescope.com/tos).",
-          ],
-        },
-      ],
-    },
+    ...(GRADESCOPE_ENABLED
+      ? [
+          {
+            id: "gradescope",
+            icon: "warning",
+            title: "Gradescope: please read",
+            blocks: [
+              { note: "**Gradescope's terms don't allow tools like this one to read its pages.** Connecting it is optional and your decision, and Gradescope could limit or close your access because of it.", tone: "warn" },
+              {
+                ul: [
+                  "The Chrome extension reads your own Gradescope pages, in your browser, when you open or refresh Cheesefork++.",
+                  "It reads slowly, one page at a time, and at most 12 courses.",
+                  "If losing access to Gradescope would hurt your studies, don't connect it. You can add those deadlines by hand.",
+                  "Gradescope's rules are in its [terms](https://www.gradescope.com/tos).",
+                ],
+              },
+            ],
+          },
+        ] satisfies LegalText["sections"]
+      : []),
     {
       id: "ai",
       icon: "bot",

@@ -54,9 +54,9 @@ test("the contents list jumps to a section on a phone and folds away", async ({ 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/en/terms");
   await page.locator("summary").click();
-  await page.getByRole("link", { name: "Gradescope: please read" }).click();
-  await expect(page).toHaveURL(/#gradescope$/);
-  await expect(page.locator("#gradescope")).toBeInViewport();
+  await page.getByRole("link", { name: "Moodle with submissions: please read" }).click();
+  await expect(page).toHaveURL(/#moodle$/);
+  await expect(page.locator("#moodle")).toBeInViewport();
   await expect(page.locator("details")).not.toHaveAttribute("open");
 });
 

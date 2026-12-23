@@ -48,6 +48,8 @@ CheeseFork keeps a signed-in student's calendar at a fixed address, `https://fil
 
 ## Gradescope (docs/ingestion.md)
 
+**Off since 2026-12-24**, until there is permission (see "Accepted risk" below). `GRADESCOPE_ENABLED` in `shared/gradescope-switch.ts` hides it, stops its syncs, makes its two API routes answer `maintenance`, removes the `gradescope.com` permission from the extension and changes the legal pages. The code stays. A student who connected it before still sees it in Settings, to disconnect it.
+
 Gradescope has no student API or calendar feed that we could find (2026-12; two of its help pages refused automated reading, so this isn't fully ruled out). The extension reads the student's own course list and course pages with their own session, and the page relays titles, dates and submitted or not.
 
 - **Opt-in.** Nothing is read until the student connects Gradescope in onboarding or in Settings → Plugins.

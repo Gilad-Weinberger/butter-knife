@@ -2,11 +2,18 @@ import "server-only";
 import { GRADESCOPE_MAX_COURSES, type GradescopeCourses, type GradescopeCoursesInput, type GradescopeImport, type GradescopeImportResult } from "@/shared/contracts/gradescope";
 import type { ItemDetail } from "@/shared/contracts/planning";
 import { matchCourses } from "@/shared/domain/gradescope-match";
+import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 import type { Session } from "../auth/session";
+import { AppError } from "../http/errors";
 import { createGradescopeFeed, findGradescopeFeed, importGradescope, setPartOf } from "../ingest/gradescope";
 import { getMe } from "./me.service";
 import { cardAssignmentIds, getItem } from "./planning.service";
 import { enrolledCourses } from "./semester-scope";
+
+/** Refuses everything that reads Gradescope while it is switched off, also from an old page or extension. */
+function assertEnabled(): void {
+  if (!GRADESCOPE_ENABLED) throw new AppError("maintenance", "Gradescope is off for now");
+}
 
 /** The student's courses this semester and the Gradescope courses they matched by hand. */
 async function context(session: Session, semester: string) {
@@ -16,6 +23,7 @@ async function context(session: Session, semester: string) {
 
 /** Which of the student's Gradescope courses to read. Nothing at all unless they connected it. */
 export async function gradescopeCourses(session: Session, body: GradescopeCoursesInput): Promise<GradescopeCourses> {
+  assertEnabled();
   if (body.connect) await createGradescopeFeed(session.userId, body.semester);
   else if (!(await findGradescopeFeed(session.userId, body.semester))) return { connected: false, read: [], ask: [] };
   const { enrolled, choices } = await context(session, body.semester);
@@ -24,6 +32,7 @@ export async function gradescopeCourses(session: Session, body: GradescopeCourse
 }
 
 export async function gradescopeImport(session: Session, body: GradescopeImport): Promise<GradescopeImportResult> {
+  assertEnabled();
   const { enrolled, choices } = await context(session, body.semester);
   return importGradescope(session.userId, body, enrolled, choices);
 }

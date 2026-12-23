@@ -26,6 +26,7 @@ import {
   type GsAssignment,
   type GsCourse,
 } from "@/lib/gradescope";
+import { GRADESCOPE_ENABLED } from "../../shared/gradescope-switch";
 
 declare const __CFPP_ORIGINS__: string[];
 declare const __CFPP_ALLOW_FIXTURE__: boolean;
@@ -414,7 +415,7 @@ export default defineBackground(() => {
       return false;
     }
     const req = parseRequest(msg);
-    if (!req) {
+    if (!req || (!GRADESCOPE_ENABLED && req.type.startsWith("gradescope."))) {
       sendResponse({ ok: false, error: "bad_request" } satisfies Response);
       return false;
     }

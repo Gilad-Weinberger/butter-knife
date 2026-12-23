@@ -1,4 +1,5 @@
 import type { LegalText } from "./types";
+import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
 const text: LegalText = {
   intro: "Cheesefork++ puts your Technion classes, deadlines and exams in one calendar. This page says what we keep to do that, why, who else sees it, and how to take it with you or delete it.",
@@ -68,7 +69,9 @@ const text: LegalText = {
               ["CheeseFork", "Your private calendar link", "Lessons and exams"],
               ["grades.cs (GR++)", "Your private calendar link", "Computer Science homework and dates"],
               ["WeBWorK", "Nothing. The Chrome extension reads it in your browser", "Homework sets, dates and your progress"],
-              ["Gradescope", "Nothing. The Chrome extension reads it in your browser", "Course names, assignment names, dates and whether you submitted. Grades aren't kept"],
+              GRADESCOPE_ENABLED
+                ? ["Gradescope", "Nothing. The Chrome extension reads it in your browser", "Course names, assignment names, dates and whether you submitted. Grades aren't kept"]
+                : ["Gradescope", "Nothing", "Off for now: nothing is read. What was imported earlier is kept until you disconnect it"],
             ],
           },
         },
