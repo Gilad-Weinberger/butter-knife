@@ -159,6 +159,10 @@ The companion extension connects CheeseFork, Moodle, WeBWorK, GR++ and Gradescop
 
 How it works: [docs/adr/0004-companion-extension.md](docs/adr/0004-companion-extension.md).
 
+## Claude connection (optional)
+
+Students can connect Claude to their account from Settings → Plugins → Claude. Setup, tools and limits: [docs/mcp.md](docs/mcp.md).
+
 ## Commands
 
 | Command | What it does |

@@ -44,6 +44,22 @@ export async function enforceRateLimit(rule: RateLimitRule, ids: { userId?: stri
   }
 }
 
+/**
+ * Limits for connected apps: per student, whichever app or token is used, and never per IP
+ * (all of Claude's traffic shares Anthropic's addresses). Fails closed: without a working
+ * counter there is no service. Refused attempts count too.
+ */
+export async function enforceUserLimits(userId: string, rules: readonly RateLimitRule[]): Promise<void> {
+  if (!hasAdminKey()) throw new AppError("maintenance");
+  const results = await Promise.all(rules.map((r) => hit(`${r.name}:u:${userId}`, r)));
+  if (results.some((r) => typeof r?.allowed !== "boolean")) throw new AppError("maintenance");
+  const waits = results.flatMap((r) => (r && !r.allowed ? [Math.max(1, r.retryAfter)] : []));
+  if (waits.length) {
+    const retryAfter = Math.max(...waits);
+    throw new AppError("rate_limited", undefined, { retryAfter }, { "retry-after": String(retryAfter) });
+  }
+}
+
 export function clientIp(request: Request): string {
   const fwd = request.headers.get("x-forwarded-for");
   const first = fwd?.split(",")[0]?.trim();

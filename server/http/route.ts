@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { IDEMPOTENCY_HEADER } from "@/shared/contracts/common";
 import { clearSessionCookies } from "../auth/cookies";
-import { resolveSession, type Session } from "../auth/session";
+import { resolveAppSession, resolveSession, type Session } from "../auth/session";
 import { extensionOrigins } from "@/shared/extension-ids";
 import { appOrigin } from "../env";
 import { createLogger, hashId, type Logger } from "../observability/logger";
@@ -32,7 +32,15 @@ export interface RouteOptions<B extends Schema, Q extends Schema, A extends bool
   skipCsrf?: boolean;
   /** Also accept mutations from the companion extension's background sync (its origin, plus the CSRF header). */
   allowExtension?: boolean;
+  /**
+   * For connected apps (/api/mcp): the session comes from an Authorization: Bearer app token.
+   * Cookies are ignored, so there is nothing for CSRF to abuse.
+   */
+  bearer?: boolean;
 }
+
+/** Tells Claude where to sign in (RFC 9728). */
+const bearerChallenge = () => `Bearer resource_metadata="${appOrigin()}/api/mcp/metadata", scope="email"`;
 
 export interface RouteCtx<B extends Schema, Q extends Schema, A extends boolean, P> {
   request: Request;
@@ -81,14 +89,14 @@ export function route<
 
     try {
       const hasBody = !["GET", "HEAD", "DELETE"].includes(request.method);
-      if (!opts.skipCsrf) assertSameOrigin(request, appOrigin(), opts.allowExtension ? extensionOrigins() : []);
+      if (!opts.skipCsrf && !opts.bearer) assertSameOrigin(request, appOrigin(), opts.allowExtension ? extensionOrigins() : []);
 
       const declared = Number(request.headers.get("content-length") ?? "0");
       const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
       if (declared > maxBytes) throw new AppError("payload_too_large");
 
       const ip = clientIp(request);
-      const { session, setCookies } = await resolveSession(request);
+      const { session, setCookies } = opts.bearer ? { session: await resolveAppSession(request), setCookies: [] } : await resolveSession(request);
       cookies.push(...setCookies);
       hadSession = session !== null;
       const authRequired = opts.auth !== false;
@@ -166,9 +174,11 @@ export function route<
     } catch (e) {
       if (isAppError(e)) {
         // A service rejected a session that verified (e.g. the account was deleted): drop its cookies.
-        if (e.code === "unauthenticated" && hadSession) cookies.push(...clearSessionCookies());
+        if (e.code === "unauthenticated" && hadSession && !opts.bearer) cookies.push(...clearSessionCookies());
         if (e.status >= 500) log.error("http.app_error", { code: e.code, message: e.message });
-        return finish(errorEnvelope(e, requestId));
+        const res = errorEnvelope(e, requestId);
+        if (opts.bearer && e.status === 401) res.headers.set("www-authenticate", bearerChallenge());
+        return finish(res);
       }
       log.error("http.unhandled", { error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
       return finish(errorEnvelope(new AppError("internal"), requestId));
