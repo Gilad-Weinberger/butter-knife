@@ -2637,8 +2637,8 @@ Response `data`:
             "type": "string",
             "enum": [
               "not_started",
-              "stuck",
               "in_progress",
+              "stuck",
               "final_touches",
               "submitted",
               "ignored"
@@ -2898,8 +2898,8 @@ Response `data`:
                 "type": "string",
                 "enum": [
                   "not_started",
-                  "stuck",
                   "in_progress",
+                  "stuck",
                   "final_touches",
                   "submitted",
                   "ignored"
@@ -3077,8 +3077,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -3376,8 +3376,8 @@ Body:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -3416,8 +3416,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -3727,8 +3727,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -3997,8 +3997,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -4446,8 +4446,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -4732,8 +4732,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -4973,8 +4973,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -5272,8 +5272,8 @@ Body:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"
@@ -5312,8 +5312,8 @@ Response `data`:
       "type": "string",
       "enum": [
         "not_started",
-        "stuck",
         "in_progress",
+        "stuck",
         "final_touches",
         "submitted",
         "ignored"

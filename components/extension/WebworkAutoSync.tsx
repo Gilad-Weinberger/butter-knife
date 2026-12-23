@@ -2,12 +2,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { invalidatePlanning } from "@/lib/api-client/queries";
-import { sendSyncConfig } from "@/lib/extension/bridge";
-import { useGradescopeReady } from "@/lib/extension/use-gradescope-ready";
 import { useWebworkReady } from "@/lib/extension/use-webwork-ready";
 import { WEBWORK_SYNC_KEY, syncWebwork } from "@/lib/extension/webwork-sync";
 
-/** At most one sync per 10 minutes from app loads (the extension also syncs every 30 minutes). */
+/** At most one sync per 10 minutes from app loads. */
 const EVERY_MS = 10 * 60 * 1000;
 
 function lastSync(): number {
@@ -21,23 +19,14 @@ function lastSync(): number {
 /**
  * Keeps WebWork fresh while the app is open: when the extension is installed and Moodle is
  * connected (submitted tracking), re-reads the WebWork set lists and scores on app load, at
- * most every 10 minutes, quietly. It also hands the extension the semester for its own
- * 30-minute background sync. WebWork has no calendar export, so the extension is the only way
- * its deadlines and progress update.
+ * most every 10 minutes, quietly. The extension never syncs by itself, so nothing is read while
+ * the app is closed. WebWork has no calendar export, so the extension is the only way its
+ * deadlines and progress update.
  */
 export function WebworkAutoSync() {
-  const { ready, installed, semester } = useWebworkReady();
-  const gradescope = useGradescopeReady();
+  const { ready, semester } = useWebworkReady();
   const qc = useQueryClient();
   const ran = useRef(false);
-  const configured = useRef<string | null>(null);
-
-  useEffect(() => {
-    const config = `${semester}:${gradescope.connected}`;
-    if (!installed || !semester || !gradescope.loaded || configured.current === config) return;
-    configured.current = config;
-    void sendSyncConfig(semester, gradescope.connected);
-  }, [installed, semester, gradescope.connected, gradescope.loaded]);
 
   useEffect(() => {
     if (ran.current || !ready || !semester) return;

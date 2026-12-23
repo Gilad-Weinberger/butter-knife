@@ -21,18 +21,24 @@ import { applyCoupling, IGNORED, statusForProgress, type Status } from "@/shared
 import type { Session } from "../auth/session";
 import type { Database, Json } from "../db/database.types";
 import { AppError, fromDbError, notFound } from "../http/errors";
+import { logger } from "../observability/logger";
 import { PrefsSchema } from "@/shared/contracts/me";
 import { effectiveMuted } from "@/shared/domain/source-choice";
 import { enrolledCourses, midtermsInRange, resolveSemester, type EnrolledCourse } from "./semester-scope";
 
 type StateRow = Database["public"]["Tables"]["assignment_states"]["Row"];
-type AssignmentRow = Database["public"]["Tables"]["assignments"]["Row"];
+/** Everything but the staff's text, which only assignmentText() returns. */
+type AssignmentRow = Omit<Database["public"]["Tables"]["assignments"]["Row"], "description_html">;
 type TaskRow = Database["public"]["Tables"]["custom_tasks"]["Row"];
 type Ref = { kind: "assignment" | "task"; id: string };
 
 const RECENT_MS = 72 * 3600_000;
 const REMOVED_VISIBLE_MS = 14 * 86_400_000;
 const STATE_COLUMNS = "id, assignment_id, task_id, status, progress, success_rate, version, notes_version, archived_at";
+
+// The database refuses "*" on this table: description_html is not readable directly.
+const ASSIGNMENT_COLUMNS =
+  "id, semester, course_id, source, external_id, title, description_hash, url, opens_at, due_at, due_changed_at, first_seen_at, updated_at, removed_at";
 
 const recent = (iso: string | null, now: number) => (iso ? now - new Date(iso).getTime() < RECENT_MS : false);
 const minutesBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60_000);
@@ -66,7 +72,7 @@ export function notYetOpen(a: Pick<AssignmentRow, "source" | "opens_at">, now: n
 async function gradescopeRows(session: Session, filter: { courseId?: string; baseId?: string } = {}) {
   let q = session.db
     .from("gradescope_items")
-    .select("assignment_id, base_id, submitted, origin, assignments!gradescope_items_assignment_id_fkey!inner(*)")
+    .select(`assignment_id, base_id, submitted, origin, assignments!gradescope_items_assignment_id_fkey!inner(${ASSIGNMENT_COLUMNS})`)
     .eq("user_id", session.userId);
   if (filter.courseId) q = q.eq("assignments.course_id", filter.courseId);
   if (filter.baseId) q = q.eq("base_id", filter.baseId);
@@ -144,7 +150,7 @@ export async function listItems(session: Session, semesterParam?: string): Promi
     courseIds.length
       ? db
           .from("assignments")
-          .select("*")
+          .select(ASSIGNMENT_COLUMNS)
           .in("course_id", courseIds)
           .or(`removed_at.is.null,removed_at.gt.${new Date(now - REMOVED_VISIBLE_MS).toISOString()}`)
       : Promise.resolve({ data: [] as AssignmentRow[], error: null }),
@@ -269,9 +275,22 @@ async function loadState(session: Session, ref: Ref): Promise<StateRow | null> {
 }
 
 async function loadAssignment(session: Session, id: string): Promise<AssignmentRow> {
-  const { data, error } = await session.db.from("assignments").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await session.db.from("assignments").select(ASSIGNMENT_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw fromDbError(error, "Assignment");
   if (!data) throw notFound("Assignment");
+  return data;
+}
+
+/**
+ * The text course staff wrote, only when one of the student's own connections delivered the
+ * assignment. It is an extra: if it can't be read, the item opens without it.
+ */
+export async function assignmentText(session: Session, id: string): Promise<string | null> {
+  const { data, error } = await session.db.rpc("assignment_text", { p_assignment_id: id });
+  if (error) {
+    logger.warn("assignment_text.failed", { code: error.code });
+    return null;
+  }
   return data;
 }
 
@@ -292,7 +311,7 @@ async function courseById(session: Session, courseId: string | null): Promise<En
   if (!courseId) return undefined;
   const { data } = await session.db
     .from("enrollments")
-    .select("hidden, color_override, muted_sources, courses!inner(id, number, name_he, name_en, color_index)")
+    .select("hidden, color_override, muted_sources, courses!inner(id, number, name_he, name_en, color_index, semester)")
     .eq("user_id", session.userId)
     .eq("course_id", courseId)
     .maybeSingle();
@@ -304,7 +323,7 @@ async function courseById(session: Session, courseId: string | null): Promise<En
     nameEn: data.courses.name_en,
     colorIndex: data.color_override ?? data.courses.color_index,
     hidden: data.hidden,
-    mutedSources: effectiveMuted(data.courses.number, data.muted_sources),
+    mutedSources: effectiveMuted(data.courses, data.muted_sources),
   };
 }
 
@@ -341,12 +360,13 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
   }
 
   const a = await loadAssignment(session, ref.id);
-  const [course, overrideRes, estimateRes, versionsRes, pulseRes] = await Promise.all([
+  const [course, overrideRes, estimateRes, versionsRes, pulseRes, descriptionHtml] = await Promise.all([
     courseById(session, a.course_id),
     db.from("user_assignment_overrides").select("due_at").eq("user_id", session.userId).eq("assignment_id", a.id).maybeSingle(),
     db.from("personal_estimates").select("hours").eq("user_id", session.userId).eq("assignment_id", a.id).maybeSingle(),
     db.from("assignment_versions").select("field, old_value, new_value, detected_at").eq("assignment_id", a.id).order("detected_at", { ascending: false }).limit(50),
     db.rpc("assignment_pulse", { p_assignment_id: a.id }),
+    assignmentText(session, a.id),
   ]);
   if (!course) throw notFound("Assignment"); // enrolled but hidden, or not enrolled
   if (course.mutedSources.includes(a.source)) throw notFound("Assignment"); // its source is off for this course
@@ -376,7 +396,7 @@ export async function getItem(session: Session, ref: Ref): Promise<ItemDetail> {
     removed: a.removed_at !== null,
     plannedMinutes,
     estimateHours: estimate,
-    descriptionHtml: a.description_html,
+    descriptionHtml,
     versions: (versionsRes.data ?? []).map((v) => ({ field: v.field, oldValue: v.old_value, newValue: v.new_value, detectedAt: v.detected_at })),
     blocks,
     notesVersion: state?.notes_version ?? 0,

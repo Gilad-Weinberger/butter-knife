@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { nextStep, prevStep, progressOf, stepsFor, type OnboardingFlow } from "@/components/onboarding/steps";
+import { nextStep, prevStep, progressOf, resumeStep, stepsFor, type OnboardingFlow } from "@/components/onboarding/steps";
 
 const START = ["language", "semester", "faculty", "tools"];
 const flow = (path: OnboardingFlow["path"], tools: OnboardingFlow["tools"], needs: OnboardingFlow["needs"] = []): OnboardingFlow => ({ path, tools, needs });
 const ALL = ["moodle", "cheesefork", "grpp", "webwork", "gradescope"] as const;
 const MANUAL = ["cheesefork", "moodle", "grpp"] as const;
+
+describe("resumeStep", () => {
+  it("opens the first unanswered question, else the tools", () => {
+    expect(resumeStep({ currentSemester: null, faculty: null })).toBe("language");
+    expect(resumeStep({ currentSemester: "202601", faculty: null })).toBe("faculty");
+    expect(resumeStep({ currentSemester: "202601", faculty: "physics" })).toBe("tools");
+  });
+});
 
 describe("onboarding paths", () => {
   it("asks for the faculty and the tools before how to connect them", () => {

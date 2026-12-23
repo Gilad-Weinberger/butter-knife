@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { FormError } from "@/components/connect/ConnectParts";
 import { GradescopeCoursePicker } from "@/components/connect/GradescopeCoursePicker";
+import { ConnectNotice } from "@/components/connect/ConnectNotice";
 import { gradescopeError, useGradescopeConnect } from "@/components/connect/use-gradescope-connect";
 import { TaskList, TaskRow } from "@/components/onboarding/TaskList";
 import { Button } from "@/components/ui/Button";
@@ -35,6 +36,7 @@ export function GradescopeConnect({ onConnected }: { onConnected: () => void }) 
         />
       </TaskList>
       <p className="mt-4 text-meta text-muted">{t("signInNote")}</p>
+      <ConnectNotice kind="gradescope" className="mt-4" />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button onClick={() => void run().then((r) => r?.status === "ok" && onConnected())} disabled={busy || !ext.installed || !semester}>
           {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}

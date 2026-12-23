@@ -1,15 +1,16 @@
 "use client";
-import { AlertTriangle, ChevronDown, PanelLeftClose, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, PanelLeftClose, Search, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AssignmentCard } from "@/components/cards/AssignmentCard";
+import { resumeStep } from "@/components/onboarding/steps";
 import { CourseDot } from "@/components/ui/CourseDot";
 import { RefreshSources } from "./RefreshSources";
 import { FILTERS, filterCounts, groupOpen, ignoredItems, isOpen, matches, recentDone, searchMatches } from "./sidebar-model";
 import { useActiveSemester, useFeeds, useItems, useMe } from "@/lib/api-client/queries";
 import { useUi, type SidebarFilter } from "@/lib/stores/ui";
-import { fixHref, selectedTools } from "@/shared/domain/plugins";
+import { connectedPlugins, fixHref, selectedTools } from "@/shared/domain/plugins";
 import type { Item } from "@/shared/contracts/planning";
 
 const DONE_PREVIEW = 5;
@@ -80,7 +81,7 @@ export function Sidebar() {
           const tone =
             f === "overdue"
               ? "bg-overdue-tint text-overdue-ink aria-pressed:bg-overdue-ink aria-pressed:text-bg"
-              : `bg-paper ${empty ? "text-subtle" : "text-muted"} aria-pressed:bg-ink aria-pressed:text-bg`;
+              : `bg-paper text-muted aria-pressed:bg-ink aria-pressed:text-bg`;
           return (
             <button
               key={f}
@@ -90,10 +91,10 @@ export function Sidebar() {
               aria-label={t("filterCount", { label, count: counts[f] })}
               title={searching ? t("filtersOffWhileSearching") : undefined}
               onClick={() => !searching && setFilter(f)}
-              className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-meta font-semibold transition-opacity ${tone} ${searching ? "cursor-default opacity-50" : ""}`}
+              className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1 text-meta ${empty ? "font-normal" : "font-semibold"} transition-opacity ${tone} ${searching ? "cursor-default opacity-50" : ""}`}
             >
               <span aria-hidden>{label}</span>
-              <span aria-hidden className="font-mono text-[0.6875rem] opacity-80">
+              <span aria-hidden className="font-mono text-[0.6875rem]">
                 {counts[f]}
               </span>
             </button>
@@ -126,7 +127,7 @@ export function Sidebar() {
             <X className="size-4 text-muted" />
           </button>
         ) : (
-          <kbd aria-hidden className="rounded-[6px] bg-surface px-1.5 font-mono text-[0.6875rem] text-subtle">
+          <kbd aria-hidden className="rounded-[6px] bg-surface px-1.5 font-mono text-[0.6875rem] text-muted">
             /
           </kbd>
         )}
@@ -155,7 +156,7 @@ export function Sidebar() {
                 className="flex w-full items-center gap-2 rounded-tile px-1 py-1.5 text-start text-meta font-bold text-muted hover:text-ink"
               >
                 <CourseDot index={g.color} />
-                {g.number && <span className="shrink-0 font-mono font-medium text-subtle">{g.number}</span>}
+                {g.number && <span className="shrink-0 font-mono font-medium text-muted">{g.number}</span>}
                 <span className="flex-1 truncate">{g.name}</span>
                 <span className="font-mono">{g.items.length}</span>
                 <ChevronDown className={`size-4 transition-transform ${isCollapsed ? "-rotate-90 rtl:rotate-90" : ""}`} aria-hidden />
@@ -227,7 +228,7 @@ function StatusGroup({ id, title, count, forceOpen, hint, children }: { id: stri
       </h3>
       {isOpenGroup && (
         <div className="mt-1 grid grid-cols-1 gap-2">
-          {hint && <p className="px-1 text-meta text-subtle">{hint}</p>}
+          {hint && <p className="px-1 text-meta text-muted">{hint}</p>}
           {children}
         </div>
       )}
@@ -264,11 +265,24 @@ function SkeletonCards({ n }: { n: number }) {
   );
 }
 
+/** With at most one tool connected: back to onboarding. After that: the main tools still missing. */
 function SetupChecklist() {
   const t = useTranslations("sidebar");
   const me = useMe();
   const feeds = useFeeds();
-  if (!me.data || !feeds.data || me.data.prefs.dismissedSetupChecklist) return null;
+  const semester = useActiveSemester();
+  if (!me.data || !feeds.data || !semester || me.data.prefs.dismissedSetupChecklist) return null;
+  if (connectedPlugins(feeds.data, semester).length <= 1) {
+    return (
+      <Link
+        href={`/app/onboarding/${resumeStep(me.data)}`}
+        className="flex shrink-0 items-center justify-between gap-2 rounded-tile bg-sky p-3 font-semibold text-sky-ink outline-none hover:underline focus-visible:shadow-(--focus-ring)"
+      >
+        {t("continueOnboarding")}
+        <ChevronRight className="rtl-flip size-4 shrink-0" aria-hidden />
+      </Link>
+    );
+  }
   const has = (k: string) => feeds.data.some((f) => f.kind === k);
   // Only what the student picked in onboarding (both, until they pick).
   const tools = selectedTools(me.data.prefs.onboardingTools, me.data.faculty);

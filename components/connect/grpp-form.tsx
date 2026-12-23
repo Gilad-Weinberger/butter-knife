@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink, KeyRound, Link2, Loader2, Puzzle, ShieldCheck, UserRound } from "lucide-react";
+import { ExternalLink, Link2, Loader2, Puzzle, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
@@ -15,11 +15,6 @@ const GRPP_ORIGIN = "https://grades.cs.technion.ac.il";
 const LINK_RE = /^https:\/\/grades\.cs\.technion\.ac\.il\/cal\/[^/\s]+\/[^/\s]+\/?$/i;
 const DEV_LINK_RE = /^http:\/\/localhost:4010\/cal\/[^/\s]+\/[^/\s]+\/?$/;
 
-/** Same rule as server/ingest/feed-url.ts grppCalendarUrl (the server re-checks the link). */
-function calendarUrl(uid: string, password: string): string {
-  return `${GRPP_ORIGIN}/cal/${encodeURIComponent(uid.trim())}/${encodeURIComponent(password)}`;
-}
-
 function linkOk(v: string): boolean {
   const t = v.trim();
   return LINK_RE.test(t) || (process.env.NODE_ENV === "development" && DEV_LINK_RE.test(t));
@@ -28,8 +23,8 @@ function linkOk(v: string): boolean {
 /**
  * GR++ (grades.cs): CS homework deadlines from the student's GR++ calendar link (GR++ →
  * Settings → Auto-update, at the bottom of the page). With the extension, it fetches the link
- * itself. Typing the user ID and calendar password stays as a fallback. The link is stored
- * only in Vault and shown masked. Shared by onboarding and Settings → Plugins.
+ * itself; without it, the student pastes the link. We never ask for a user ID or password.
+ * The link is stored only in Vault and shown masked. Shared by onboarding and Settings → Plugins.
  */
 export function useGrppForm(onConnected: () => void) {
   const t = useTranslations("onboarding.grpp");
@@ -37,9 +32,6 @@ export function useGrppForm(onConnected: () => void) {
   const semester = useActiveSemester();
   const create = useCreateFeed();
   const ext = useExtension();
-  const [mode, setMode] = useState<"link" | "fields">("link");
-  const [uid, setUid] = useState("");
-  const [password, setPassword] = useState("");
   const [link, setLink] = useState("");
   const [preview, setPreview] = useState<FeedPreview | null>(null);
   const [checking, setChecking] = useState(false);
@@ -48,8 +40,8 @@ export function useGrppForm(onConnected: () => void) {
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const url = mode === "link" ? link.trim() : uid.trim() && password ? calendarUrl(uid, password) : "";
-  const urlOk = mode === "fields" || linkOk(link);
+  const url = link.trim();
+  const urlOk = linkOk(link);
 
   const errorText = (e: unknown) => {
     const code = e instanceof ApiError ? e.code : "generic";
@@ -84,7 +76,6 @@ export function useGrppForm(onConnected: () => void) {
     try {
       const out = await captureGrppLink(ctrl.signal);
       if (out.kind === "link") {
-        setMode("link");
         setLink(out.link);
         await check(out.link);
       } else {
@@ -103,7 +94,6 @@ export function useGrppForm(onConnected: () => void) {
     setError(null);
     try {
       const res = await create.mutateAsync({ kind: "grpp", url, semester });
-      setPassword("");
       setLink("");
       if (res.firstSync.result === "failed") setError(to("errors.firstSyncFailed"));
       else onConnected();
@@ -118,22 +108,19 @@ export function useGrppForm(onConnected: () => void) {
   };
 
   return {
-    mode, uid, password, link, urlOk, preview, checking, fetching, error, check, connect, fetchLink, cancelFetch,
+    link, urlOk, preview, checking, fetching, error, check, connect, fetchLink, cancelFetch,
     connecting: create.isPending,
     canFetch: ext.installed === true,
     canCheck: Boolean(url && urlOk && !checking && !fetching && semester),
-    toggleMode: () => (setMode(mode === "link" ? "fields" : "link"), edited()),
     editLink: (v: string) => (setLink(v), edited()),
-    editUid: (v: string) => (setUid(v), edited()),
-    editPassword: (v: string) => (setPassword(v), edited()),
   };
 }
 export type GrppForm = ReturnType<typeof useGrppForm>;
 
 export function GrppFields({ form }: { form: GrppForm }) {
-  const { mode, uid, password, link, urlOk, fetching } = form;
+  const { link, urlOk, fetching } = form;
   const t = useTranslations("onboarding.grpp");
-  const ids = { uid: useId(), pw: useId(), link: useId() };
+  const linkId = useId();
   const input = "h-12 w-full bg-transparent text-body outline-none";
   const b = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
   return (
@@ -167,66 +154,37 @@ export function GrppFields({ form }: { form: GrppForm }) {
         </div>
       )}
 
-      {mode === "link" ? (
-        <>
-          {form.canFetch && <p className="mb-2 text-meta font-semibold text-muted">{t("orByHand")}</p>}
-          <ol className="grid list-decimal gap-1 ps-5 text-meta">
-            <li>
-              {t("s1")}{" "}
-              <a href={GRPP_ORIGIN} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold underline">
-                {t("open")}
-                <ExternalLink className="size-3.5" aria-hidden />
-              </a>
-            </li>
-            <li>{t.rich("s2", { b })}</li>
-            <li>{t.rich("s3", { b })}</li>
-          </ol>
-          <label htmlFor={ids.link} className="mt-4 block text-meta font-semibold text-muted">
-            {t("link")}
-          </label>
-          <div className="mt-1 flex items-center gap-2 rounded-input bg-paper px-3 ring-within">
-            <Link2 className="size-4 text-muted" aria-hidden />
-            <input
-              id={ids.link}
-              dir="ltr"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              value={link}
-              placeholder="https://grades.cs.technion.ac.il/cal/…"
-              aria-invalid={(link.trim() !== "" && !urlOk) || undefined}
-              onChange={(e) => form.editLink(e.target.value)}
-              className={input}
-            />
-          </div>
-          {link.trim() !== "" && !urlOk && <p className="mt-1 text-meta text-overdue-ink">{t("linkHint")}</p>}
-        </>
-      ) : (
-        <div className="grid gap-3">
-          <div>
-            <label htmlFor={ids.uid} className="block text-meta font-semibold text-muted">
-              {t("uid")}
-            </label>
-            <div className="mt-1 flex items-center gap-2 rounded-input bg-paper px-3 ring-within">
-              <UserRound className="size-4 text-muted" aria-hidden />
-              <input id={ids.uid} dir="ltr" inputMode="numeric" autoComplete="off" spellCheck={false} value={uid} onChange={(e) => form.editUid(e.target.value)} className={input} />
-            </div>
-          </div>
-          <div>
-            <label htmlFor={ids.pw} className="block text-meta font-semibold text-muted">
-              {t("password")}
-            </label>
-            <div className="mt-1 flex items-center gap-2 rounded-input bg-paper px-3 ring-within">
-              <KeyRound className="size-4 text-muted" aria-hidden />
-              <input id={ids.pw} dir="ltr" type="password" autoComplete="off" value={password} onChange={(e) => form.editPassword(e.target.value)} className={input} />
-            </div>
-            <p className="mt-1 text-meta text-muted">{t("passwordHint")}</p>
-          </div>
-        </div>
-      )}
-      <button type="button" onClick={form.toggleMode} className="mt-3 text-meta text-muted underline">
-        {mode === "link" ? t("useFields") : t("useLink")}
-      </button>
+      {form.canFetch && <p className="mb-2 text-meta font-semibold text-muted">{t("orByHand")}</p>}
+      <ol className="grid list-decimal gap-1 ps-5 text-meta">
+        <li>
+          {t("s1")}{" "}
+          <a href={GRPP_ORIGIN} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold underline">
+            {t("open")}
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        </li>
+        <li>{t.rich("s2", { b })}</li>
+        <li>{t.rich("s3", { b })}</li>
+      </ol>
+      <label htmlFor={linkId} className="mt-4 block text-meta font-semibold text-muted">
+        {t("link")}
+      </label>
+      <div className="mt-1 flex items-center gap-2 rounded-input bg-paper px-3 ring-within">
+        <Link2 className="size-4 text-muted" aria-hidden />
+        <input
+          id={linkId}
+          dir="ltr"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          value={link}
+          placeholder="https://grades.cs.technion.ac.il/cal/…"
+          aria-invalid={(link.trim() !== "" && !urlOk) || undefined}
+          onChange={(e) => form.editLink(e.target.value)}
+          className={input}
+        />
+      </div>
+      {link.trim() !== "" && !urlOk && <p className="mt-1 text-meta text-overdue-ink">{t("linkHint")}</p>}
 
       <p className="mt-4 flex items-start gap-2 text-meta text-muted">
         <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />

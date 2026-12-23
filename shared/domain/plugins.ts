@@ -91,6 +91,11 @@ export function pluginState(id: PluginId, feeds: readonly FeedLike[], semester: 
   return own.every((f) => f.status === "ok") ? "ok" : "attention";
 }
 
+/** The plugins connected this semester, also those that need fixing. Claude (MCP) has no feed, so it never counts. */
+export function connectedPlugins(feeds: readonly FeedLike[], semester: string | null): PluginId[] {
+  return PLUGIN_IDS.filter((id) => pluginState(id, feeds, semester) !== "available");
+}
+
 /** The plugin a feed belongs to this semester, or null (another semester, or a generic calendar). */
 export function pluginOfFeed(feed: FeedLike, semester: string | null): PluginId | null {
   if (feed.semester !== semester) return null;
@@ -106,6 +111,15 @@ export function fixHref(badFeeds: readonly FeedLike[], semester: string | null):
 
 export const SETTINGS_SECTIONS = ["account", "plugins", "courses", "privacy"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+/** The two sides of the plugins list: the course sites, and the AI tools that connect over MCP. */
+export const PLUGIN_TABS = ["sites", "mcp"] as const;
+export type PluginTab = (typeof PLUGIN_TABS)[number];
+
+/** The side of the list in the settings URL hash: `#plugins/mcp`, else the course sites. */
+export function parsePluginTab(hash: string): PluginTab {
+  return hash.replace(/^#/, "") === "plugins/mcp" ? "mcp" : "sites";
+}
 
 /** The section (and plugin) in the settings URL hash. #feeds and #status are the old sections. */
 export function parseSettingsHash(hash: string): { section: SettingsSection; plugin: SettingsPluginId | null } {

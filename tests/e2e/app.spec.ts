@@ -16,6 +16,8 @@ const errorsOf = (page: Page) => {
 };
 
 async function axe(page: Page) {
+  // Cards fade in: measured halfway, their text looks too pale.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   return violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(" ")}`);
 }
@@ -36,6 +38,26 @@ test("home: sidebar + calendar, no serious axe violations, no console errors", a
   expect(errors).toEqual([]);
 });
 
+test("the calendar's hours scroll with the keyboard", async ({ page }) => {
+  const area = page.locator("#calendar [data-scroll-area]");
+  await expect(area).toHaveCount(1);
+  await expect(area).toHaveAttribute("tabindex", "0");
+  await area.focus();
+  const top = () => area.evaluate((el) => el.scrollTop);
+  await page.keyboard.press("Home");
+  await expect.poll(top).toBe(0);
+  await page.keyboard.press("End");
+  await expect.poll(top).toBeGreaterThan(0);
+
+  // On a short screen the other views scroll too.
+  await page.setViewportSize({ width: 1280, height: 480 });
+  for (const n of [2, 3]) {
+    await page.locator("#calendar button[aria-pressed]").nth(n).click();
+    if (n === 2) await expect(area).toHaveCount(1);
+    expect(await axe(page)).toEqual([]);
+  }
+});
+
 test("drag a card onto the calendar, then undo", async ({ page }) => {
   const card = page.locator(".cfpp-draggable").first();
   const target = page.locator("#calendar").getByText("13:00", { exact: true }).first();
@@ -51,12 +73,20 @@ test("drag a card onto the calendar, then undo", async ({ page }) => {
 
   const deleted = page.waitForResponse((r) => r.url().includes("/api/v1/work-blocks/") && r.request().method() === "DELETE");
   // Scheduling is confirmed quietly (no toast on screen): Ctrl+Z undoes it.
-  await page.keyboard.press("Control+z");
+  // The undo is ready just after the response, so press until it is taken.
+  let undone = false;
+  void deleted.then(() => (undone = true), () => {});
+  await expect(async () => {
+    if (!undone) await page.keyboard.press("Control+z");
+    await page.waitForTimeout(300);
+    expect(undone).toBe(true);
+  }).toPass({ timeout: 2_900 });
   expect((await deleted).status()).toBe(204);
 });
 
 test("peek opens on click and closes with Esc; the item page and settings pass axe", async ({ page }) => {
-  await page.locator(".cfpp-draggable").first().click();
+  // The title, not the card's middle: a card with parts has its own links there.
+  await page.locator(".cfpp-draggable .cfpp-card-open").first().click();
   const peek = page.getByRole("dialog");
   await expect(peek).toBeVisible();
   expect(await axe(page)).toEqual([]);
@@ -65,7 +95,7 @@ test("peek opens on click and closes with Esc; the item page and settings pass a
 
   const id = await page.locator(".cfpp-draggable[data-ref-kind=assignment]").first().getAttribute("data-ref-id");
   await page.goto(`/app/a/${id}`);
-  await expect(page.getByRole("tablist")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
   expect(await axe(page)).toEqual([]);
 
   await page.goto("/app/settings#plugins");
@@ -133,7 +163,7 @@ test.describe("sidebar", () => {
 
   test("the card whose peek is open is marked current", async ({ page }) => {
     const card = sidebar(page).locator(".cfpp-draggable").first();
-    await card.click();
+    await card.locator(".cfpp-card-open").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(card).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("Escape");

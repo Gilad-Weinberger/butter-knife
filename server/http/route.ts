@@ -3,7 +3,6 @@ import { z } from "zod";
 import { IDEMPOTENCY_HEADER } from "@/shared/contracts/common";
 import { clearSessionCookies } from "../auth/cookies";
 import { resolveAppSession, resolveSession, type Session } from "../auth/session";
-import { extensionOrigins } from "@/shared/extension-ids";
 import { appOrigin } from "../env";
 import { createLogger, hashId, type Logger } from "../observability/logger";
 import { assertSameOrigin } from "./csrf";
@@ -30,8 +29,6 @@ export interface RouteOptions<B extends Schema, Q extends Schema, A extends bool
   maxBytes?: number;
   /** Skip the CSRF check (only for endpoints authenticated otherwise, e.g. cron with a Bearer secret). */
   skipCsrf?: boolean;
-  /** Also accept mutations from the companion extension's background sync (its origin, plus the CSRF header). */
-  allowExtension?: boolean;
   /**
    * For connected apps (/api/mcp): the session comes from an Authorization: Bearer app token.
    * Cookies are ignored, so there is nothing for CSRF to abuse.
@@ -89,7 +86,7 @@ export function route<
 
     try {
       const hasBody = !["GET", "HEAD", "DELETE"].includes(request.method);
-      if (!opts.skipCsrf && !opts.bearer) assertSameOrigin(request, appOrigin(), opts.allowExtension ? extensionOrigins() : []);
+      if (!opts.skipCsrf && !opts.bearer) assertSameOrigin(request, appOrigin());
 
       const declared = Number(request.headers.get("content-length") ?? "0");
       const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;

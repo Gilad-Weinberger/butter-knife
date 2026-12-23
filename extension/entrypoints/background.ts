@@ -19,19 +19,13 @@ import {
 import { CHEESEFORK_FIXTURE_HOME, CHEESEFORK_HOME, cheeseforkPage, readCheeseforkLink, type CheeseforkReport } from "@/lib/cheesefork";
 import {
   GRADESCOPE_ORIGIN,
-  GS_ALARM,
-  GS_ALARM_MIN,
-  GS_EVERY_MS,
   PAUSE_MS,
-  gradescopeImportBody,
   isAccountPage,
   parseAccount,
   parseCourse,
-  readPlan,
   type GsAssignment,
   type GsCourse,
 } from "@/lib/gradescope";
-import { CSRF_HEADERS, SYNC_ALARM, SYNC_PERIOD_MIN, buildImportBody, parseConfig, readData, readTools, shouldRun } from "@/lib/sync";
 
 declare const __CFPP_ORIGINS__: string[];
 declare const __CFPP_ALLOW_FIXTURE__: boolean;
@@ -43,7 +37,8 @@ declare const __CFPP_CHEESEFORK_FIXTURE__: boolean;
 /**
  * The service worker. It only talks to the Cheesefork++ page (externally_connectable) and only
  * watches the one sign-in tab it opened. State lives in storage.session (memory only, cleared
- * when the browser closes) because MV3 stops the worker whenever it is idle.
+ * when the browser closes) because MV3 stops the worker whenever it is idle. There are no timers:
+ * it reads a site only when the app asks, so never while Cheesefork++ is closed.
  */
 
 interface Attempt {
@@ -245,13 +240,7 @@ async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCo
   return { courses: [...byCourse.values()], opened: tools.length, withSets };
 }
 
-const CONFIG_KEY = "cfpp:sync";
-const LAST_WALK_KEY = "ww:lastWalkAt";
-const RUNNING_KEY = "ww:running";
-
 const GS_ORIGIN = __CFPP_GRADESCOPE_FIXTURE__ || GRADESCOPE_ORIGIN;
-const GS_LAST_KEY = "gs:lastSyncAt";
-const GS_RUNNING_KEY = "gs:running";
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -285,82 +274,10 @@ async function readCourses(ids: readonly string[]): Promise<Array<{ id: string; 
     }
     out.push({ id, assignments });
   }
-  await browser.storage.local.set({ [GS_LAST_KEY]: Date.now() });
   return out;
 }
 
-/** Every 6 hours, only while Gradescope is connected in the app: list → which to read → read → import. */
-async function backgroundGradescope(): Promise<void> {
-  const got = await browser.storage.local.get([CONFIG_KEY, GS_LAST_KEY]);
-  const config = parseConfig(got[CONFIG_KEY], new Set(__CFPP_ORIGINS__));
-  if (!config?.gradescope) return;
-  const running = (await browser.storage.session.get(GS_RUNNING_KEY))[GS_RUNNING_KEY];
-  const now = Date.now();
-  if (!shouldRun(now, typeof got[GS_LAST_KEY] === "number" ? got[GS_LAST_KEY] : null, typeof running === "number" ? running : null, GS_EVERY_MS)) return;
-  await browser.storage.session.set({ [GS_RUNNING_KEY]: now });
-  const post = (path: string, body: unknown) =>
-    fetch(`${config.origin}/api/v1/gradescope/${path}`, { method: "POST", credentials: "include", headers: { ...CSRF_HEADERS, "content-type": "application/json" }, body: JSON.stringify(body) });
-  try {
-    const account = await readAccount();
-    // Signed out or unreadable: wait for the next turn instead of asking every hour.
-    await browser.storage.local.set({ [GS_LAST_KEY]: now });
-    if (account.state !== "ok") return;
-    const res = await post("courses", { semester: config.semester, courses: account.courses.slice(0, 200) });
-    if (!res.ok) return;
-    const ids = readPlan(readData(await res.json()));
-    if (!ids?.length) return;
-    const body = gradescopeImportBody(config.semester, account.courses, await readCourses(ids));
-    if (body) await post("import", body);
-  } catch {
-    // offline or signed out: a later alarm tries again
-  } finally {
-    await browser.storage.session.remove(GS_RUNNING_KEY);
-  }
-}
-
 const senderOrigin = (sender: Sender) => sender.origin ?? (sender.url ? new URL(sender.url).origin : "");
-
-async function markWalked(): Promise<void> {
-  await browser.storage.local.set({ [LAST_WALK_KEY]: Date.now() });
-}
-
-/**
- * The 30-minute background sync: the same steps as the page's (tools → walk → import), with
- * the student's app session. Quietly does nothing when the app never sent its config, the
- * student is signed out, Moodle isn't connected, or a walk ran in the last 10 minutes.
- */
-async function backgroundSync(): Promise<void> {
-  const allowed = new Set(__CFPP_ORIGINS__);
-  const got = await browser.storage.local.get([CONFIG_KEY, LAST_WALK_KEY]);
-  const config = parseConfig(got[CONFIG_KEY], allowed);
-  if (!config) return;
-  const running = (await browser.storage.session.get(RUNNING_KEY))[RUNNING_KEY];
-  const now = Date.now();
-  if (!shouldRun(now, typeof got[LAST_WALK_KEY] === "number" ? got[LAST_WALK_KEY] : null, typeof running === "number" ? running : null)) return;
-  await browser.storage.session.set({ [RUNNING_KEY]: now });
-  try {
-    const qs = new URLSearchParams({ semester: config.semester });
-    const toolsRes = await fetch(`${config.origin}/api/v1/webwork/tools?${qs}`, { credentials: "include", headers: CSRF_HEADERS });
-    if (!toolsRes.ok) return;
-    const raw = readTools(readData(await toolsRes.json()));
-    const tools = raw ? parseTools(raw, { allowFixture: __CFPP_ALLOW_FIXTURE__ }) : null;
-    if (!tools || tools.length === 0) return;
-    const walked = await walkWebwork(tools);
-    await markWalked();
-    const body = buildImportBody(config.semester, walked.courses);
-    if (!body) return;
-    await fetch(`${config.origin}/api/v1/webwork/import`, {
-      method: "POST",
-      credentials: "include",
-      headers: { ...CSRF_HEADERS, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    // offline, signed out or WebWork down: the next alarm tries again
-  } finally {
-    await browser.storage.session.remove(RUNNING_KEY);
-  }
-}
 
 async function handle(req: Request, sender: Sender): Promise<Response> {
   switch (req.type) {
@@ -414,19 +331,12 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
       return { ok: true };
     }
 
-    case "config.set": {
-      // The origin was checked against the allowed app origins before handle() runs.
-      await browser.storage.local.set({ [CONFIG_KEY]: { semester: req.semester, origin: senderOrigin(sender), gradescope: req.gradescope } });
-      return { ok: true };
-    }
-
     case "webwork.start": {
       const tools = parseTools(req.tools, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
       if (!tools) return { ok: false, error: "bad_request" };
       const id = crypto.randomUUID();
       await saveAttempt(id, { kind: "webwork", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, result: null });
       void walkWebwork(tools).then(async (data) => {
-        await markWalked();
         const attempt = await getAttempt(id);
         if (attempt && !attempt.result) await saveAttempt(id, { ...attempt, result: { state: "data", data } });
       });
@@ -494,6 +404,9 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
 export default defineBackground(() => {
   const allowed = new Set(__CFPP_ORIGINS__);
 
+  // Versions before 0.10.0 kept their sync settings on the computer.
+  browser.runtime.onInstalled.addListener(() => void browser.storage.local.clear());
+
   browser.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     const origin = senderOrigin(sender);
     if (!allowed.has(origin)) {
@@ -509,18 +422,6 @@ export default defineBackground(() => {
       .then(sendResponse)
       .catch(() => sendResponse({ ok: false, error: "internal" } satisfies Response));
     return true; // the answer comes asynchronously
-  });
-
-  // WebWork every 30 minutes, even with no Cheesefork++ tab open (backgroundSync).
-  const ensureAlarm = async () => {
-    if (!(await browser.alarms.get(SYNC_ALARM))) await browser.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_PERIOD_MIN, delayInMinutes: 1 });
-    if (!(await browser.alarms.get(GS_ALARM))) await browser.alarms.create(GS_ALARM, { periodInMinutes: GS_ALARM_MIN, delayInMinutes: 5 });
-  };
-  browser.runtime.onInstalled.addListener(() => void ensureAlarm());
-  browser.runtime.onStartup.addListener(() => void ensureAlarm());
-  browser.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === SYNC_ALARM) void backgroundSync();
-    if (alarm.name === GS_ALARM) void backgroundGradescope();
   });
 
   // The launch.php response that carries the token. Observe only: nothing is blocked or changed.

@@ -7,8 +7,8 @@
 /** The work statuses, in display order (keys 1–5). */
 export const WORK_STATUSES = [
   "not_started",
-  "stuck",
   "in_progress",
+  "stuck",
   "final_touches",
   "submitted",
 ] as const;
@@ -27,7 +27,7 @@ export type Status = (typeof STATUSES)[number];
 
 export const STATUS_GROUPS = [
   { id: "todo", statuses: ["not_started"] },
-  { id: "in_progress", statuses: ["stuck", "in_progress"] },
+  { id: "in_progress", statuses: ["in_progress", "stuck"] },
   { id: "complete", statuses: ["final_touches", "submitted"] },
 ] as const satisfies ReadonlyArray<{ id: string; statuses: readonly Status[] }>;
 
@@ -36,8 +36,8 @@ export type StatusGroupId = (typeof STATUS_GROUPS)[number]["id"];
 /** Keyboard shortcut (1–5) for each status, in display order. */
 export const STATUS_SHORTCUT: Record<WorkStatus, number> = {
   not_started: 1,
-  stuck: 2,
-  in_progress: 3,
+  in_progress: 2,
+  stuck: 3,
   final_touches: 4,
   submitted: 5,
 };

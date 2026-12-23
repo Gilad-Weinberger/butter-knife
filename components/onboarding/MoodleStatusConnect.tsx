@@ -2,6 +2,7 @@
 import { Check, Copy, ExternalLink, Laptop, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ConnectNotice } from "@/components/connect/ConnectNotice";
 import { Button } from "@/components/ui/Button";
 import { ApiError } from "@/lib/api-client/fetcher";
 import { useFinishMoodleStatus, useStartMoodleStatus } from "@/lib/api-client/queries";
@@ -100,6 +101,7 @@ export function MoodleStatusConnect({
 
   return (
     <div className="grid gap-4">
+      <ConnectNotice kind="moodle" />
       <p className="flex items-start gap-2 rounded-tile bg-paper p-3 text-meta sm:hidden">
         <Laptop className="mt-0.5 size-4 shrink-0" aria-hidden />
         {t("mobile")}

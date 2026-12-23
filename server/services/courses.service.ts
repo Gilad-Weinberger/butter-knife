@@ -43,7 +43,7 @@ export async function listEnrollments(session: Session, semester: string): Promi
   // The choices the per-course source picker offers: every source the course has assignments from,
   // plus Moodle and GR++ whenever the student has that feed, so a source can be chosen before it
   // brings anything in. WebWork only where the course has sets: few courses use it.
-  // Gradescope likewise. GR++ only on CS courses (shared/domain/source-choice.ts).
+  // Gradescope likewise. GR++ only on CS courses that use it (shared/domain/source-choice.ts).
   const sources = new Map<string, Set<FeedSource>>();
   const connected = new Set<FeedSource>();
   const courseIds = data.map((e) => e.courses.id);
@@ -68,7 +68,7 @@ export async function listEnrollments(session: Session, semester: string): Promi
 
   return data
     .map((e) => {
-      const muted = effectiveMuted(e.courses.number, e.muted_sources);
+      const muted = effectiveMuted(e.courses, e.muted_sources);
       // An explicitly muted source stays listed with no assignments left, so it can be turned back on.
       const has = new Set([...connected, ...(sources.get(e.courses.id) ?? []), ...e.muted_sources.filter(isFeedSource)]);
       return {
@@ -77,7 +77,7 @@ export async function listEnrollments(session: Session, semester: string): Promi
         colorIndex: e.color_override ?? e.courses.color_index,
         colorOverride: e.color_override,
         hidden: e.hidden,
-        sources: FEED_SOURCES.filter((s) => has.has(s) && sourceAllowed(s, e.courses.number)),
+        sources: FEED_SOURCES.filter((s) => has.has(s) && sourceAllowed(s, e.courses)),
         mutedSources: muted,
       };
     })
@@ -115,7 +115,7 @@ export async function putEnrollments(session: Session, body: PutEnrollments): Pr
         source: "manual",
         hidden: c.hidden ?? false,
         color_override: color === course.color_index ? null : color,
-        muted_sources: storedMuted(course.number, c.mutedSources ?? []),
+        muted_sources: storedMuted(course, c.mutedSources ?? []),
       };
     });
     const { error } = await db.from("enrollments").insert(rows);
@@ -125,7 +125,7 @@ export async function putEnrollments(session: Session, body: PutEnrollments): Pr
   for (const c of body.courses.filter((x) => currentIds.has(x.courseId))) {
     const update: Database["public"]["Tables"]["enrollments"]["Update"] = { hidden: c.hidden ?? false };
     if (c.colorOverride !== undefined) update.color_override = c.colorOverride;
-    if (c.mutedSources !== undefined) update.muted_sources = storedMuted(courses.find((x) => x.id === c.courseId)!.number, c.mutedSources);
+    if (c.mutedSources !== undefined) update.muted_sources = storedMuted(courses.find((x) => x.id === c.courseId)!, c.mutedSources);
     const { error } = await db.from("enrollments").update(update).eq("user_id", session.userId).eq("course_id", c.courseId);
     if (error) throw fromDbError(error, "Enrollment");
   }

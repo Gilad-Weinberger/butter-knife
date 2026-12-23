@@ -67,7 +67,26 @@ for (const look of [
       await page.route(`**/api/v1/oauth/grants/${CLIENT}`, (r) => ((grants = []), r.fulfill({ status: 204 })));
       await page.goto("/app/settings#plugins");
       const row = page.locator('a[href="#plugins/claude"]');
-      await expect(row).toBeVisible({ timeout: 30_000 });
+      const moodle = page.locator('a[href="#plugins/moodle"]');
+      const mcpSide = page.locator('a[href="#plugins/mcp"]');
+      await expect(moodle).toBeVisible({ timeout: 30_000 });
+      await expect(mcpSide).toBeVisible();
+      await expect(row).toHaveCount(0);
+      await shot(page, `sites-${look.name}`);
+      expect(await noSideScroll(page)).toBe(true);
+      await mcpSide.click();
+      await expect(mcpSide).toHaveAttribute("aria-current", "page");
+      await expect(row).toBeVisible();
+      await expect(moodle).toHaveCount(0);
+      // The dark block slides under the picked side.
+      const block = mcpSide.locator("xpath=../span");
+      await expect
+        .poll(async () => {
+          const [a, b] = [await block.boundingBox(), await mcpSide.boundingBox()];
+          return a && b ? Math.max(Math.abs(a.x - b.x), Math.abs(a.width - b.width)) : Infinity;
+        })
+        .toBeLessThan(1);
+      expect(await axe(page)).toEqual([]);
       await shot(page, `plugins-${look.name}`);
       await row.click();
       await expect(page.locator("code").first()).toHaveText(/\/api\/mcp$/);
@@ -101,4 +120,5 @@ test("the list hides Claude until it is offered", async ({ page }) => {
   await page.goto("/app/settings#plugins");
   await expect(page.locator('a[href="#plugins/moodle"]')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('a[href="#plugins/claude"]')).toHaveCount(0);
+  await expect(page.locator('a[href="#plugins/mcp"]')).toHaveCount(0);
 });

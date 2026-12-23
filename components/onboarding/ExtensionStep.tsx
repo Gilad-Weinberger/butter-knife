@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cheeseforkProblem, useCheeseforkConnect } from "@/components/connect/use-cheesefork-connect";
+import { ConnectNotice } from "@/components/connect/ConnectNotice";
 import { GrppPath } from "@/components/connect/GrppPath";
 import { GradescopeCoursePicker } from "@/components/connect/GradescopeCoursePicker";
 import { gradescopeError, useGradescopeConnect } from "@/components/connect/use-gradescope-connect";
@@ -208,6 +209,8 @@ export function ExtensionStep() {
             <Play className="size-4" aria-hidden />
             {t("start")}
           </Button>
+          {picked("moodle") && !moodleConnected && <ConnectNotice kind="moodle" className="w-full" />}
+          {picked("gradescope") && !gsConnected && <ConnectNotice kind="gradescope" className="w-full" />}
         </div>
       )}
 

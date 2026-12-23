@@ -222,3 +222,13 @@ Run `npm run lint && npm run typecheck && npm test` before opening a PR.
 | Dev login returns "not found" | Set `ALLOW_DEV_LOGIN=1` and `DEV_LOGIN_PASSWORD`, restart, and use `npm run dev` (it's off in production builds). |
 | Port 3000 is taken | Run `npm run dev -- -p 3100` and set `NEXT_PUBLIC_APP_URL=http://localhost:3100`. |
 | `next build` fails with `EPERM` on Windows | Delete the `.next` folder and rebuild. Cloning outside OneDrive avoids this. |
+
+## Contributing
+
+Pull requests are welcome. A change goes into the site only after Gilad Weinberger or Tal Moffie approves it. By sending one, you agree to publish your change under the MIT licence.
+
+If your change affects what data is collected, where it goes or how long it is kept, update `content/legal/` (Hebrew **and** English) in the same pull request, along with `LEGAL_UPDATED` in `shared/legal.ts`.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The licence doesn't cover the Cheesefork++ name, the hosted site, its data or course material. Course data comes from [CheeseFork](https://cheesefork.cf), a separate project. Cheesefork++ isn't a Technion service.

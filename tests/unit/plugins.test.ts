@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FACULTIES } from "@/shared/domain/faculty";
-import { availablePlugins, defaultTools, fixHref, parseSettingsHash, pluginFeeds, pluginOfFeed, pluginState, selectedTools, toggleTool, visiblePlugins } from "@/shared/domain/plugins";
+import { availablePlugins, connectedPlugins, defaultTools, fixHref, parsePluginTab, parseSettingsHash, pluginFeeds, pluginOfFeed, pluginState, selectedTools, toggleTool, visiblePlugins } from "@/shared/domain/plugins";
 
 const S = "202601";
 const feed = (kind: Parameters<typeof pluginOfFeed>[0]["kind"], status: Parameters<typeof pluginOfFeed>[0]["status"] = "ok", semester: string | null = S) => ({ kind, status, semester });
@@ -21,6 +21,14 @@ describe("pluginState", () => {
     expect(pluginFeeds("moodle", feeds, S).map((f) => f.kind)).toEqual(["moodle", "moodle_ws"]);
     expect(pluginOfFeed(feed("ics"), S)).toBeNull();
     expect(pluginOfFeed(feed("moodle", "ok", null), S)).toBeNull();
+  });
+});
+
+describe("connectedPlugins", () => {
+  it("counts tools, not feeds, and only this semester's", () => {
+    expect(connectedPlugins([], S)).toEqual([]);
+    expect(connectedPlugins([feed("moodle"), feed("moodle_ws"), feed("ics"), feed("cheesefork", "ok", "202503")], S)).toEqual(["moodle"]);
+    expect(connectedPlugins([feed("moodle", "broken"), feed("cheesefork")], S)).toEqual(["moodle", "cheesefork"]);
   });
 });
 
@@ -58,6 +66,21 @@ describe("fixHref", () => {
   it("opens the list for several plugins or a feed outside them", () => {
     expect(fixHref([feed("moodle", "broken"), feed("grpp", "expired")], S)).toBe("/app/settings#plugins");
     expect(fixHref([feed("moodle", "broken", "202503")], S)).toBe("/app/settings#plugins");
+  });
+});
+
+describe("parsePluginTab", () => {
+  it.each([
+    ["#plugins/mcp", "mcp"],
+    ["#plugins/sites", "sites"],
+    ["#plugins", "sites"],
+    ["#plugins/claude", "sites"],
+    ["", "sites"],
+  ])("%s", (hash, tab) => expect(parsePluginTab(hash)).toBe(tab));
+
+  it("both sides are the list, not a plugin's page", () => {
+    expect(parseSettingsHash("#plugins/mcp")).toEqual({ section: "plugins", plugin: null });
+    expect(parseSettingsHash("#plugins/sites")).toEqual({ section: "plugins", plugin: null });
   });
 });
 

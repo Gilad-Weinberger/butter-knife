@@ -46,6 +46,17 @@ select 'cccccccc-0000-4000-8000-000000000003', '202601', course_id, 'manual', 'r
 insert into public.feeds (id, user_id, kind, semester, secret_id, display_mask, host)
 values ('dddddddd-0000-4000-8000-000000000004', 'bbbbbbbb-0000-4000-8000-000000000002', 'moodle', '202601', gen_random_uuid(), 'mask', 'moodle26.technion.ac.il');
 
+-- Assignment text (20261224120000): A's own feed reports it; C is enrolled but no feed of theirs does.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('aaaaaaaa-0000-4000-8000-00000000000c', 'rls-c@dev.cfpp.local', '{"full_name":"RLS C"}');
+insert into public.enrollments (user_id, course_id, source)
+select 'aaaaaaaa-0000-4000-8000-00000000000c', course_id, 'manual' from _ids;
+update public.assignments set description_html = '<p>staff text</p>' where id = 'cccccccc-0000-4000-8000-000000000003';
+insert into public.feeds (id, user_id, kind, semester, secret_id, display_mask, host)
+values ('dddddddd-0000-4000-8000-00000000000a', 'aaaaaaaa-0000-4000-8000-000000000001', 'moodle', '202601', gen_random_uuid(), 'mask', 'moodle26.technion.ac.il');
+insert into public.feed_observations (feed_id, assignment_id, due_at)
+values ('dddddddd-0000-4000-8000-00000000000a', 'cccccccc-0000-4000-8000-000000000003', now() + interval '3 days');
+
 insert into public.assignment_states (assignment_id, owner_user_id, status, progress)
 values ('cccccccc-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'in_progress', 30);
 
@@ -56,6 +67,7 @@ values ('aaaaaaaa-0000-4000-8000-000000000001', 'test', '{}');
 set local role anon;
 select pg_temp.t('anon cannot read profiles', 'select * from public.profiles', 'err:42501');
 select pg_temp.t('anon cannot read courses', 'select * from public.courses', 'err:42501');
+select pg_temp.t('anon cannot call assignment_text', $q$select public.assignment_text('cccccccc-0000-4000-8000-000000000003')$q$, 'err:42501');
 select pg_temp.t('anon cannot call rate_limit_hit', $q$select public.rate_limit_hit('x', 60, 1)$q$, 'err:42501');
 reset role;
 
@@ -73,6 +85,8 @@ select pg_temp.t('A cannot verify themselves', $q$update public.profiles set tec
 select pg_temp.t('A cannot update B profile', $q$update public.profiles set display_name = 'x' where id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, 'ok:0');
 select pg_temp.v('A reads the catalog', 'select (count(*) > 0)::text from public.courses', 'true');
 select pg_temp.t('A cannot write the catalog', $q$update public.courses set name_he = 'x'$q$, 'err:42501');
+select pg_temp.t('A cannot read the text column directly', 'select description_html from public.assignments', 'err:42501');
+select pg_temp.v('A gets the text their own feed delivered', $q$select public.assignment_text('cccccccc-0000-4000-8000-000000000003')$q$, '<p>staff text</p>');
 select pg_temp.v('A sees enrolled-course assignment', 'select count(*) from public.assignments', '1');
 select pg_temp.v('A sees no feeds of B', 'select count(*) from public.feeds', '0');
 select pg_temp.t('A cannot insert a feed', $q$insert into public.feeds (user_id, kind, secret_id, display_mask, host) values ('aaaaaaaa-0000-4000-8000-000000000001', 'moodle', gen_random_uuid(), 'm', 'h')$q$, 'err:42501');
@@ -101,6 +115,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-000000000002","role":"authenticated"}', true);
 
 select pg_temp.v('B sees own feed', 'select count(*) from public.feeds', '1');
+select pg_temp.v('B gets no text (not enrolled)', $q$select public.assignment_text('cccccccc-0000-4000-8000-000000000003')$q$, 'null');
 select pg_temp.v('B does not see A assignment (not enrolled)', 'select count(*) from public.assignments', '0');
 select pg_temp.v('B does not see A state', 'select count(*) from public.assignment_states', '0');
 select pg_temp.v('B does not see A blocks', 'select count(*) from public.work_blocks', '0');
@@ -163,6 +178,7 @@ select pg_temp.v('disconnected app sees no assignments', $q$select count(*) from
 select pg_temp.v('disconnected app sees no courses', $q$select count(*) from public.courses$q$, '0');
 select pg_temp.v('disconnected app sees no profiles', $q$select count(*) from public.profiles$q$, '0');
 select pg_temp.v('disconnected app sees no work_blocks', $q$select count(*) from public.work_blocks$q$, '0');
+select pg_temp.v('disconnected app gets no text', $q$select public.assignment_text('cccccccc-0000-4000-8000-000000000003')$q$, 'null');
 select pg_temp.v('disconnected app gets no pulse', $q$select coalesce(public.assignment_pulse('cccccccc-0000-4000-8000-000000000003')::text, 'null')$q$, 'null');
 select pg_temp.t('disconnected app cannot add a task', $q$insert into public.custom_tasks (user_id, title) values ('aaaaaaaa-0000-4000-8000-000000000001', 'x')$q$, 'err:42501');
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -170,6 +186,12 @@ select pg_temp.v('website: session check passes', $q$select public.app_session_a
 select pg_temp.t('website is not counted (61 rows at once)', $q$insert into public.custom_tasks (user_id, title) select 'aaaaaaaa-0000-4000-8000-000000000001', 'web ' || n from generate_series(1, 61) n$q$, 'ok:61');
 select pg_temp.t('website still deletes a task', $q$delete from public.custom_tasks where id = 'ffffffff-0000-4000-8000-000000000006'$q$, 'ok:1');
 select pg_temp.t('website still ignores an assignment', $q$update public.assignment_states set status = 'ignored' where assignment_id is not null$q$, 'ok:1');
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-00000000000c","role":"authenticated"}', true);
+select pg_temp.v('C sees the assignment', 'select count(*) from public.assignments', '1');
+select pg_temp.v('C gets no text: no feed of theirs has it', $q$select public.assignment_text('cccccccc-0000-4000-8000-000000000003')$q$, 'null');
 reset role;
 
 select label, got, expected, got = expected as pass from _r order by pass, label;

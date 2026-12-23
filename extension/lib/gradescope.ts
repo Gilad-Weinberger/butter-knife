@@ -12,10 +12,6 @@ export const GRADESCOPE_ORIGIN = "https://www.gradescope.com";
 /** Course pages per sync, and the pause between two: gentler than a person clicking through. */
 export const MAX_COURSES = 12;
 export const PAUSE_MS = 1000;
-export const GS_ALARM = "gs-sync";
-/** The alarm only checks; a sync runs when the last one is this old. */
-export const GS_ALARM_MIN = 60;
-export const GS_EVERY_MS = 6 * 3600_000;
 
 export interface GsCourse {
   id: string;
@@ -127,22 +123,4 @@ export function parseCourse(html: string): GsAssignment[] | null {
     out.push({ id, title, opensAt: at("submissionTimeChart--releaseDate"), dueAt, submitted });
   }
   return out.slice(0, 200);
-}
-
-/** The courses the app wants read (`GradescopeCoursesSchema`), or null when it isn't connected. */
-export function readPlan(data: unknown): string[] | null {
-  if (!data || typeof data !== "object") return null;
-  const d = data as { connected?: unknown; read?: unknown };
-  if (d.connected !== true || !Array.isArray(d.read)) return null;
-  return parseCourseIds(d.read.map((r) => (r as { id?: unknown } | null)?.id));
-}
-
-/** The import body: only courses whose page could be read. Null when there is none. */
-export function gradescopeImportBody(semester: string, courses: readonly GsCourse[], pages: ReadonlyArray<{ id: string; assignments: GsAssignment[] | null }>) {
-  const byId = new Map(courses.map((c) => [c.id, c]));
-  const usable = pages.flatMap((p) => {
-    const c = byId.get(p.id);
-    return c && p.assignments ? [{ ...c, assignments: p.assignments }] : [];
-  });
-  return usable.length ? { semester, courses: usable } : null;
 }

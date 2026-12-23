@@ -27,7 +27,7 @@ function toIcs(entries: Array<{ uid: string; title: string; start: string; end: 
 export async function exportAccount(session: Session): Promise<Uint8Array> {
   const db = session.db;
   const uid = session.userId;
-  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events] = await Promise.all([
+  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope] = await Promise.all([
     db.from("profiles").select("*").eq("id", uid).maybeSingle(),
     db.from("enrollments").select("source, hidden, color_override, created_at, courses(semester, number, name_he, name_en)").eq("user_id", uid),
     db.from("feeds").select("kind, semester, display_mask, host, status, created_at, last_ok_at").eq("user_id", uid),
@@ -37,8 +37,9 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     db.from("work_blocks").select("id, assignment_id, task_id, starts_at, ends_at, note, done").eq("user_id", uid),
     db.from("user_assignment_overrides").select("assignment_id, due_at, origin").eq("user_id", uid),
     db.from("calendar_events").select("kind, title, location, starts_at, ends_at, all_day").eq("user_id", uid),
+    db.from("gradescope_items").select("assignment_id, base_id, origin, submitted, seen_at, assignments!gradescope_items_assignment_id_fkey(title, due_at)").eq("user_id", uid),
   ]);
-  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events]) {
+  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope]) {
     if (r.error) throw fromDbError(r.error);
   }
 
@@ -62,7 +63,7 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     "README.txt": strToU8(
       "Cheesefork++ data export\n\nJSON files hold everything stored about your account. calendar.ics holds your deadlines and work blocks.\nFeed links are secrets and are not included; only their masked form is.\n",
     ),
-    "profile.json": json(profile.data),
+    "profile.json": json({ email: session.email, ...profile.data }),
     "enrollments.json": json(enrollments.data),
     "feeds.json": json(feeds.data),
     "assignment-states.json": json(states.data),
@@ -71,6 +72,7 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     "work-blocks.json": json(blocks.data),
     "deadline-overrides.json": json(overrides.data),
     "calendar-events.json": json(events.data),
+    "gradescope.json": json(gradescope.data),
     "calendar.ics": strToU8(ics),
   });
 }

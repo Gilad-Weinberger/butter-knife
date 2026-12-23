@@ -31,7 +31,7 @@ export interface EnrolledCourse {
   nameEn: string | null;
   colorIndex: number;
   hidden: boolean;
-  /** Assignment sources not shown for this course (turned off, or GR++ outside CS). */
+  /** Assignment sources not shown for this course (turned off, or GR++ where the course does not use it). */
   mutedSources: string[];
 }
 
@@ -52,7 +52,7 @@ export async function enrolledCourses(session: Session, semester: string, includ
       nameEn: e.courses.name_en,
       colorIndex: e.color_override ?? e.courses.color_index,
       hidden: e.hidden,
-      mutedSources: effectiveMuted(e.courses.number, e.muted_sources),
+      mutedSources: effectiveMuted(e.courses, e.muted_sources),
     }));
 }
 
