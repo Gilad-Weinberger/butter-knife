@@ -8,7 +8,7 @@ import { api } from "@/lib/api-client/fetcher";
 import { usePatchMe } from "@/lib/api-client/queries";
 import { applyTheme } from "@/lib/theme";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useDetailsMenu } from "./use-details-menu";
 
 function Avatar({ me, size }: { me: Me; size: "sm" | "md" }) {
   const cls = size === "sm" ? "size-7 text-meta" : "size-9 text-body";
@@ -50,27 +50,7 @@ export function UserMenu({ me }: { me: Me | null }) {
   const router = useRouter();
   const qc = useQueryClient();
   const patch = usePatchMe();
-  const menu = useRef<HTMLDetailsElement>(null);
-
-  // <details> stays open until its summary is clicked again: also close it on a click outside or Escape.
-  useEffect(() => {
-    const close = () => menu.current?.removeAttribute("open");
-    const onPointerDown = (e: PointerEvent) => {
-      if (menu.current?.open && !menu.current.contains(e.target as Node)) close();
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && menu.current?.open) {
-        close();
-        menu.current.querySelector("summary")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, []);
+  const menu = useDetailsMenu();
 
   if (!me) return <span className="size-9 rounded-full bg-paper" aria-hidden />;
 

@@ -18,6 +18,18 @@ export function formatDateTime(iso: string, locale: string): string {
   return `${formatDate(iso, locale)} · ${formatTime(iso, locale)}`;
 }
 
+/** "3 hours ago", "yesterday". */
+export function formatAgo(iso: string, locale: string, now = new Date()): string {
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  // Hebrew adds the number again: "לפני שעה (1)".
+  const say = (n: number, unit: "minute" | "hour" | "day") => rtf.format(n, unit).replace(/\s*\(.*\)/, "");
+  const minutes = Math.min(0, Math.round((new Date(iso).getTime() - now.getTime()) / 60_000));
+  if (minutes > -60) return say(minutes, "minute");
+  if (minutes > -24 * 60) return say(Math.round(minutes / 60), "hour");
+  const days = Math.round((startOfLocalDay(new Date(iso)) - startOfLocalDay(now)) / DAY);
+  return days > -30 ? say(days, "day") : formatDate(iso, locale, { day: "numeric", month: "short", year: "numeric" });
+}
+
 export type DueTone = "overdue" | "soon" | "normal" | "none";
 
 /** "Today 23:59", "Tomorrow 20:00", "in 5 days", "2 days ago". */
@@ -26,6 +38,8 @@ export function describeDue(iso: string | null, locale: string, now = new Date()
   const due = new Date(iso);
   const days = Math.round((startOfLocalDay(due) - startOfLocalDay(now)) / DAY);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  // Hebrew adds the number again: "לפני שעה (1)".
+  const say = (n: number, unit: "minute" | "hour" | "day") => rtf.format(n, unit).replace(/\s*\(.*\)/, "");
   const time = formatTime(iso, locale);
   const overdue = due.getTime() < now.getTime();
   let text: string;

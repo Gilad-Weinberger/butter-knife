@@ -33,6 +33,7 @@
   --lilac-tint: #e9e1f4;
   --overdue-tint: #f6dcd3;
   --overdue-ink: #9a3b22;
+  --notify: #dc2626; /* the "something new" dot */
 
   /* Status pills (§6.3) */
   --status-not-started-ink: #6e665f; /* PRD stone nudged for 4.5:1 */
@@ -89,6 +90,7 @@
   --lilac-tint: #2f2640;
   --overdue-tint: #3d2219;
   --overdue-ink: #f2a68d;
+  --notify: #f87171;
 
   --status-not-started-ink: #c9c0b7;
   --status-stuck-ink: #c4aee6;
@@ -128,6 +130,7 @@
   --color-lilac-tint: var(--lilac-tint);
   --color-overdue-tint: var(--overdue-tint);
   --color-overdue-ink: var(--overdue-ink);
+  --color-notify: var(--notify);
 
   --font-sans: var(--font-inter), var(--font-heebo), system-ui, sans-serif;
   --font-display: var(--font-rubik), var(--font-heebo), system-ui, sans-serif;
