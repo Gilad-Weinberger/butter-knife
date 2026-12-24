@@ -15,7 +15,7 @@ vi.mock("@/server/db/admin", () => ({
   }),
 }));
 
-import { findFiles, pickItems } from "@/server/ingest/assignment-files";
+import { findFiles, pickItems, toLookUp } from "@/server/ingest/assignment-files";
 import { FeedFetchError } from "@/server/ingest/fetcher";
 import type { WsContext } from "@/server/ingest/moodle-ws";
 
@@ -50,11 +50,28 @@ describe("which items hold the files", () => {
   });
 });
 
+describe("which homework is looked up", () => {
+  const NOW = 1_800_000_000_000;
+  const HOUR = 3_600_000;
+  const t = (id: string, days: number) => ({ id, eventId: id, due: NOW + days * 24 * HOUR });
+  const list = [t("old", -60), t("late", -2), t("far", 40), t("next", 1)];
+  const ids = (seen: Array<[string, number]>, mode: "missing" | "stale" | "all") => toLookUp(list, new Map(seen), mode, NOW).map((x) => x.id);
+  it("takes everything without a list, what is due next first", () => {
+    for (const mode of ["missing", "stale", "all"] as const) expect(ids([], mode)).toEqual(["next", "far", "late", "old"]);
+  });
+  it("looks again only at current homework, after a few hours or when asked", () => {
+    const seen: Array<[string, number]> = [["old", 0], ["late", NOW - 7 * HOUR], ["far", NOW - HOUR], ["next", NOW - HOUR]];
+    expect(ids(seen, "missing")).toEqual([]);
+    expect(ids(seen, "stale")).toEqual(["late"]);
+    expect(ids(seen, "all")).toEqual(["next", "far", "late"]);
+  });
+});
+
 describe("the lists a sync saves", () => {
-  it("saves what it found, and leaves out assignments Moodle no longer has", async () => {
+  it("saves what it found, and an empty list for an assignment Moodle no longer has", async () => {
     const found = await findFiles(ctx, "feed", "me", [{ id: "a", eventId: "10" }, { id: "gone", eventId: "11" }]);
-    expect([...found.keys()]).toEqual(["a"]);
-    expect(saved.rows).toEqual([expect.objectContaining({ user_id: "me", assignment_id: "a", feed_id: "feed", course_url: `${HOST}/course/view.php?id=7`, files: [{ item: 2, name: "q.pdf", size: 5, url: url("q.pdf"), origin: "found" }] })]);
+    expect([...found.keys()].sort()).toEqual(["a", "gone"]);
+    expect(saved.rows).toEqual([expect.objectContaining({ assignment_id: "gone", course_url: "", files: [] }), expect.objectContaining({ user_id: "me", assignment_id: "a", feed_id: "feed", course_url: `${HOST}/course/view.php?id=7`, files: [{ item: 2, name: "q.pdf", size: 5, url: url("q.pdf"), origin: "found" }] })]);
   });
   it("never saves an address outside the student's Moodle files", async () => {
     moodle.itemFiles.mockResolvedValue([{ name: "x", size: 1, url: "https://evil.example/webservice/pluginfile.php/x" }, { name: "y", size: 1, url: `${HOST}/login/index.php` }]);

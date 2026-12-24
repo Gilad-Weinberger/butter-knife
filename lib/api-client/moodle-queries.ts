@@ -6,10 +6,12 @@ import {
   FILE_NAME_HEADER,
   MoodleHomeworkSchema,
   RECEIPT_HEADER,
+  SavedFilesSchema,
   SubmitResultSchema,
   UploadReceiptSchema,
   type AssignmentFiles,
   type MoodleHomework,
+  type SavedFiles,
   type Submit,
   type SubmitResult,
   type UploadReceipt,
@@ -17,7 +19,7 @@ import {
 import { primaryLink } from "@/shared/domain/item-link";
 import { isOpen } from "@/shared/domain/status";
 import { MOODLE_SUBMIT_ENABLED } from "@/shared/moodle-submit-switch";
-import { api } from "./fetcher";
+import { ApiError, api } from "./fetcher";
 import { useActiveSemester, useFeeds } from "./queries";
 
 const base = (id: string) => `/api/v1/assignments/${id}/moodle`;
@@ -58,15 +60,48 @@ export function submitHomework(id: string, body: Submit) {
   return api<SubmitResult>(`${base(id)}/submit`, SubmitResultSchema, { method: "POST", body, idempotencyKey: crypto.randomUUID() });
 }
 
-export function useAssignmentFiles(id: string, enabled: boolean) {
-  return useQuery({
+const savedKey = ["moodle-files", "saved"] as const;
+const FILES = "/api/v1/assignments/files";
+
+function useSavedFiles() {
+  const connected = useMoodleConnected();
+  const q = useQuery({ queryKey: savedKey, queryFn: ({ signal }) => api<SavedFiles>(FILES, SavedFilesSchema, { signal }), enabled: connected, staleTime: 60_000 });
+  return { ...q, loading: connected && q.isPending };
+}
+
+/** Loads every file list with the page, and has the missing ones looked up, before anyone opens a popup. */
+export function useFilesReady(): void {
+  const qc = useQueryClient();
+  const missing = useSavedFiles().data?.missing ?? [];
+  useQuery({
+    // Asked once for the same homework: what can't be found now waits for the next sync or visit.
+    queryKey: ["moodle-files-fill", [...missing].sort().join()],
+    queryFn: async () => {
+      const all = await api<SavedFiles>(FILES, SavedFilesSchema, { method: "POST" });
+      qc.setQueryData(savedKey, all);
+      return true;
+    },
+    enabled: missing.length > 0,
+    staleTime: Infinity,
+    retry: (count, e) => count < 1 && !(e instanceof ApiError && e.code === "rate_limited"),
+    retryDelay: 20_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** From the lists loaded with the page; asked for by itself only when it isn't there yet. */
+export function useAssignmentFiles(id: string) {
+  const saved = useSavedFiles();
+  const ready = saved.data?.files[id];
+  const own = useQuery({
     queryKey: filesKey(id),
     queryFn: ({ signal }) => api<AssignmentFiles>(`${base(id)}/files`, AssignmentFilesSchema, { signal }),
-    enabled,
+    enabled: !saved.loading && !ready,
     staleTime: 10 * 60_000,
     gcTime: 10 * 60_000,
     retry: false,
   });
+  return { data: ready ?? own.data, failed: !ready && own.isError, isFetching: own.isFetching, refetch: own.refetch };
 }
 /** Everything on the course page that could be the assignment's file. */
 export function useCourseFiles(id: string, enabled: boolean) {
@@ -82,7 +117,8 @@ export function useChooseFiles(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (moduleIds: number[]) => api<void>(`${base(id)}/files`, null, { method: "PUT", body: { moduleIds } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: filesKey(id) }),
+    // Saving ends when the popup has the new list.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["moodle-files"] }),
   });
 }
 export const fileHref = (id: string, key: string) => `${base(id)}/files/${key}`;

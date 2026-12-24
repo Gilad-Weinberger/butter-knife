@@ -10,6 +10,7 @@ import { SearchButton, SiteSearch } from "@/components/search/SiteSearch";
 import { GuestProvider } from "@/lib/guest";
 import { AnalyticsNotice } from "./AnalyticsNotice";
 import { FeedbackLink } from "./FeedbackLink";
+import { FilesReady } from "./FilesReady";
 import { LastPage } from "./LastPage";
 import { NotificationsBell } from "./NotificationsBell";
 import { PageCount } from "./PageCount";
@@ -68,6 +69,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
       {!guest && (
         <Suspense fallback={null}>
           <LastPage />
+          <FilesReady />
           <SiteSearch />
         </Suspense>
       )}

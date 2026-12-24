@@ -112,6 +112,8 @@ const ROUTES: Record<string, Route[]> = {
     { method: "GET", path: "/api/v1/calendar", summary: "Lessons, exams, deadlines and work blocks in a range (≤ 62 days)", query: p.CalendarQuery, response: p.CalendarResponse, notes: "`meta.partial` is true when a layer failed." },
     ...item("assignments"),
     { method: "POST", path: "/api/v1/assignments/{id}/keep-as-task", summary: "Copy a removed assignment into a personal task, with notes", response: p.ItemSchema, notes: "Idempotency-Key supported." },
+    { method: "GET", path: "/api/v1/assignments/files", summary: "The saved file lists of all my Moodle homework", response: homework.SavedFilesSchema, notes: "Never asks Moodle. `missing` is homework not looked up yet." },
+    { method: "POST", path: "/api/v1/assignments/files", summary: "Look up the homework that has no file list yet", response: homework.SavedFilesSchema, notes: "At most 10 in 10 minutes." },
     { method: "GET", path: "/api/v1/assignments/{id}/moodle", summary: "What I handed in on Moodle, and whether it can be done from here", response: homework.MoodleHomeworkSchema, notes: "`reason` says why only Moodle itself will do. At most 60 in 10 minutes." },
     { method: "GET", path: "/api/v1/assignments/{id}/moodle/files", summary: "The assignment's own files (questions, guidelines)", query: homework.AssignmentFilesQuery, response: homework.AssignmentFilesSchema, notes: "`all=1` adds every file on the course page, to choose from. At most 60 in 10 minutes." },
     { method: "PUT", path: "/api/v1/assignments/{id}/moodle/files", summary: "Remember which course files belong to it, for me", body: homework.ChooseFilesBody, notes: "`[]` is none of them; `null` forgets the choice. Returns 204." },

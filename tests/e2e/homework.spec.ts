@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 /**
  * Search, the assignment popup, its files and submitting, as dev user john. Every answer about Moodle
@@ -11,21 +11,38 @@ const TITLE = "Wet HW 1";
 const HOMEWORK = { reason: null, url: "http://localhost:4010/mod/assign/view.php?id=1", maxFiles: 2, maxBytes: null, extensions: null, late: false, team: false, statement: null, current: null };
 type Call = { method: string; path: string; headers: Record<string, string>; body: string | null };
 
-async function fakeMoodle(page: Page, over: { homework?: object; files?: object; submit?: object | "cut" } = {}) {
+/** The site's own answer, or null when the test ended meanwhile. */
+const real = async (r: Route) => {
+  try {
+    return await (await r.fetch()).json();
+  } catch {
+    return null;
+  }
+};
+async function fakeMoodle(page: Page, over: { homework?: object; files?: object; saved?: (id: string) => object; submit?: object | "cut" } = {}) {
   const calls: Call[] = [];
   const data = (d: unknown) => ({ json: { data: d, meta: { requestId: "e2e" } } });
   await page.route("**/api/v1/feeds", async (r) => {
-    const real = await r.fetch().catch(() => null);
-    if (!real) return; // the test ended meanwhile
-    const json = await real.json();
+    const json = await real(r);
+    if (!json) return;
     json.data = [...json.data.filter((f: { kind: string }) => f.kind !== "moodle_ws"), { ...json.data[0], id: "00000000-0000-4000-8000-000000000001", kind: "moodle_ws", status: "ok" }];
     await r.fulfill({ json });
   });
+  // Loaded with the page. Empty by default: the popup asks by itself.
+  const none = { files: {}, missing: [] };
+  let filled = false;
+  await page.route("**/api/v1/assignments/files", async (r) => {
+    calls.push({ method: r.request().method(), path: "all", headers: {}, body: null });
+    if (!over.saved) return r.fulfill(data(none));
+    const list = await (await r.request().frame().page().request.get("/api/v1/assignments")).json();
+    const id = list.data.items.find((i: { title: string }) => i.title === TITLE).id as string;
+    filled ||= r.request().method() === "POST";
+    return r.fulfill(data(filled ? { files: { [id]: over.saved(id) }, missing: [] } : { files: {}, missing: [id] }));
+  });
   // Another test may ignore this assignment for a moment: they share one student.
-  await page.route(/\/api\/v1\/assignments\/[^/]+$/, async (r) => {
-    const real = await r.fetch().catch(() => null);
-    if (!real) return;
-    const json = await real.json();
+  await page.route(/\/api\/v1\/assignments\/[0-9a-f-]{36}$/, async (r) => {
+    const json = await real(r);
+    if (!json) return;
     json.data.status = "not_started";
     await r.fulfill({ json });
   });
@@ -79,12 +96,13 @@ for (const look of [
     });
     /** Finds the assignment with the search, which opens its popup. */
     const openPopup = async (page: Page) => {
+      test.slow(); // the database is far away, and sometimes takes seconds
       await page.goto("/app");
       await page.locator("header button[aria-keyshortcuts]").click();
       await page.getByRole("combobox").fill("wet 1");
       await page.getByRole("option").filter({ hasText: TITLE }).click();
       const popup = page.getByRole("dialog", { name: TITLE });
-      await expect(popup.getByRole("button", { name: m.item.submitToMoodle })).toBeVisible();
+      await expect(popup.getByRole("button", { name: m.item.submitToMoodle })).toBeVisible({ timeout: 20_000 });
       return popup;
     };
 
@@ -108,6 +126,20 @@ for (const look of [
       await expect(popup).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(popup).toBeHidden();
+    });
+
+    test("files are there before the popup opens, also of homework without a list", async ({ page }) => {
+      const saved = () => ({ available: true, courseUrl: "http://localhost:4010/course/view.php?id=1", chosen: null, items: [], files: [{ key: "s".repeat(32), name: "Ready.pdf", size: 10, origin: "found" }] });
+      const calls = await fakeMoodle(page, { saved });
+      await page.goto("/app");
+      // Read with the page, then filled in once. A refresh may read it again.
+      const lists = () => calls.filter((c) => c.path === "all").map((c) => c.method);
+      await expect.poll(lists).toContain("POST");
+      expect(lists()[0]).toBe("GET");
+      expect(lists().filter((m) => m === "POST")).toHaveLength(1);
+      const popup = await openPopup(page);
+      await expect(popup.getByRole("link", { name: /Ready/ })).toBeVisible();
+      expect(calls.filter((c) => c.path === "/files")).toEqual([]);
     });
 
     test("choose, review, submit", async ({ page }) => {

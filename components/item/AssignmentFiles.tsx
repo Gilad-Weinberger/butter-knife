@@ -13,20 +13,20 @@ import { matchesText } from "@/shared/domain/search";
 const SHOWN = 5;
 const LINK = "rounded-sm font-semibold underline underline-offset-2 hover:text-ink focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
 
-/** The assignment's own files (questions, guidelines) from Moodle. Loads by itself: a slow Moodle never holds up the popup. */
+/** The assignment's own files (questions, guidelines) from Moodle. Loaded with the page; a slow Moodle never holds up the popup. */
 export function AssignmentFiles({ id }: { id: string }) {
   const t = useTranslations("files");
   const tc = useTranslations("common");
-  const q = useAssignmentFiles(id, true);
+  const q = useAssignmentFiles(id);
   const [all, setAll] = useState(false);
 
-  if (q.isPending)
+  if (!q.data && !q.failed)
     return (
       <p role="status" className="text-meta text-muted">
         {t("loading")}
       </p>
     );
-  if (q.isError)
+  if (!q.data)
     return (
       <p className="flex flex-wrap items-center gap-x-2 text-meta text-muted">
         {t("failed")}

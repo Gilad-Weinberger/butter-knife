@@ -22,7 +22,7 @@ A failed or wrong submission can cost a grade. So the rules below prefer sending
 
 Moodle rarely says which file holds the questions. In a check of 16 real assignments, one had a file attached. So `shared/domain/moodle-files.ts` compares the names, homework numbers, sections and places of the files on the course page, and shows a likely match with the label "Found in the course page". When it can't tell, it shows nothing. The student can pick another file, and we keep Moodle's item number.
 
-- **The list is saved with every Moodle sync** (`assignment_files`, one row per student and assignment), so the popup shows it at once. It belongs to the Moodle connection and is deleted with it. Only the server writes it, because the server fetches the addresses in it; each address must be on the student's own Moodle. Without a saved list, the popup asks Moodle.
+- **The list is saved with every Moodle sync** (`assignment_files`, one row per student and assignment), and all lists load with the page, so the popup shows them at once. It belongs to the Moodle connection and is deleted with it. Only the server writes it, because the server fetches the addresses in it; each address must be on the student's own Moodle. Missing lists are looked up when the page opens. A popup asks Moodle only if it is opened before that.
 
 - The browser never sees a file's Moodle address or the key. It gets a signed name for the file, bound to the student.
 - Only a file that starts with `%PDF-` is shown by the browser. Everything else is downloaded, so a course file can't run as a page of ours.

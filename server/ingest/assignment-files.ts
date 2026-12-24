@@ -32,7 +32,7 @@ export interface FilesTarget {
 
 /** Between background checks of the same assignment. A first sync and a reload always look. */
 const FRESH_MS = 6 * 3_600_000;
-/** Older homework is looked up when it's opened. */
+/** Older homework is looked up once, and not again. */
 const PAST_DAYS = 14;
 const MAX_TARGETS = 80;
 const MAX_FILES = 50;
@@ -63,7 +63,7 @@ export function pickItems(activity: Activity, attached: number, choice: readonly
   return { origin: "found", items: attached === 0 && self ? matchFiles(self, items) : [] };
 }
 
-/** Looks the files up on Moodle and saves the lists. An assignment Moodle no longer has gets none. */
+/** Looks the files up on Moodle and saves the lists. An assignment Moodle no longer has gets an empty one, without a course page. */
 export async function findFiles(ctx: WsContext, feedId: string, userId: string, targets: readonly FilesTarget[], deadline = Infinity): Promise<Map<string, FoundFiles>> {
   const out = new Map<string, FoundFiles>();
   if (targets.length === 0) return out;
@@ -78,6 +78,16 @@ export async function findFiles(ctx: WsContext, feedId: string, userId: string, 
     const activity = activities.get(t.eventId);
     return activity ? [{ ...t, activity }] : [];
   });
+  const save = async (rows: ReadonlyArray<{ id: string; found: FoundFiles }>) => {
+    if (rows.length === 0) return;
+    const { error } = await db.from("assignment_files").upsert(
+      rows.map((r) => ({ user_id: userId, assignment_id: r.id, feed_id: feedId, course_url: r.found.courseUrl, files: r.found.files as unknown as Json, fetched_at: new Date().toISOString() })),
+      { onConflict: "user_id,assignment_id" },
+    );
+    if (error) logger.warn("moodle_files.save_failed", { code: error.code });
+    for (const r of rows) out.set(r.id, r.found);
+  };
+  await save(targets.filter((t) => !activities.has(t.eventId)).map((t) => ({ id: t.id, found: { courseUrl: "", files: [] } })));
   const homeworkCourses = [...new Set(known.filter((t) => t.activity.module === "assign").map((t) => t.activity.courseId))];
   const assigns: Map<number, Assign> = homeworkCourses.length ? await readAssigns(ctx, homeworkCourses) : new Map();
 
@@ -106,12 +116,7 @@ export async function findFiles(ctx: WsContext, feedId: string, userId: string, 
         const usable = files.filter((f) => isMoodleFile(ctx.wwwroot, f.url)).slice(0, MAX_FILES);
         rows.push({ id: t.id, found: { courseUrl: new URL(`/course/view.php?id=${courseId}`, ctx.wwwroot).toString(), files: usable } });
       }
-      const { error } = await db.from("assignment_files").upsert(
-        rows.map((r) => ({ user_id: userId, assignment_id: r.id, feed_id: feedId, course_url: r.found.courseUrl, files: r.found.files as unknown as Json, fetched_at: new Date().toISOString() })),
-        { onConflict: "user_id,assignment_id" },
-      );
-      if (error) logger.warn("moodle_files.save_failed", { code: error.code });
-      for (const r of rows) out.set(r.id, r.found);
+      await save(rows);
     } catch (e) {
       // One course that can't be read doesn't stop the others. For a single one, the caller has to know.
       if (!(e instanceof FeedFetchError) || courses.length === 1) throw e;
@@ -126,35 +131,71 @@ const isMoodleFile = (wwwroot: URL, url: string): boolean => {
   return u !== null && u.origin === wwwroot.origin && u.pathname.startsWith("/webservice/pluginfile.php/");
 };
 
-/** The part of a Moodle sync that looks for files: all current homework, or in the background only what is new or a few hours old. */
-export async function syncFiles(ctx: WsContext, feed: { id: string; user_id: string; semester: string | null }, force: boolean): Promise<number> {
-  if (!feed.semester) return 0;
+/** The student's newest working Moodle connection. */
+export async function moodleFeed(userId: string): Promise<{ id: string; user_id: string; semester: string } | null> {
+  const { data, error } = await adminDb()
+    .from("feeds")
+    .select("id, user_id, semester")
+    .eq("user_id", userId)
+    .eq("kind", "moodle_ws")
+    .in("status", ["ok", "degraded"])
+    .not("semester", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`feeds: ${error.code}`);
+  return data?.semester ? { ...data, semester: data.semester } : null;
+}
+
+interface Target extends FilesTarget {
+  due: number;
+}
+/** The student's Moodle homework of the semester, and when each one's files were last looked up. */
+async function homework(feed: { user_id: string; semester: string }): Promise<{ targets: Target[]; seen: Map<string, number> }> {
   const db = adminDb();
-  const { data: enrolled, error: e1 } = await db.from("enrollments").select("course_id").eq("user_id", feed.user_id);
-  if (e1) throw new Error(`enrollments: ${e1.code}`);
-  if (enrolled.length === 0) return 0;
-  const since = new Date(Date.now() - PAST_DAYS * 86_400_000).toISOString();
-  const { data: rows, error: e2 } = await db
+  const [enrolled, have] = await Promise.all([
+    db.from("enrollments").select("course_id").eq("user_id", feed.user_id),
+    db.from("assignment_files").select("assignment_id, fetched_at").eq("user_id", feed.user_id),
+  ]);
+  if (enrolled.error) throw new Error(`enrollments: ${enrolled.error.code}`);
+  if (have.error) throw new Error(`assignment_files: ${have.error.code}`);
+  const seen = new Map(have.data.map((h) => [h.assignment_id, Date.parse(h.fetched_at)]));
+  if (enrolled.data.length === 0) return { targets: [], seen };
+  const { data: rows, error } = await db
     .from("assignments")
-    .select("id, external_id")
+    .select("id, external_id, due_at")
     .eq("semester", feed.semester)
     .eq("source", "moodle")
     .is("removed_at", null)
-    .in("course_id", enrolled.map((e) => e.course_id))
-    .gte("due_at", since)
-    .order("due_at")
-    .limit(MAX_TARGETS);
-  if (e2) throw new Error(`assignments: ${e2.code}`);
-  let targets = rows.flatMap((r) => (r.external_id ? [{ id: r.id, eventId: r.external_id }] : []));
-  if (!force && targets.length > 0) {
-    const { data: have, error: e3 } = await db
-      .from("assignment_files")
-      .select("assignment_id")
-      .eq("user_id", feed.user_id)
-      .gte("fetched_at", new Date(Date.now() - FRESH_MS).toISOString());
-    if (e3) throw new Error(`assignment_files: ${e3.code}`);
-    const fresh = new Set(have.map((h) => h.assignment_id));
-    targets = targets.filter((t) => !fresh.has(t.id));
-  }
-  return (await findFiles(ctx, feed.id, feed.user_id, targets, Date.now() + BUDGET_MS)).size;
+    .in("course_id", enrolled.data.map((e) => e.course_id))
+    .order("due_at", { ascending: false })
+    .limit(300);
+  if (error) throw new Error(`assignments: ${error.code}`);
+  return { targets: rows.flatMap((r) => (r.external_id ? [{ id: r.id, eventId: r.external_id, due: r.due_at ? Date.parse(r.due_at) : 0 }] : [])), seen };
+}
+
+/** Which homework to look up now. Pure. "missing": never looked up; "stale": also what is current and a few hours old; "all": everything current. */
+export function toLookUp(targets: readonly Target[], seen: ReadonlyMap<string, number>, mode: "missing" | "stale" | "all", now: number): Target[] {
+  const due = targets.filter((t) => {
+    const at = seen.get(t.id);
+    if (at === undefined) return true;
+    if (mode === "missing" || t.due < now - PAST_DAYS * 86_400_000) return false;
+    return mode === "all" || at < now - FRESH_MS;
+  });
+  // What is due next comes first; what is over comes last.
+  const rank = (t: Target) => (t.due >= now ? t.due - now : 1e15 + now - t.due);
+  return due.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_TARGETS);
+}
+
+/** Homework whose files were never looked up. */
+export async function missingFiles(feed: { user_id: string; semester: string }): Promise<string[]> {
+  const { targets, seen } = await homework(feed);
+  return toLookUp(targets, seen, "missing", Date.now()).map((t) => t.id);
+}
+
+/** The part of a sync that looks for files. */
+export async function syncFiles(ctx: WsContext, feed: { id: string; user_id: string; semester: string | null }, mode: "missing" | "stale" | "all"): Promise<number> {
+  if (!feed.semester) return 0;
+  const { targets, seen } = await homework({ user_id: feed.user_id, semester: feed.semester });
+  return (await findFiles(ctx, feed.id, feed.user_id, toLookUp(targets, seen, mode, Date.now()), Date.now() + BUDGET_MS)).size;
 }

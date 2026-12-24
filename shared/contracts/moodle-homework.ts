@@ -59,6 +59,14 @@ export const AssignmentFilesSchema = z.object({
   items: z.array(z.object({ id: z.number().int(), name: z.string(), section: z.string(), folder: z.boolean() })),
 });
 export type AssignmentFiles = z.infer<typeof AssignmentFilesSchema>;
+/** Everything saved, loaded with the page, so a popup shows its files at once. */
+export const SavedFilesSchema = z.object({
+  /** By assignment id. */
+  files: z.record(z.string(), AssignmentFilesSchema),
+  /** Homework not looked up yet. */
+  missing: z.array(z.uuid()),
+});
+export type SavedFiles = z.infer<typeof SavedFilesSchema>;
 export const AssignmentFilesQuery = z.object({ all: z.enum(["1"]).optional() });
 /** null: forget the choice and look again. */
 export const ChooseFilesBody = z

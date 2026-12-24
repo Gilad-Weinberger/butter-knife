@@ -7,7 +7,7 @@ import { isDev } from "../env";
 import { trackSystem } from "../observability/analytics";
 import { logger } from "../observability/logger";
 import { getConfig } from "../services/config.service";
-import { syncFiles } from "./assignment-files";
+import { moodleFeed, syncFiles } from "./assignment-files";
 import { parseCheeseForkEvents, parseGenericEvents, type CalendarEventItem } from "./cheesefork";
 import { FeedFetchError, fetchFeed, type FetchErrorClass } from "./fetcher";
 import type { FeedKind } from "./feed-url";
@@ -15,6 +15,7 @@ import { IcsParseError, parseIcs } from "./ics";
 import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "./grpp";
 import { parseMoodleEvents, type AssignmentItem } from "./moodle";
 import { parseWsSecret, pollSubmissions, type WsContext } from "./moodle-ws";
+import { wsContext } from "./ws-context";
 import { isMoodleActivityUrl, moodleDayUrl, statusIntervalMinutes } from "@/shared/domain/moodle-status";
 
 type FeedRow = Database["public"]["Tables"]["feeds"]["Row"];
@@ -241,7 +242,7 @@ async function markOk(feed: FeedRow, patch: Partial<FeedRow>, intervalMin: numbe
 export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {}): Promise<FeedOutcome> {
   const db = adminDb();
   const log = logger.child({ feed: feed.id.slice(0, 8), kind: feed.kind });
-  if (feed.kind === "moodle_ws") return processStatusFeed(feed, log, opts.force === true || !feed.last_ok_at);
+  if (feed.kind === "moodle_ws") return processStatusFeed(feed, log, opts.force === true || !feed.last_ok_at ? "all" : "stale");
   if (feed.kind === "extension" || feed.kind === "gradescope") {
     // Filled by the companion extension (server/ingest/webwork.ts, gradescope.ts); there is nothing to fetch.
     await db.from("feeds").update({ next_poll_at: inMinutes(30 * 24 * 60), lease_until: null }).eq("id", feed.id);
@@ -283,6 +284,8 @@ export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {})
     const { items, stats } = await applyBody(feed, res.text);
     await markOk(feed, { last_hash: hash, etag: res.etag, last_modified: res.lastModified }, intervalMin);
     log.info("ingest.feed_ok", { items, ...stats });
+    // New homework gets its files with it. A sync the student asked for goes on to Moodle itself anyway.
+    if (feed.kind === "moodle" && !opts.force) await newHomeworkFiles(feed.user_id, log);
     return { feedId: feed.id, result: "ok", items, stats };
   } catch (e) {
     if (e instanceof GrppPasswordExpiredError) {
@@ -298,12 +301,23 @@ export async function processFeed(feed: FeedRow, opts: { force?: boolean } = {})
   }
 }
 
+/** Files of homework that has none looked up yet. Never throws: the page asks again when it opens. */
+async function newHomeworkFiles(userId: string, log: ReturnType<typeof logger.child>): Promise<void> {
+  try {
+    const status = await moodleFeed(userId);
+    const ctx = status && (await wsContext(userId, status.semester));
+    if (ctx) await syncFiles(ctx, status, "missing");
+  } catch (e) {
+    log.warn("ingest.files_failed", { message: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /**
  * Submission status (Phase B): asks Moodle which of the student's activities are submitted
  * and applies that to their own assignment states, and which files their homework has. Only the
  * outcomes are written; Moodle's answers stay in memory. Never throws: failures are recorded on the feed.
  */
-async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.child>, allFiles: boolean): Promise<FeedOutcome> {
+async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.child>, files: "all" | "stale"): Promise<FeedOutcome> {
   const db = adminDb();
   try {
     const { data: secret, error: secretErr } = await db.rpc("read_feed_secret", { p_feed_id: feed.id });
@@ -313,9 +327,9 @@ async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.ch
     const to = new Date(window.to.getTime() + 30 * 86_400_000);
     const ctx: WsContext = { wwwroot, token, allowList: await allowList(), allowDevFixtures: isDev() };
     // Files are an extra: a problem with them never fails the sync.
-    const [poll, files] = await Promise.all([
+    const [poll, found] = await Promise.all([
       pollSubmissions(ctx, { from: window.from, to }),
-      syncFiles(ctx, feed, allFiles).catch((e: unknown) => {
+      syncFiles(ctx, feed, files).catch((e: unknown) => {
         log.warn("ingest.files_failed", { message: e instanceof Error ? e.message : String(e) });
         return 0;
       }),
@@ -326,7 +340,7 @@ async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.ch
       if (error) throw new Error(`ingest_apply_moodle_status: ${error.code} ${error.message}`);
       stats = (data as Record<string, unknown>) ?? {};
     }
-    stats.files = files;
+    stats.files = found;
     stats.links = await applyMoodleLinks(feed.semester, poll.links);
     await markOk(feed, {}, statusIntervalMinutes(poll.pendingDue, Math.floor(Date.now() / 1000)));
     log.info("ingest.status_ok", stats);

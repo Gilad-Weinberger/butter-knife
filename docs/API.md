@@ -4612,6 +4612,8 @@ Response `data`:
 | PUT | `/api/v1/assignments/{id}/notes` | Save my notes |
 | GET | `/api/v1/assignments/{id}/suggested-slots` | The 3 nearest free slots before the deadline |
 | POST | `/api/v1/assignments/{id}/keep-as-task` | Copy a removed assignment into a personal task, with notes |
+| GET | `/api/v1/assignments/files` | The saved file lists of all my Moodle homework |
+| POST | `/api/v1/assignments/files` | Look up the homework that has no file list yet |
 | GET | `/api/v1/assignments/{id}/moodle` | What I handed in on Moodle, and whether it can be done from here |
 | GET | `/api/v1/assignments/{id}/moodle/files` | The assignment's own files (questions, guidelines) |
 | PUT | `/api/v1/assignments/{id}/moodle/files` | Remember which course files belong to it, for me |
@@ -5970,6 +5972,270 @@ Response `data`:
     "plannedMinutes",
     "estimateHours",
     "parts"
+  ]
+}
+```
+
+### GET `/api/v1/assignments/files`
+
+The saved file lists of all my Moodle homework.
+
+Never asks Moodle. `missing` is homework not looked up yet.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "attached",
+                    "found",
+                    "chosen"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "size",
+                "origin"
+              ]
+            }
+          },
+          "courseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "section",
+                "folder"
+              ]
+            }
+          }
+        },
+        "required": [
+          "available",
+          "files",
+          "courseUrl",
+          "chosen",
+          "items"
+        ]
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "files",
+    "missing"
+  ]
+}
+```
+
+### POST `/api/v1/assignments/files`
+
+Look up the homework that has no file list yet.
+
+At most 10 in 10 minutes.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "attached",
+                    "found",
+                    "chosen"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "size",
+                "origin"
+              ]
+            }
+          },
+          "courseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "section",
+                "folder"
+              ]
+            }
+          }
+        },
+        "required": [
+          "available",
+          "files",
+          "courseUrl",
+          "chosen",
+          "items"
+        ]
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "files",
+    "missing"
   ]
 }
 ```

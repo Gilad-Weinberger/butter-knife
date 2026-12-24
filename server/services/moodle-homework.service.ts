@@ -6,6 +6,7 @@ import {
   type AssignmentFiles,
   type ChooseFiles,
   type MoodleHomework,
+  type SavedFiles,
   type SubmitBody,
   type SubmitReason,
   type SubmitResult,
@@ -18,7 +19,7 @@ import { MOODLE_SUBMIT_ENABLED } from "@/shared/moodle-submit-switch";
 import type { Session } from "../auth/session";
 import { AppError, fromDbError, notFound } from "../http/errors";
 import { seal, signFor, unseal } from "../http/seal";
-import { findFiles, type FoundFile, type FoundFiles } from "../ingest/assignment-files";
+import { findFiles, missingFiles, moodleFeed, syncFiles, type FoundFile, type FoundFiles } from "../ingest/assignment-files";
 import { FeedFetchError, downloadFromMoodle } from "../ingest/fetcher";
 import { courseItems, findActivity, readAssign, readSubmission, type Assign, type Submission } from "../ingest/moodle-homework";
 import { finalizeSubmission, saveSubmission, uploadFile } from "../ingest/moodle-submit";
@@ -291,20 +292,51 @@ async function choices(h: Homework): Promise<AssignmentFiles["items"]> {
     .map((i) => ({ id: i.id, name: i.name, section: i.section, folder: i.module === "folder" }));
 }
 
+const none: AssignmentFiles = { available: false, files: [], courseUrl: null, chosen: null, items: [] };
+/** No course page: Moodle no longer has the assignment. */
+const toView = (session: Session, found: FoundFiles, chosen: number[] | null): AssignmentFiles =>
+  found.courseUrl === ""
+    ? none
+    : { available: true, files: found.files.map((f) => ({ key: fileKey(session.userId, f), name: f.name, size: f.size, origin: f.origin })), courseUrl: found.courseUrl, chosen, items: [] };
+
+/** Every saved list of this semester, without asking Moodle. */
+export async function allFiles(session: Session): Promise<SavedFiles> {
+  const feed = await moodleFeed(session.userId);
+  if (!feed) return { files: {}, missing: [] };
+  const [lists, picks, missing] = await Promise.all([
+    session.db.from("assignment_files").select("assignment_id, course_url, files").eq("user_id", session.userId).eq("feed_id", feed.id),
+    session.db.from("assignment_file_choices").select("assignment_id, module_ids").eq("user_id", session.userId),
+    missingFiles(feed),
+  ]);
+  if (lists.error) throw fromDbError(lists.error, "Files");
+  if (picks.error) throw fromDbError(picks.error, "Choice");
+  const chosen = new Map(picks.data.map((p) => [p.assignment_id, p.module_ids]));
+  const files: SavedFiles["files"] = {};
+  for (const row of lists.data) {
+    const list = StoredFiles.safeParse(row.files);
+    if (list.success) files[row.assignment_id] = toView(session, { courseUrl: row.course_url, files: list.data }, chosen.get(row.assignment_id) ?? null);
+  }
+  return { files, missing };
+}
+
+/** Looks up, in one go, the homework that has no list yet. */
+export async function fillFiles(session: Session): Promise<SavedFiles> {
+  const feed = await moodleFeed(session.userId);
+  const moodle = feed && (await wsContext(session.userId, feed.semester));
+  try {
+    if (moodle) await syncFiles(moodle, feed, "missing");
+  } catch (e) {
+    return unreachable(e);
+  }
+  return allFiles(session);
+}
+
 /** From the last sync. Moodle is asked only when there is nothing saved yet, or for the list to choose from. */
 export async function getFiles(session: Session, id: string, all: boolean): Promise<AssignmentFiles> {
-  const none: AssignmentFiles = { available: false, files: [], courseUrl: null, chosen: null, items: [] };
   const [h, saved, chosen] = await Promise.all([load(session, id), savedFiles(session, id), readChoice(session, id)]);
   try {
     const found = saved ?? (await lookUp(session, id, h));
-    if (!found) return none;
-    return {
-      available: true,
-      files: found.files.map((f) => ({ key: fileKey(session.userId, f), name: f.name, size: f.size, origin: f.origin })),
-      courseUrl: found.courseUrl,
-      chosen,
-      items: all ? await choices(h) : [],
-    };
+    return found ? { ...toView(session, found, chosen), items: all ? await choices(h) : [] } : none;
   } catch (e) {
     if (isSignedOut(e)) return none;
     return unreachable(e);
@@ -341,7 +373,7 @@ export interface OpenedFile {
 /** The file, or the Moodle page to open instead when it can't be read. */
 export async function openFile(session: Session, id: string, key: string): Promise<OpenedFile | { fallback: string | null }> {
   const [h, saved] = await Promise.all([load(session, id), savedFiles(session, id)]);
-  const page = moodleActivityUrl(h.url, h.moodle?.wwwroot ?? "https://moodle.technion.ac.il") ?? saved?.courseUrl ?? null;
+  const page = moodleActivityUrl(h.url, h.moodle?.wwwroot ?? "https://moodle.technion.ac.il") ?? (saved?.courseUrl || null);
   if (!h.moodle) return { fallback: page };
   const moodle = h.moodle;
   const read = async (list: FoundFiles | null): Promise<OpenedFile | null> => {

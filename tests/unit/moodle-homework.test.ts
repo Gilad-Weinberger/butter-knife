@@ -15,7 +15,7 @@ beforeAll(async () => {
   submitApi = await import("@/server/ingest/moodle-submit");
   ws = await import("@/server/ingest/moodle-ws");
   text = await import("@/server/ingest/moodle-homework");
-});
+}, 30_000); // loads a lot of code, slow on a busy computer
 
 const NOW = 1_800_000_000;
 const assign = (over: Partial<Assign> = {}): Assign => ({

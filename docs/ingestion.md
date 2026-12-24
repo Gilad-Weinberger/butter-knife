@@ -92,7 +92,12 @@ The finish route takes no Idempotency-Key, so its body and reply are never store
   - it reverts only states it set itself;
   - it writes no `assignment_versions`, because those are shared course-wide.
 - Links: the Moodle calendar export has none, so a Moodle item first links to its day in the Moodle calendar (`/calendar/view.php?view=day&course=1&time=…#event_{id}`, the page Technion++ reads the activity link from). The poll then stores each activity's own page (`/mod/{module}/view.php?id=…`, same Moodle origin only) from the action events' `url` (so only events still to do get one). A calendar link never replaces an activity link.
-- **Assignment files** (`assignment-files.ts`): next to the status check, the poll finds which course files belong to each assignment and saves the list in `assignment_files` (name, size, Moodle address; never the file). A first sync and every "Sync now" look at all homework due from 14 days ago on; a background poll only at assignments that are new or were last looked at over 6 hours ago. Older homework is looked up when it is opened. At most 4 courses at a time, and after 25 seconds the rest waits for the next poll. A problem here never fails the poll.
+- **Assignment files** (`assignment-files.ts`): next to the status check, the poll finds which course files belong to each assignment and saves the list in `assignment_files` (name, size, Moodle address; never the file).
+  - A first sync and every "Sync now" look at all homework due from 14 days ago on, and a background poll at what was last looked at over 6 hours ago. Homework that was never looked up is included every time, however old.
+  - When a calendar poll brings changes, homework without a list is looked up right away.
+  - The page loads all lists together with the assignments (`GET /api/v1/assignments/files`, which never asks Moodle). If some are missing, it asks once for all of them (`POST`), so a popup has its files before it opens.
+  - An assignment Moodle no longer has gets an empty list without a course page.
+  - At most 4 courses at a time, and after 25 seconds the rest waits for the next time. A problem here never fails the poll.
 - The poll runs every 10 minutes while something open is due within 24 h, otherwise every 30.
 - `invalidtoken` → `auth` → the feed goes `broken`, and Settings → Plugins → Moodle offers Reconnect.
 
