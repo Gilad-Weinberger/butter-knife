@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Cheesefork++",
+    "title": "ButterKnife",
     "description": "Every Technion assignment, lecture and exam in one calendar"
   },
   "common": {
@@ -145,7 +145,7 @@
           "time": "about 3 minutes, one time",
           "body": "Everything in the first option, and assignments you submit on Moodle get marked \"Submitted\" on their own.",
           "needs": "You sign in to Moodle once and copy some text back. We'll walk you through every click.",
-          "note": "Good to know: this gives CheeseFork++ the same access the Moodle phone app has. We use it to read your assignments, and to submit homework only when you ask. It's kept encrypted, and you can disconnect it anytime in Settings."
+          "note": "Good to know: this gives ButterKnife the same access the Moodle phone app has. We use it to read your assignments, and to submit homework only when you ask. It's kept encrypted, and you can disconnect it anytime in Settings."
         }
       },
       "status": {
@@ -158,7 +158,7 @@
         "connect": "Connect",
         "connecting": "Connecting…",
         "privacy": "We keep only an encrypted access key, used to read your assignments and to submit homework when you ask. Your password and the rest of what you paste are never stored.",
-        "mobile": "This step needs a computer. Open CheeseFork++ on a computer to finish it, or pick \"Just my deadlines\" for now.",
+        "mobile": "This step needs a computer. Open ButterKnife on a computer to finish it, or pick \"Just my deadlines\" for now.",
         "changedMind": "Changed my mind, just deadlines",
         "fallback": "Let's do it the simple way for now. You can add submitted tracking later in Settings.",
         "fallbackCta": "Just my deadlines",
@@ -257,7 +257,7 @@
       "recommended": "Recommended",
       "unsupported": "The extension works in Chrome or Edge on a computer. Here you can connect without it.",
       "with": {
-        "title": "With the Cheesefork++ Chrome extension",
+        "title": "With the ButterKnife Chrome extension",
         "body": "Add our Chrome extension and sign in once to each site. It connects these for you, with nothing to copy: {tools}.",
         "data": "We keep the links and access key it finds, encrypted. The extension itself keeps nothing."
       },
@@ -271,7 +271,7 @@
     "extension": {
       "title": "Connect your tools",
       "sub": "The extension connects them for you, one after another.",
-      "installTitle": "Add the Cheesefork++ Chrome extension",
+      "installTitle": "Add the ButterKnife Chrome extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
       "waitingInstall": "Waiting for the extension…",
@@ -806,12 +806,12 @@
       "f1": "Puts every open problem set on your calendar with its deadline.",
       "f2": "Updates your progress and score on each set.",
       "data": "The extension reads WeBWorK in your own browser and sends us only the sets, their dates and your scores. It keeps nothing.",
-      "needExtension": "The Cheesefork++ Chrome extension",
+      "needExtension": "The ButterKnife Chrome extension",
       "needDesktop": "It works in Chrome or Edge on a computer.",
       "needMoodle": "Moodle with submitted tracking",
       "openMoodle": "Open the Moodle plugin",
       "start": "Connect WeBWorK",
-      "notReady": "To update, open Cheesefork++ in a browser that has the Chrome extension, with Moodle's submitted tracking on."
+      "notReady": "To update, open ButterKnife in a browser that has the Chrome extension, with Moodle's submitted tracking on."
     },
     "gradescope": {
       "name": "Gradescope",
@@ -821,13 +821,13 @@
       "f1": "Puts Gradescope deadlines on your calendar, with a link straight to each assignment.",
       "f2": "Marks what you've submitted. Homework that is also on Moodle becomes one card.",
       "data": "The extension reads Gradescope in your own browser and sends us only your course names, assignment titles, dates and whether you submitted. We never get your password or grades.",
-      "needExtension": "The Cheesefork++ Chrome extension",
+      "needExtension": "The ButterKnife Chrome extension",
       "needDesktop": "It works in Chrome or Edge on a computer.",
       "signInNote": "If you're signed out, Gradescope opens in a new tab. Sign in the way you usually do, and it closes by itself.",
       "start": "Connect Gradescope",
       "running": "Reading Gradescope…",
       "cancel": "Cancel",
-      "notReady": "To update, open Cheesefork++ in a browser that has the Chrome extension.",
+      "notReady": "To update, open ButterKnife in a browser that has the Chrome extension.",
       "signedOut": "You're signed out of Gradescope in this browser.",
       "signIn": "Sign in to Gradescope",
       "retry": "Try again",
@@ -862,7 +862,7 @@
     "claude": {
       "name": "Claude",
       "short": "Ask Claude about your week, or let it plan your work",
-      "about": "Ask Claude what's due, or have it plan your week, using what's in your Cheesefork++.",
+      "about": "Ask Claude what's due, or have it plan your week, using what's in your ButterKnife.",
       "loadError": "Couldn't load your Claude connection.",
       "since": "Connected {when}",
       "disconnectNote": "It loses access right away.",
@@ -875,8 +875,8 @@
       "copyFailed": "Couldn't copy. Select the text instead.",
       "s1": "In Claude, open Settings → Connectors and add a custom connector.",
       "s2": "Paste the address above and press Connect.",
-      "s3": "Sign in to Cheesefork++ if asked, and press Allow.",
-      "newAccount": "If you created your Cheesefork++ account on the way, press Connect in Claude once more.",
+      "s3": "Sign in to ButterKnife if asked, and press Allow.",
+      "newAccount": "If you created your ButterKnife account on the way, press Connect in Claude once more.",
       "code": "In Claude Code",
       "f1": "Reads your assignments, calendar, progress and notes.",
       "f2": "Adds and edits tasks, work blocks, progress and notes when you ask.",
@@ -890,7 +890,7 @@
       "mcp": "MCP"
     },
     "mcp": {
-      "sub": "Connect AI tools to Cheesefork++, so they can read your calendar and help you plan.",
+      "sub": "Connect AI tools to ButterKnife, so they can read your calendar and help you plan.",
       "tag": "MCP connection",
       "privacy": "What happens to your data"
     }
@@ -914,8 +914,8 @@
   },
   "extension": {
     "install": {
-      "title": "The Cheesefork++ Chrome extension",
-      "sub": "It connects Moodle to Cheesefork++ for you: you sign in to Moodle once and it catches the access link, so there's nothing to copy.",
+      "title": "The ButterKnife Chrome extension",
+      "sub": "It connects Moodle to ButterKnife for you: you sign in to Moodle once and it catches the access link, so there's nothing to copy.",
       "installed": "The extension is installed (version {version}). You can close this tab.",
       "waiting": "Not installed yet. This page notices as soon as it is.",
       "unsupported": "The extension works in Chrome or Edge on a computer.",
@@ -926,8 +926,8 @@
       "s4": "Come back to this tab. It shows <b>installed</b> within a few seconds.",
       "dataTitle": "What it does with your data",
       "d1": "It opens only the sites you ask it to connect. From Moodle, CheeseFork and grades.cs it takes just the link to your account, and closes the tab.",
-      "d2": "It talks only to Cheesefork++. It never reads your password or your cookies, and it opens a site only when you connect, open or refresh Cheesefork++.",
-      "d3": "It keeps nothing on your computer after a connection ends: what it finds goes straight to Cheesefork++, and it does nothing while Cheesefork++ is closed.",
+      "d2": "It talks only to ButterKnife. It never reads your password or your cookies, and it opens a site only when you connect, open or refresh ButterKnife.",
+      "d3": "It keeps nothing on your computer after a connection ends: what it finds goes straight to ButterKnife, and it does nothing while ButterKnife is closed.",
       "store": "Add to Chrome from the Chrome Web Store",
       "devTitle": "For developers: load your local build"
     }
@@ -955,7 +955,7 @@
   "consent": {
     "metaTitle": "Connect an app",
     "loading": "Loading",
-    "title": "{app} wants to connect to Cheesefork++",
+    "title": "{app} wants to connect to ButterKnife",
     "account": "You're signed in as <email></email>.",
     "canTitle": "It will be able to",
     "can": {
@@ -974,7 +974,7 @@
     "deny": "Don't allow",
     "allow": "Allow",
     "later": "What it reads is sent to that app. You can disconnect it any time in Settings → Plugins → Claude.",
-    "home": "Go to Cheesefork++",
+    "home": "Go to ButterKnife",
     "problem": {
       "expired": {
         "title": "This request has expired",
@@ -982,7 +982,7 @@
       },
       "blocked": {
         "title": "This app can't be connected",
-        "body": "Only Claude can connect to Cheesefork++. Nothing was shared."
+        "body": "Only Claude can connect to ButterKnife. Nothing was shared."
       },
       "failed": {
         "title": "Something went wrong",
@@ -1046,7 +1046,7 @@
     "deleted": "Request deleted",
     "cancel": "Cancel",
     "suggest": "Suggest a feature",
-    "suggestIntro": "Missing something in Cheesefork++? Suggest it, and vote for other people's ideas.",
+    "suggestIntro": "Missing something in ButterKnife? Suggest it, and vote for other people's ideas.",
     "titleLabel": "What should we add?",
     "titleShort": "At least {min} characters",
     "bodyLabel": "Details (optional)",

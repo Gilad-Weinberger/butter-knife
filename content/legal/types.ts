@@ -2,7 +2,7 @@
  * The legal pages' text. It lives here and not in messages/*.json, which is sent to the
  * browser on every page. Hebrew and English must have the same structure: npm run check:i18n.
  *
- * Text may use **bold** and [links](/path). "Cheesefork++" is kept left-to-right by the page.
+ * Text may use **bold** and [links](/path). "Butterknife" is kept left-to-right by the page.
  */
 export const LEGAL_DOCS = ["privacy", "terms", "integrity"] as const;
 export type LegalDoc = (typeof LEGAL_DOCS)[number];

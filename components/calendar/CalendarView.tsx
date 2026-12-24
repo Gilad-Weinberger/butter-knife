@@ -107,11 +107,11 @@ export function CalendarView() {
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      dragEl.current = target?.closest("[data-no-drag]") ? null : (target?.closest<HTMLElement>(".cfpp-draggable") ?? null);
+      dragEl.current = target?.closest("[data-no-drag]") ? null : (target?.closest<HTMLElement>(".bk-draggable") ?? null);
     };
     document.addEventListener("pointerdown", onDown, true);
     const draggable = new Draggable(document.body, {
-      itemSelector: ".cfpp-draggable",
+      itemSelector: ".bk-draggable",
       minDistance: 6,
       eventData: (el) => ({
         title: el.dataset.title ?? "",
@@ -270,7 +270,7 @@ export function CalendarView() {
   const api = () => ref.current?.getApi();
 
   return (
-    <section id="calendar" tabIndex={-1} aria-label={t("label")} className="cfpp-cal relative flex min-h-0 flex-1 flex-col rounded-card bg-surface p-3 shadow-sm outline-none">
+    <section id="calendar" tabIndex={-1} aria-label={t("label")} className="bk-cal relative flex min-h-0 flex-1 flex-col rounded-card bg-surface p-3 shadow-sm outline-none">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => api()?.today()} className="h-9 rounded-pill bg-paper px-4 text-meta font-semibold hover:bg-line">
           {t("today")}
@@ -367,11 +367,11 @@ export function CalendarView() {
               openPeek({ kind: item.refKind, id: item.refId });
             }
           }}
-          eventClass="cfpp-fc-ev"
-          eventInnerClass="cfpp-fc-ev-inner"
-          allDayHeaderClass="cfpp-allday-header"
-          dayLaneClass={(info) => (info.isToday ? "cfpp-today" : "")}
-          dayHeaderClass={(info) => (info.isToday ? "cfpp-today-header" : "")}
+          eventClass="bk-fc-ev"
+          eventInnerClass="bk-fc-ev-inner"
+          allDayHeaderClass="bk-allday-header"
+          dayLaneClass={(info) => (info.isToday ? "bk-today" : "")}
+          dayHeaderClass={(info) => (info.isToday ? "bk-today-header" : "")}
           eventContent={(arg) => {
             const item = arg.event.extendedProps.item as CalendarItem | undefined;
             // The drag preview of a sidebar card has no item yet.
@@ -388,7 +388,7 @@ export function CalendarView() {
 
 function DragPreview({ title, colorIndex }: { title: string; colorIndex: number | null }) {
   return (
-    <div style={courseVars(colorIndex)} className="cfpp-ev flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta opacity-90 shadow-lg">
+    <div style={courseVars(colorIndex)} className="bk-ev flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta opacity-90 shadow-lg">
       <span className="truncate font-semibold" dir="auto">
         ⏱ {title}
       </span>
@@ -401,7 +401,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
   const style = courseVars(item.colorIndex);
   if (item.layer === "deadline") {
     return (
-      <div style={style} className={`cfpp-ev cfpp-ev-deadline course-tint relative flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 pt-0.5 text-meta ${item.parts.length > 1 ? "pb-2" : "pb-0.5"} ${item.done ? "course-tint-soft line-through" : ""}`}>
+      <div style={style} className={`bk-ev bk-ev-deadline course-tint relative flex w-full min-w-0 items-center gap-1 overflow-hidden rounded-[8px] px-1.5 pt-0.5 text-meta ${item.parts.length > 1 ? "pb-2" : "pb-0.5"} ${item.done ? "course-tint-soft line-through" : ""}`}>
         {icon ? (
           <span aria-hidden className={`shrink-0 leading-none ${item.done ? "opacity-60" : ""}`}>
             {icon}
@@ -431,7 +431,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
     return (
       <div
         style={style}
-        className={`cfpp-ev cfpp-ev-block flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta ${pending ? "animate-pulse" : ""} ${item.done ? "text-muted" : "shadow-sm"} ${item.afterDeadline ? "cfpp-after-deadline" : ""}`}
+        className={`bk-ev bk-ev-block flex h-full flex-col overflow-hidden rounded-[10px] border-s-4 border-(--c-bar) bg-surface px-2 py-1 text-meta ${pending ? "animate-pulse" : ""} ${item.done ? "text-muted" : "shadow-sm"} ${item.afterDeadline ? "bk-after-deadline" : ""}`}
         title={item.afterDeadline ? t("afterDeadline") : undefined}
       >
         <span className="truncate font-semibold" dir="auto">
@@ -450,7 +450,7 @@ function EventBody({ item, pending, inAllDay, locale, icon }: { item: CalendarIt
     <div
       style={style}
       title={[item.title, item.location, item.staff].filter(Boolean).join("\n")}
-      className={`cfpp-ev course-tint flex h-full flex-col overflow-hidden rounded-[10px] px-2 py-1 text-meta ${item.layer === "exam" ? "cfpp-ev-exam" : "course-tint-soft"}`}
+      className={`bk-ev course-tint flex h-full flex-col overflow-hidden rounded-[10px] px-2 py-1 text-meta ${item.layer === "exam" ? "bk-ev-exam" : "course-tint-soft"}`}
     >
       <span className="truncate font-semibold" dir="auto">
         {item.layer === "exam" ? "📝 " : ""}

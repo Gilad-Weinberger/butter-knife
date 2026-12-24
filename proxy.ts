@@ -24,7 +24,7 @@ export function proxy(request: NextRequest) {
     return res;
   }
 
-  const hasSession = request.cookies.has("cfpp_rt") || request.cookies.has("cfpp_at");
+  const hasSession = request.cookies.has("bk_rt") || request.cookies.has("bk_at");
   // The public home is the calendar in guest mode; with a session, go straight to the real one.
   if (pathname === "/" && hasSession) {
     const url = request.nextUrl.clone();

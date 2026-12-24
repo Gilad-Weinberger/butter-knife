@@ -19,7 +19,7 @@ interface Item {
 }
 
 async function signIn(browser: Browser, baseURL: string, name: string) {
-  const context = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-cfpp": "1", origin: baseURL } });
+  const context = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-bk": "1", origin: baseURL } });
   const res = await context.request.get(`/api/auth/dev-login?as=${name}`);
   expect(res.ok(), `${name} signs in`).toBe(true);
   return context;

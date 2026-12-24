@@ -2,9 +2,9 @@ import type { LegalText } from "./types";
 import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
 const text: LegalText = {
-  intro: "These are the rules for using Cheesefork++, and what you can and can't expect from it.",
+  intro: "These are the rules for using ButterKnife, and what you can and can't expect from it.",
   short: [
-    { icon: "landmark", text: "Cheesefork++ is an independent student project, not a Technion service." },
+    { icon: "landmark", text: "ButterKnife is an independent student project, not a Technion service." },
     { icon: "calendar", text: "Deadlines here can be wrong or late. The course site always decides." },
     { icon: "user", text: "Connect only your own accounts." },
     { icon: "warning", text: GRADESCOPE_ENABLED ? "Two optional connections carry a risk: Moodle with submissions, and Gradescope." : "One optional connection carries a risk: Moodle with submissions." },
@@ -16,8 +16,8 @@ const text: LegalText = {
       icon: "handshake",
       title: "Agreeing to these terms",
       blocks: [
-        { p: "By opening an account or using Cheesefork++, you agree to these terms. If you don't agree, please don't use it. The [privacy policy](/privacy) explains what we do with your data." },
-        { p: "Cheesefork++ is free and meant for students aged 16 and over. If you're under 18, use it only with the agreement of a parent or guardian." },
+        { p: "By opening an account or using ButterKnife, you agree to these terms. If you don't agree, please don't use it. The [privacy policy](/privacy) explains what we do with your data." },
+        { p: "ButterKnife is free and meant for students aged 16 and over. If you're under 18, use it only with the agreement of a parent or guardian." },
         { p: "It is run by:" },
         { contact: true },
       ],
@@ -27,7 +27,7 @@ const text: LegalText = {
       icon: "landmark",
       title: "Not a Technion service",
       blocks: [
-        { p: "Cheesefork++ isn't connected to the Technion, and the Technion doesn't run, check or approve it. The same goes for Moodle, WeBWorK, Gradescope, Google and Anthropic. Their names appear only to say what can be connected, and belong to their owners." },
+        { p: "ButterKnife isn't connected to the Technion, and the Technion doesn't run, check or approve it. The same goes for Moodle, WeBWorK, Gradescope, Google and Anthropic. Their names appear only to say what can be connected, and belong to their owners." },
         { p: "These terms don't replace the Technion's regulations. If the two conflict, follow the Technion's." },
       ],
     },
@@ -39,7 +39,7 @@ const text: LegalText = {
         {
           ul: [
             "Give a real email address, and keep your sign-in details to yourself.",
-            "**Never give us your Technion password,** and don't type it anywhere on Cheesefork++. We'll never ask for it. You sign in to Technion sites only on the Technion's own pages.",
+            "**Never give us your Technion password,** and don't type it anywhere on ButterKnife. We'll never ask for it. You sign in to Technion sites only on the Technion's own pages.",
             "Your private calendar links and access keys work like passwords. Don't share them.",
             "If you think someone got into your account, disconnect your services and [tell us](#contact).",
           ],
@@ -91,7 +91,7 @@ const text: LegalText = {
               { note: "**Gradescope's terms don't allow tools like this one to read its pages.** Connecting it is optional and your decision, and Gradescope could limit or close your access because of it.", tone: "warn" },
               {
                 ul: [
-                  "The Chrome extension reads your own Gradescope pages, in your browser, when you open or refresh Cheesefork++.",
+                  "The Chrome extension reads your own Gradescope pages, in your browser, when you open or refresh ButterKnife.",
                   "It reads slowly, one page at a time, and at most 12 courses.",
                   "If losing access to Gradescope would hurt your studies, don't connect it. You can add those deadlines by hand.",
                   "Gradescope's rules are in its [terms](https://www.gradescope.com/tos).",
@@ -104,7 +104,7 @@ const text: LegalText = {
     {
       id: "ai",
       icon: "bot",
-      title: "Using AI with Cheesefork++",
+      title: "Using AI with ButterKnife",
       blocks: [
         { p: "You're welcome to use AI tools with your own data, within these limits." },
         { p: "**Allowed**" },
@@ -138,7 +138,7 @@ const text: LegalText = {
       id: "integrity",
       icon: "graduation",
       title: "Academic integrity",
-      blocks: [{ p: "Cheesefork++ is for planning, not for solving. Don't use it to share solutions, to submit work that isn't yours or to break the rules of a course. More on the [academic integrity](/integrity) page." }],
+      blocks: [{ p: "ButterKnife is for planning, not for solving. Don't use it to share solutions, to submit work that isn't yours or to break the rules of a course. More on the [academic integrity](/integrity) page." }],
     },
     {
       id: "accuracy",
@@ -159,7 +159,7 @@ const text: LegalText = {
             "Trying to reach another person's account or data.",
             "Getting around security or usage limits, or overloading the site or the services connected to it.",
             "Collecting data in bulk, or details of staff or students.",
-            "Using Cheesefork++ for anything illegal, or pretending to be someone else.",
+            "Using ButterKnife for anything illegal, or pretending to be someone else.",
             "Selling access to the service, or using it to advertise.",
           ],
         },
@@ -187,16 +187,16 @@ const text: LegalText = {
       icon: "code",
       title: "Open source",
       blocks: [
-        { p: "The code is [public on GitHub](https://github.com/Gilad-Weinberger/cheesefork_plus_plus) under the MIT licence. You can read it, run your own copy and suggest changes with a pull request. A change enters this site only after we approve it." },
-        { p: "The licence covers the code. It doesn't cover the Cheesefork++ name, this site, its data or course material. Anyone who runs their own copy is responsible for it." },
-        { p: "Cheesefork++ uses the open course data of [CheeseFork](https://cheesefork.cf), with thanks, and uses its name with permission. The two are separate projects, and CheeseFork isn't responsible for this site." },
+        { p: "The code is [public on GitHub](https://github.com/Gilad-Weinberger/butterknife) under the MIT licence. You can read it, run your own copy and suggest changes with a pull request. A change enters this site only after we approve it." },
+        { p: "The licence covers the code. It doesn't cover the ButterKnife name, this site, its data or course material. Anyone who runs their own copy is responsible for it." },
+        { p: "ButterKnife uses the open course data of [CheeseFork](https://cheesefork.cf), with thanks, and uses its name with permission. The two are separate projects, and CheeseFork isn't responsible for this site." },
       ],
     },
     {
       id: "availability",
       icon: "refresh",
       title: "The service can change",
-      blocks: [{ p: "Students run Cheesefork++ in their free time. It can be down, change, or lose features, and it may close one day. If we plan to close it, we'll try to announce it at least 30 days ahead so you can download your data." }],
+      blocks: [{ p: "Students run ButterKnife in their free time. It can be down, change, or lose features, and it may close one day. If we plan to close it, we'll try to announce it at least 30 days ahead so you can download your data." }],
     },
     {
       id: "ending",
@@ -212,7 +212,7 @@ const text: LegalText = {
       icon: "shield",
       title: "Responsibility",
       blocks: [
-        { p: "Cheesefork++ is free and offered as it is. We work to keep it correct and available, but can't promise that it always will be." },
+        { p: "ButterKnife is free and offered as it is. We work to keep it correct and available, but can't promise that it always will be." },
         { p: "As far as the law allows, we aren't responsible for damage caused by relying on information here without checking the official source, by faults in services we don't control, or by a connection you chose after the warnings above." },
         { p: "Nothing here limits responsibility that the law doesn't allow us to limit, such as for damage caused on purpose or for bodily harm, or takes away rights the law gives you." },
       ],

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Cheesefork++ design tokens (PRD §6.3-6.5, D9): Cerca's principles and palette,
+ * Butterknife design tokens (PRD §6.3-6.5, D9): Cerca's principles and palette,
  * none of its marks. Light is the default; [data-theme="dark"] is set before
  * paint by lib/theme-script.ts. Course colors come from shared/domain/course-color.ts
  * as inline CSS variables (--course-bar / --course-tint / --course-ink).
@@ -382,52 +382,52 @@ body {
 }
 
 /* Notes editor: each block picks its own direction (Hebrew and English mixed). */
-.cfpp-notes > * + * {
+.bk-notes > * + * {
   margin-top: 0.5rem;
 }
-.cfpp-notes p,
-.cfpp-notes h2,
-.cfpp-notes h3,
-.cfpp-notes li {
+.bk-notes p,
+.bk-notes h2,
+.bk-notes h3,
+.bk-notes li {
   unicode-bidi: plaintext;
   text-align: start;
 }
-.cfpp-notes h2 {
+.bk-notes h2 {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--text-title);
 }
-.cfpp-notes ul {
+.bk-notes ul {
   list-style: disc;
   padding-inline-start: 1.25rem;
 }
-.cfpp-notes ol {
+.bk-notes ol {
   list-style: decimal;
   padding-inline-start: 1.25rem;
 }
-.cfpp-notes ul[data-type="taskList"] {
+.bk-notes ul[data-type="taskList"] {
   list-style: none;
   padding-inline-start: 0;
 }
-.cfpp-notes ul[data-type="taskList"] li {
+.bk-notes ul[data-type="taskList"] li {
   display: flex;
   gap: 0.5rem;
 }
-.cfpp-notes code {
+.bk-notes code {
   font-family: var(--font-mono);
   background: var(--paper);
   border-radius: 6px;
   padding: 0 0.25rem;
 }
-.cfpp-notes a,
-.prose-cfpp a {
+.bk-notes a,
+.prose-bk a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.prose-cfpp p + p {
+.prose-bk p + p {
   margin-top: 0.5rem;
 }
-.cfpp-notes p.is-editor-empty:first-child::before {
+.bk-notes p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--subtle);
   float: inline-start;
@@ -436,7 +436,7 @@ body {
 }
 
 /* FullCalendar v7 classic theme, mapped onto the Cerca tokens (both themes). */
-.cfpp-cal {
+.bk-cal {
   --fc-classic-button: var(--ink);
   --fc-classic-button-border: var(--ink);
   --fc-classic-button-strong: var(--ink);
@@ -466,52 +466,52 @@ body {
   --fc-classic-strong-border: color-mix(in oklab, var(--ink) 20%, transparent);
   font-size: var(--text-meta);
 }
-.cfpp-cal .cfpp-today {
+.bk-cal .bk-today {
   background-color: color-mix(in oklab, var(--accent) 14%, transparent);
 }
-.cfpp-cal .cfpp-today-header {
+.bk-cal .bk-today-header {
   font-weight: 800;
 }
 /* Our event bodies draw their own tinted, rounded box: drop the theme's frame around them
    (1px transparent border, a 1px ring in the background color and 2px inner padding). */
-.cfpp-cal .cfpp-fc-ev {
+.bk-cal .bk-fc-ev {
   border-width: 0;
   box-shadow: none;
   background-color: transparent;
 }
-.cfpp-cal .cfpp-fc-ev-inner {
+.bk-cal .bk-fc-ev-inner {
   padding: 0;
 }
 /* The all-day label sits at the top of its row, like the hour labels below it,
    not centered in a lane that grows with each deadline. */
-.cfpp-cal .cfpp-allday-header {
+.bk-cal .bk-allday-header {
   align-items: flex-start;
 }
-.cfpp-cal .cfpp-fc-ev:focus-visible {
+.bk-cal .bk-fc-ev:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 1px;
 }
-.cfpp-ev-exam {
+.bk-ev-exam {
   box-shadow: inset 0 0 0 2px var(--c-bar);
   font-weight: 700;
 }
-.cfpp-after-deadline {
+.bk-after-deadline {
   outline: 2px dashed var(--overdue-ink);
   outline-offset: -2px;
 }
 
 /* Sidebar: an always-visible thin scrollbar that doesn't shift content. */
-.cfpp-scroll {
+.bk-scroll {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--ink) 20%, transparent) transparent;
   scrollbar-gutter: stable;
 }
 
 /* Calendar: scrolls (wheel, touch, keyboard) with no visible scrollbar. */
-.cfpp-cal,
-.cfpp-cal * {
+.bk-cal,
+.bk-cal * {
   scrollbar-width: none;
 }
-.cfpp-cal ::-webkit-scrollbar {
+.bk-cal ::-webkit-scrollbar {
   display: none;
 }

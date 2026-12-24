@@ -10,10 +10,10 @@ The calendar is the main surface (PRD §5.2, §6.5). It needs day, week, month a
 
 Use **FullCalendar v7** (`@fullcalendar/react` 7.x) with the `daygrid`, `timegrid`, `list` and `interaction` plugins and the classic theme.
 
-- Theming: the `--fc-classic-*` CSS variables are mapped to our tokens in `app/globals.css` (`.cfpp-cal`). Events render through `eventContent` with our own components, so no FullCalendar event styling ships.
+- Theming: the `--fc-classic-*` CSS variables are mapped to our tokens in `app/globals.css` (`.bk-cal`). Events render through `eventContent` with our own components, so no FullCalendar event styling ships.
 - RTL: `direction="rtl"` and the `he` locale. Arrow-key paging is mirrored (← = next in RTL).
 - Times display in the browser's own time zone (C11). The server computes week ranges and default due times in Asia/Jerusalem.
-- External drag: one delegated `Draggable` on `document.body` with `itemSelector: ".cfpp-draggable"`; cards carry `data-ref-kind`, `data-ref-id`, `data-title`, `data-minutes`, `data-color`.
+- External drag: one delegated `Draggable` on `document.body` with `itemSelector: ".bk-draggable"`; cards carry `data-ref-kind`, `data-ref-id`, `data-title`, `data-minutes`, `data-color`.
 - Drops create work blocks optimistically (a pending event plus an Undo toast). Moves and resizes `PATCH` the block, with Undo restoring the old times.
 
 ## v7 details that differ from older docs

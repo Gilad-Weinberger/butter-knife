@@ -83,7 +83,7 @@ test("two failed choices go back to the saved theme, not to the first one, even 
   await expect(page.getByText(m.settings.saveFailed)).toHaveCount(2);
   await expect(choice(page, "light")).toHaveAttribute("aria-pressed", "true");
   await expect(html(page)).toHaveAttribute("data-theme", "light");
-  expect(await page.evaluate(() => localStorage.getItem("cfpp-theme"))).toBe("light");
+  expect(await page.evaluate(() => localStorage.getItem("bk-theme"))).toBe("light");
 });
 
 test("a late answer to another setting doesn't bring the old theme back", async ({ page }) => {

@@ -36,7 +36,7 @@ export function addWriteTools(server: McpServer, ctx: ToolContext): void {
       name: "update_progress",
       title: "Update status, progress or estimate",
       description:
-        "Changes the status, progress (0-100) or hours estimate of one item. Status and progress follow each other: 100 means submitted. \"submitted\" is only a mark in Cheesefork++ and hands nothing in, so set it only when the student says they submitted. WeBWorK progress can't be changed here.",
+        "Changes the status, progress (0-100) or hours estimate of one item. Status and progress follow each other: 100 means submitted. \"submitted\" is only a mark in ButterKnife and hands nothing in, so set it only when the student says they submitted. WeBWorK progress can't be changed here.",
       write: true,
       input: z.strictObject({ ...Ref, status: z.enum(WORK_STATUSES).optional(), progress: z.number().int().min(0).max(100).optional(), estimateHours: Hours.optional() }),
     },

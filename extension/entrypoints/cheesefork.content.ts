@@ -13,7 +13,7 @@ const LINK = '.bootstrap-dialog .calendar-link-placeholder a[href]';
 const EMPTY_TEXT = "המערכת ריקה";
 
 /**
- * On CheeseFork, and only in the tab a Cheesefork++ "get the link" request opened (the worker
+ * On CheeseFork, and only in the tab a Butterknife "get the link" request opened (the worker
  * says so): waits until the student is signed in and their schedule has loaded, opens the Export
  * window like they would, and hands the calendar link in it to the worker, which closes the tab.
  * Signed out, it only waits: Export would download a file instead. Sign-in details and browser

@@ -15,7 +15,7 @@ const { route } = await import("@/server/http/route");
 const { reply } = await import("@/server/http/respond");
 const { AppError } = await import("@/server/http/errors");
 
-const ok = { "x-cfpp": "1", origin: "http://localhost:3000", "content-type": "application/json" };
+const ok = { "x-bk": "1", origin: "http://localhost:3000", "content-type": "application/json" };
 const req = (method: string, headers: Record<string, string> = {}, body?: string) =>
   new Request("http://localhost:3000/api/v1/x", { method, headers, body });
 
@@ -43,7 +43,7 @@ describe("route() wrapper", () => {
     expect((await res.json()).error.code).toBe("invalid_request");
   });
 
-  it("blocks mutations without X-CFPP (403 csrf)", async () => {
+  it("blocks mutations without X-BK (403 csrf)", async () => {
     const res = await echo(req("POST", { origin: "http://localhost:3000", "content-type": "application/json" }, "{}"));
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("csrf");
@@ -55,7 +55,7 @@ describe("route() wrapper", () => {
   });
 
   it("accepts Sec-Fetch-Site same-origin when Origin is absent", async () => {
-    const res = await echo(req("POST", { "x-cfpp": "1", "sec-fetch-site": "same-origin", "content-type": "application/json" }, JSON.stringify({ n: 1 })));
+    const res = await echo(req("POST", { "x-bk": "1", "sec-fetch-site": "same-origin", "content-type": "application/json" }, JSON.stringify({ n: 1 })));
     expect(res.status).toBe(200);
   });
 

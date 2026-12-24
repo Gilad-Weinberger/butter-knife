@@ -289,7 +289,7 @@ function Description({ html }: { html: string }) {
   return (
     <div>
       {/* Built server-side from plain text: every character is escaped; only <p>, <br> and https links are emitted. */}
-      <div ref={ref} className={`prose-cfpp text-body ${expanded ? "" : "line-clamp-8"}`} dir="auto" dangerouslySetInnerHTML={{ __html: html }} />
+      <div ref={ref} className={`prose-bk text-body ${expanded ? "" : "line-clamp-8"}`} dir="auto" dangerouslySetInnerHTML={{ __html: html }} />
       {(overflows || expanded) && (
         <button
           type="button"

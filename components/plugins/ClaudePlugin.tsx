@@ -19,7 +19,7 @@ export function ClaudePlugin({ headingId }: { headingId: string }) {
   const locale = useLocale();
   const grants = useOauthGrants();
   const revoke = useRevokeGrant();
-  const command = `claude mcp add --transport http cheesefork ${MCP_URL}`;
+  const command = `claude mcp add --transport http butterknife ${MCP_URL}`;
   const connected = (grants.data?.length ?? 0) > 0;
 
   return (

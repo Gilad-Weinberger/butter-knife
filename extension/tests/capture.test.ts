@@ -83,7 +83,7 @@ describe("parseRequest", () => {
 describe("config", () => {
   it("defaults to the dev servers and turns origins into port-less match patterns", () => {
     expect(appOrigins(undefined)).toEqual(["http://localhost:3000", "http://localhost:3100"]);
-    expect(appOrigins("https://cfpp.example/, https://cfpp.example")).toEqual(["https://cfpp.example"]);
+    expect(appOrigins("https://butterknife.example/, https://butterknife.example")).toEqual(["https://butterknife.example"]);
     expect(toMatchPattern("http://localhost:3100")).toBe("http://localhost/*");
   });
 });

@@ -26,14 +26,14 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/api/auth/dev-login?as=john");
   await page.goto("/app");
   // Generous: the first hit on `next dev` compiles the route.
-  await expect(page.locator(".cfpp-draggable").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".bk-draggable").first()).toBeVisible({ timeout: 30_000 });
 });
 
 test("home: sidebar + calendar, no serious axe violations, no console errors", async ({ page }) => {
   const errors = errorsOf(page);
   await page.reload();
   await expect(page.locator("#calendar")).toBeVisible();
-  await expect(page.locator(".cfpp-draggable").first()).toBeInViewport();
+  await expect(page.locator(".bk-draggable").first()).toBeInViewport();
   expect(await axe(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -59,10 +59,10 @@ test("the calendar's hours scroll with the keyboard", async ({ page }) => {
 });
 
 test("drag a card onto the calendar, then undo", async ({ page }) => {
-  const card = page.locator(".cfpp-draggable").first();
+  const card = page.locator(".bk-draggable").first();
   const target = page.locator("#calendar").getByText("13:00", { exact: true }).first();
   const c = (await card.boundingBox())!;
-  const lane = (await page.locator("#calendar .cfpp-today").first().boundingBox())!;
+  const lane = (await page.locator("#calendar .bk-today").first().boundingBox())!;
   const t = (await target.boundingBox())!;
   const created = page.waitForResponse((r) => r.url().endsWith("/api/v1/work-blocks") && r.request().method() === "POST");
   await page.mouse.move(c.x + c.width / 2, c.y + 20);
@@ -86,14 +86,14 @@ test("drag a card onto the calendar, then undo", async ({ page }) => {
 
 test("peek opens on click and closes with Esc; the item page and settings pass axe", async ({ page }) => {
   // The title, not the card's middle: a card with parts has its own links there.
-  await page.locator(".cfpp-draggable .cfpp-card-open").first().click();
+  await page.locator(".bk-draggable .bk-card-open").first().click();
   const peek = page.getByRole("dialog");
   await expect(peek).toBeVisible();
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(peek).toBeHidden();
 
-  const id = await page.locator(".cfpp-draggable[data-ref-kind=assignment]").first().getAttribute("data-ref-id");
+  const id = await page.locator(".bk-draggable[data-ref-kind=assignment]").first().getAttribute("data-ref-id");
   await page.goto(`/app/a/${id}`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
   expect(await axe(page)).toEqual([]);
@@ -132,13 +132,13 @@ test("settings: a plugin opens its own page, Back returns to the list, old links
 });
 
 test("calendar: lessons show their room with a pin, cards carry an icon", async ({ page }) => {
-  await expect(page.locator(".cfpp-ev.course-tint svg.lucide-map-pin").first()).toBeVisible();
-  await expect(page.locator(".cfpp-card-open > span[aria-hidden]").first()).not.toBeEmpty();
+  await expect(page.locator(".bk-ev.course-tint svg.lucide-map-pin").first()).toBeVisible();
+  await expect(page.locator(".bk-card-open > span[aria-hidden]").first()).not.toBeEmpty();
   await expect(page.locator("header select")).toHaveCount(0); // no semester picker
 });
 
 test("T returns to today after paging with the arrow keys", async ({ page }) => {
-  const today = page.locator("#calendar .cfpp-today-header");
+  const today = page.locator("#calendar .bk-today-header");
   await expect(today).toHaveCount(1);
   await page.keyboard.press("ArrowLeft");
   await expect(today).toHaveCount(0);
@@ -162,8 +162,8 @@ test.describe("sidebar", () => {
   });
 
   test("the card whose peek is open is marked current", async ({ page }) => {
-    const card = sidebar(page).locator(".cfpp-draggable").first();
-    await card.locator(".cfpp-card-open").click();
+    const card = sidebar(page).locator(".bk-draggable").first();
+    await card.locator(".bk-card-open").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(card).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("Escape");
@@ -204,7 +204,7 @@ test.describe("sidebar", () => {
   });
 
   test("ignore moves a card to Ignored and off the calendar; restore brings it back", async ({ page }) => {
-    const card = sidebar(page).locator(".cfpp-draggable").first();
+    const card = sidebar(page).locator(".bk-draggable").first();
     const id = (await card.getAttribute("data-ref-id"))!;
     const byId = sidebar(page).locator(`article[data-ref-id="${id}"]`);
     const saved = () => page.waitForResponse((r) => r.url().includes(`/${id}/state`) && r.request().method() === "PATCH");

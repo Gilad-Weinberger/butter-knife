@@ -9,7 +9,7 @@ import { LEGAL_DOCS, type LegalBlock, type LegalDoc, type LegalIcon } from "@/co
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATORS } from "@/shared/legal";
 import { LanguageSwitch } from "./LanguageSwitch";
-import { isolateName, rich } from "./LegalRich";
+import { rich } from "./LegalRich";
 import { LegalToc } from "./LegalToc";
 
 const ICONS: Record<LegalIcon, LucideIcon> = {
@@ -28,7 +28,7 @@ export async function LegalPage({ doc }: { doc: LegalDoc }) {
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 p-3 sm:gap-6 sm:p-6">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
         <Link href="/" dir="ltr" className="font-display text-title font-black tracking-tight">
-          cheesefork++
+          ButterKnife
         </Link>
         <div className="ms-auto sm:order-last sm:ms-0">
           <LanguageSwitch path={`/${doc}`} />
@@ -55,7 +55,7 @@ export async function LegalPage({ doc }: { doc: LegalDoc }) {
         </div>
 
         <div className="lg:sticky lg:top-6 lg:self-start">
-          <LegalToc title={t("contents")} items={text.sections.map(({ id, title }) => ({ id, title: isolateName(title) }))} />
+          <LegalToc title={t("contents")} items={text.sections.map(({ id, title }) => ({ id, title }))} />
         </div>
 
         <article className="min-w-0 rounded-card bg-surface p-5 shadow-sm sm:p-8">

@@ -3,9 +3,9 @@
 /** The ID of the unpacked (local) build, pinned by the manifest key in extension/lib/config.ts. */
 export const LOCAL_EXTENSION_ID = "ilidipjekbndnjeodfdabdailikhdlhf";
 
-/** IDs from NEXT_PUBLIC_CFPP_EXTENSION_ID (comma separated, e.g. the Chrome Web Store ID). */
+/** IDs from NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID (comma separated, e.g. the Chrome Web Store ID). */
 function envIds(): string[] {
-  return (process.env.NEXT_PUBLIC_CFPP_EXTENSION_ID ?? "")
+  return (process.env.NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter((s) => /^[a-p]{32}$/.test(s));

@@ -54,7 +54,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside aria-label={t("label")} className="cfpp-scroll flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
+    <aside aria-label={t("label")} className="bk-scroll flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
       <header className="flex items-center gap-1">
         {/* While a reload runs, its progress takes the title's place: there is no room for both. */}
         <div className={refreshing ? "sr-only" : "min-w-0 flex-1 px-1"}>

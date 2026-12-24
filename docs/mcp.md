@@ -1,13 +1,13 @@
 # Claude connection (MCP server)
 
-Students can connect Claude to their own Cheesefork++ account. Claude can then read their assignments and calendar, and add or edit tasks, work blocks, progress and notes. Why it is built this way: [adr/0005-mcp-server.md](adr/0005-mcp-server.md).
+Students can connect Claude to their own Butterknife account. Claude can then read their assignments and calendar, and add or edit tasks, work blocks, progress and notes. Why it is built this way: [adr/0005-mcp-server.md](adr/0005-mcp-server.md).
 
 ## Connecting
 
-Settings → Plugins → Claude shows the address, `https://cheesefork-plus-plus.vercel.app/api/mcp`: always the live site, also when the page is opened locally (`shared/site.ts`).
+Settings → Plugins → Claude shows the address, `https://butterknife.vercel.app/api/mcp`: always the live site, also when the page is opened locally (`shared/site.ts`).
 
 - **Claude (web, desktop, phone):** Settings → Connectors → add a custom connector → paste the address → Connect → sign in → Allow.
-- **Claude Code:** `claude mcp add --transport http cheesefork https://cheesefork-plus-plus.vercel.app/api/mcp`, then `/mcp` to sign in.
+- **Claude Code:** `claude mcp add --transport http butterknife https://butterknife.vercel.app/api/mcp`, then `/mcp` to sign in.
 
 Disconnect in Settings → Plugins → Claude. It takes effect on the next request.
 

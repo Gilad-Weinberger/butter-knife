@@ -1,7 +1,7 @@
 import type { LegalText } from "./types";
 
 const text: LegalText = {
-  intro: "Cheesefork++ helps you plan your work, not do it.",
+  intro: "ButterKnife helps you plan your work, not do it.",
   short: [
     { icon: "calendar", text: "It's for planning, not for solutions." },
     { icon: "eye", text: "Your notes are visible only to you." },

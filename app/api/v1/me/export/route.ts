@@ -16,7 +16,7 @@ export const GET = route({ rateLimit: { name: "me.export", max: 5, windowSeconds
   return new Response(pieces, {
     headers: {
       "content-type": "application/zip",
-      "content-disposition": `attachment; filename="cheesefork-export-${date}.zip"`,
+      "content-disposition": `attachment; filename="butterknife-export-${date}.zip"`,
       "cache-control": "private, no-store",
     },
   });

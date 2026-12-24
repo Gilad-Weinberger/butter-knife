@@ -57,11 +57,11 @@ These are tied to nobody (id `server`):
 
 ## Dashboards
 
-The project is "Cheesefork++" in PostHog's US cloud. Test events are hidden by default.
+The project is "Butterknife" in PostHog's US cloud. Test events are hidden by default.
 
 | Dashboard | Answers |
 |---|---|
-| Cheesefork++ overview | Are students coming, and coming back? |
+| Butterknife overview | Are students coming, and coming back? |
 | Sign-up and activation | Where do new students stop? |
 | Planning and progress | Do they plan and finish work? |
 | Connections and reliability | Which connections and addresses fail? |

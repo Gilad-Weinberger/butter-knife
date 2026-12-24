@@ -11,7 +11,7 @@ import { EXTENSION_IDS } from "@/shared/extension-ids";
 export { EXTENSION_IDS, LOCAL_EXTENSION_ID } from "@/shared/extension-ids";
 
 /** The Chrome Web Store listing, once it exists. Until then the install guide explains loading it unpacked. */
-export const EXTENSION_STORE_URL = process.env.NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL || null;
+export const EXTENSION_STORE_URL = process.env.NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_STORE_URL || null;
 
 /** The ID that answered the last ping (both a store and a local copy may be installed). */
 let activeId: string | null = null;

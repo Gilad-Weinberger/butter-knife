@@ -27,7 +27,7 @@ function installChrome(installed: string[], handler: Handler) {
 
 async function load(envIds = ""): Promise<Bridge> {
   vi.resetModules();
-  vi.stubEnv("NEXT_PUBLIC_CFPP_EXTENSION_ID", envIds);
+  vi.stubEnv("NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID", envIds);
   return import("@/lib/extension/bridge");
 }
 

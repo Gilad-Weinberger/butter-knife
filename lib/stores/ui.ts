@@ -78,7 +78,7 @@ export const useUi = create<UiState>()(
       openSchedule: (scheduleFor) => set({ scheduleFor }),
     }),
     {
-      name: "cfpp-ui",
+      name: "bk-ui",
       // The filter is not kept: every visit starts on All, so nothing looks missing.
       partialize: (s) => ({ view: s.view, showWeekend: s.showWeekend, collapsed: s.collapsed, sidebarCollapsed: s.sidebarCollapsed, sidebarWidth: s.sidebarWidth }),
       version: 1,

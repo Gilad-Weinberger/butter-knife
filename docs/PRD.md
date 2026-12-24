@@ -1,4 +1,4 @@
-# Cheesefork++: Product Requirements Document
+# Butterknife: Product Requirements Document
 
 > **The Technion student's main calendar and assignment hub.**
 > Everything due, everything scheduled, everything known. One Hebrew-first calendar.
@@ -9,7 +9,7 @@
 | **Last updated** | 2026-12-15 |
 | **Owner** | Product / founding engineer |
 | **Stack** | Next.js 16 (App Router) on Vercel · Supabase (Postgres, Auth, Vault, Realtime, Edge Functions, pg_cron) · Tailwind CSS v4 |
-| **Working name** | "Cheesefork++" (see [Open questions §18](#18-open-questions): the final name and brand are still undecided) |
+| **Name** | Butterknife (renamed 2026-12) |
 
 ---
 
@@ -53,7 +53,7 @@ None of these systems answers the three questions a student actually has:
 2. **When will I actually do it?**
 3. **What do I need to know about it?** (How hard is it? How long does it take? Which question is ambiguous?)
 
-**Cheesefork++** answers all three in one place:
+**Butterknife** answers all three in one place:
 
 - It **pulls in** the class schedule (CheeseFork ICS), personal calendars (Google two-way sync) and assignments (Moodle and GR++ ICS feeds now, WebWork through a companion extension later).
 - A **sidebar in the style of CheeseFork** lists every open assignment with its **status** and **progress**. Students **drag** an assignment onto the calendar to reserve working time, and the block also appears in Google Calendar.
@@ -65,7 +65,7 @@ None of these systems answers the three questions a student actually has:
 |---|---|---|
 | D1 | **Data ingestion** | **MVP:** the server polls ICS feeds: the student's **Moodle calendar export URL** (it carries a long-lived `authtoken`), the **GR++ calendar** (`/cal/{uid}/{password}`), and the **CheeseFork ICS URL**. **Phase 2:** an optional **companion browser extension** adds WebWork, full descriptions and submission state. We **never** store a Technion password. |
 | D2 | **Authentication** | **Google sign-in** through Supabase Auth. Posting community content requires a one-time **OTP verification** of a `@campus.technion.ac.il` or `@technion.ac.il` email address. |
-| D3 | **Calendar integration** | **Two-way Google Calendar sync.** The app reads the calendars the user selects and writes work blocks to a dedicated **"Cheesefork++"** secondary calendar. An **ICS subscription feed** covers Apple and Outlook users. |
+| D3 | **Calendar integration** | **Two-way Google Calendar sync.** The app reads the calendars the user selects and writes work blocks to a dedicated **"Butterknife"** secondary calendar. An **ICS subscription feed** covers Apple and Outlook users. |
 | D4 | **Language** | **Hebrew and English** with full RTL support. **Hebrew is the default.** |
 | D5 | **"Notion" scope** | A **sidebar like CheeseFork's** (courses → assignment cards showing status and progress). Each card opens an **assignment page** for deeper knowledge: notes, community, history. This is **not** a general-purpose workspace. |
 | D6 | **Community attribution** | The author picks **anonymous or named for each post**. Identity is always stored on the server for moderation. |
@@ -208,7 +208,7 @@ We studied the two tools Technion students already rely on. The facts below come
 **What we keep:** course colors, the course list in the sidebar, the lightweight feel, the `YYYYSS` semester convention, and the SAP fetcher JSON as the catalog source.
 
 **What we improve:**
-| CheeseFork limitation | Cheesefork++ approach |
+| CheeseFork limitation | Butterknife approach |
 |---|---|
 | Public ICS and share links cannot be revoked | Every outward link is a **random, revocable token** (`ics_out_tokens`). Tokens can be rotated in one click. |
 | Access control lives in Firebase rules that aren't visible in the repo | **Postgres RLS** policies, version-controlled in `supabase/migrations`, tested with pgTAP. |
@@ -239,7 +239,7 @@ We studied the two tools Technion students already rely on. The facts below come
 **What we keep:** the ICS-based approach (stable and officially supported by Moodle), the "new" highlight, marking items done, the "opens" and exam/lecture noise filters, GR++ `.PHW` detection, and the expired-password signal.
 
 **What we improve:**
-| Technion++ limitation | Cheesefork++ approach |
+| Technion++ limitation | Butterknife approach |
 |---|---|
 | Runs only while the browser is open, polls hourly per device | **Server-side cron** (15–60 min, adaptive), so data is ready on any device, including the phone. |
 | Every student fetches every course | **Per-course dedup:** one healthy feed in a course refreshes that course's assignments for everyone (§10.4). |
@@ -266,7 +266,7 @@ We studied the two tools Technion students already rely on. The facts below come
 
 The visual and interaction language follows **Cerca** ("Meet your mutuals", a Gen-Z dating app). The sources are the App Store screenshots the product owner provided and the public stylesheet of `cercadating.com`. We adopt Cerca's **principles and color theme**. We do **not** copy its logo, wordmark, mascots, illustrations or copy. Every asset is our own, and Cerca is credited only as internal inspiration.
 
-| What Cerca does | Why it works | How it shows up in Cheesefork++ |
+| What Cerca does | Why it works | How it shows up in Butterknife |
 |---|---|---|
 | A pale-blue **"13 mutuals · myles, jemma, sam, +10"** chip with a line-art doodle is the most prominent element on a profile | Social proof creates trust and curiosity at a glance | A **Classmate pulse chip** on every assignment page (and compact on cards): "34 started · 4 tips · ~12h". Social proof is our hero element too. |
 | **Anonymous likes**, revealed only when both sides like each other | Lowers the cost of honest action | **Per-post anonymity** for insights and ratings, with identity kept on the server for accountability (D6, §8). |
@@ -317,7 +317,7 @@ Each principle comes with what it **means** and what it **doesn't mean**, so tha
 
 #### P9. Respect the student's tools
 - **Means:** we write into the student's real Google Calendar, publish an ICS feed, and offer a full data export. Students can leave at any time and keep their plans.
-- **Doesn't mean:** two-way editing of *other* people's calendars. We only write to the "Cheesefork++" calendar we create.
+- **Doesn't mean:** two-way editing of *other* people's calendars. We only write to the "Butterknife" calendar we create.
 
 #### P10. One loud thing per screen
 - **Means:** in the Cerca idiom, each screen has exactly **one** hero element: the display headline, the pulse chip, or the black primary button. Everything else uses quiet type, muted colors and generous space.
@@ -389,7 +389,7 @@ Each flow is written as numbered steps with what the **user does** and how the *
 | A5 | **CheeseFork** (optional): pastes their CheeseFork calendar URL, or clicks "I don't use CheeseFork" | Parses lessons and exams: **"Found 6 courses, 14 weekly lessons, 6 exams ✓"**. |
 | A6 | **Confirm courses**: a checklist merging the Moodle and CheeseFork courses, with an "add course" search over the SAP catalog | Creates `enrollments` with their sources. |
 | A7 | **GR++** (shown only to Computer Science students who picked it): pastes the GR++ calendar link or password | Validates by fetching. Detects the expired marker. |
-| A8 | **Google Calendar** (recommended, skippable): "Show your Google Calendar and add work blocks to it" | Incremental OAuth for calendar scopes. The user picks overlay calendars and we create a **"Cheesefork++"** secondary calendar. |
+| A8 | **Google Calendar** (recommended, skippable): "Show your Google Calendar and add work blocks to it" | Incremental OAuth for calendar scopes. The user picks overlay calendars and we create a **"Butterknife"** secondary calendar. |
 | A9 | **Done**: the calendar fills in. Cards fan into the sidebar with the headline "YOU HAVE 14 OPEN ASSIGNMENTS". A 3-step coachmark: ① drag a card ② set a status ③ open a card. | `profiles.onboarded_at` is set. The analytics event `onboarding_completed` fires. |
 
 **Edge cases**
@@ -1014,7 +1014,7 @@ The user signs in with Google. The session is kept in **HttpOnly, Secure, SameSi
 1. **Given** a card is dropped at Tue 16:00, **then** the block appears instantly (optimistic), the `POST` returns `201` with the block, and an Undo toast shows for 6 s.
 2. **Given** Undo, **then** a `DELETE` is sent, or the `POST` is cancelled if it is still in flight, and the UI reverts.
 3. **Given** the `POST` fails, **then** the block shows a retry badge, and after 3 failures it reverts with an error toast.
-4. **Given** Google is connected, **then** the block appears in the user's "Cheesefork++" Google calendar within 60 s (p95).
+4. **Given** Google is connected, **then** the block appears in the user's "Butterknife" Google calendar within 60 s (p95).
 5. **Given** a block ends after the deadline, **then** it renders with the after-deadline outline.
 6. **Keyboard:** `Shift+Enter` on a focused card opens the Schedule popover with the 3 nearest free slots ≥ the suggested duration before the deadline.
 
@@ -1096,10 +1096,10 @@ The full system is described in §8.
 ### FR-GCAL: Google Calendar two-way sync · P1 · M2
 
 - **Endpoints:** `GET /api/v1/integrations/google/connect` (incremental OAuth, offline access) · `GET /api/v1/integrations/google/callback` · `GET /api/v1/integrations/google/calendars` · `PUT /api/v1/integrations/google/overlay` (selected calendar ids) · `DELETE /api/v1/integrations/google` · `POST /api/webhooks/google-calendar` (push channel)
-- **Scopes:** `calendar.calendarlist.readonly` + `calendar.events.readonly` (overlay) + `calendar.app.created` (create and manage the dedicated "Cheesefork++" calendar).
+- **Scopes:** `calendar.calendarlist.readonly` + `calendar.events.readonly` (overlay) + `calendar.app.created` (create and manage the dedicated "Butterknife" calendar).
 - **Tokens:** the refresh token is stored in **Vault**. Access tokens live only in memory on the server.
 - **Overlay:** `events.list` with `syncToken` incremental sync, triggered by push notification channels (`events.watch`, renewed before expiry), plus a 10-minute safety poll.
-- **Write-back:** each block becomes a Google event in the dedicated calendar with `extendedProperties.private.cfpp_block_id`. Edits to that event in Google (time or delete) are pulled back through the same sync.
+- **Write-back:** each block becomes a Google event in the dedicated calendar with `extendedProperties.private.bk_block_id`. Edits to that event in Google (time or delete) are pulled back through the same sync.
 
 **Acceptance criteria**
 1. **Given** a block created in the app, **then** it appears in Google within 60 s (p95).
@@ -1388,7 +1388,7 @@ These features are chosen because each one strengthens the core loop: **capture 
 request
   → requestId + structured logger
   → method / content-type / size check (JSON ≤ 256 KB unless overridden)
-  → CSRF check (mutations): Origin/Sec-Fetch-Site must be same-origin + custom header X-CFPP: 1
+  → CSRF check (mutations): Origin/Sec-Fetch-Site must be same-origin + custom header X-BK: 1
   → session: read HttpOnly cookie → verify JWT → refresh if near expiry (rotating refresh cookie)
   → authorization: role / ownership / enrollment (service layer + RLS)
   → rate limit (per user + per IP, per route class)
@@ -1427,7 +1427,7 @@ request
 **Inside `/api/cron/ingest`** (each invocation is limited to about 50 s of work):
 1. **Claim** a batch of due feeds atomically: `UPDATE feeds SET lease_until = now() + interval '2 min' WHERE id IN (SELECT id FROM feeds WHERE next_poll_at <= now() AND status IN ('ok','degraded') AND (lease_until IS NULL OR lease_until < now()) ORDER BY next_poll_at LIMIT 40 FOR UPDATE SKIP LOCKED) RETURNING …`.
 2. **Course-level dedup:** for each `(semester, course, kind)` group, poll only **one healthy representative feed per course per cycle**, picked by round-robin over that course's healthy feeds. The other users' feeds in that course are polled at a much lower rate (every 6 h) to pick up **personal overrides** and to confirm their own health. This cuts load on Moodle by about 100× in large courses.
-3. **Fetch:** decrypt the URL from Vault (`server/integrations/vault.ts` calls a `SECURITY DEFINER` RPC that is executable only by the service role). Then fetch with a 10 s timeout, a 2 MB cap, `If-None-Match`/`If-Modified-Since`, `User-Agent: CheeseforkPlusPlus/1.0 (+https://<domain>/bot)`, and the allow-listed host check after DNS resolution.
+3. **Fetch:** decrypt the URL from Vault (`server/integrations/vault.ts` calls a `SECURITY DEFINER` RPC that is executable only by the service role). Then fetch with a 10 s timeout, a 2 MB cap, `If-None-Match`/`If-Modified-Since`, `User-Agent: Butterknife/1.0 (+https://<domain>/bot)`, and the allow-listed host check after DNS resolution.
 4. **Short-circuit:** if the SHA-256 of the body equals `feeds.last_hash`, only update `last_ok_at`.
 5. **Parse** with the pure parsers in `server/ingest/parsers/*` (shared with tests), **normalize** into `NormalizedItem[]`, and **upsert** canonical assignments, overrides and course events in one transaction.
 6. **Diff:** write `assignment_versions` and enqueue notifications.
@@ -1444,7 +1444,7 @@ request
 
 - **Provider:** Supabase Auth (Google). The OAuth dance is driven **entirely by Route Handlers** with `@supabase/ssr` on the server:
   - `/api/auth/login` creates the PKCE verifier in an HttpOnly cookie and redirects to the provider;
-  - `/api/auth/callback` exchanges the code, then sets `cfpp_at` (access JWT, 1 h) and `cfpp_rt` (refresh, rotating) as `HttpOnly; Secure; SameSite=Lax; Path=/`.
+  - `/api/auth/callback` exchanges the code, then sets `bk_at` (access JWT, 1 h) and `bk_rt` (refresh, rotating) as `HttpOnly; Secure; SameSite=Lax; Path=/`.
 - **Per-request Supabase client:** the route wrapper builds a **user-scoped Supabase client** with the user's JWT, so **Postgres RLS still applies** (defense in depth). The **service-role client** exists only in `server/db/admin.ts` and may be imported only by cron, webhook, ingestion and admin services. A lint rule enforces this.
 - **Refresh:** when the access token is within 5 minutes of expiry, the route wrapper refreshes it and re-sets the cookies on the response.
 - **Logout:** revokes the refresh token and clears the cookies.
@@ -1456,7 +1456,7 @@ request
 |---|---|
 | Credential theft | We **never** collect Technion passwords. Feed URLs, the GR++ password and Google refresh tokens are stored in **Supabase Vault** (encrypted at rest) and decrypted only in server code through a service-role RPC. Masked values are shown in the UI. |
 | Direct database access from the browser | The browser has **no** Supabase URL or keys. CSP `connect-src 'self'`. RLS is still enabled on every table, with a `deny all` default and explicit policies. |
-| CSRF | SameSite=Lax cookies + **Origin / `Sec-Fetch-Site: same-origin` check** + a required custom header `X-CFPP: 1` on every mutation (it can't be sent cross-site without CORS, and we send no CORS headers). |
+| CSRF | SameSite=Lax cookies + **Origin / `Sec-Fetch-Site: same-origin` check** + a required custom header `X-BK: 1` on every mutation (it can't be sent cross-site without CORS, and we send no CORS headers). |
 | XSS | React escaping. Server-side sanitization of Moodle HTML and insight Markdown. **Strict CSP** with nonces (`script-src 'self' 'nonce-…' 'strict-dynamic'`), `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`. |
 | SSRF via user-supplied feed URLs | A host allow-list per feed kind. DNS resolution with private/loopback/link-local IPs blocked. HTTPS only, no redirects to non-allowed hosts, 10 s timeout, 2 MB cap. |
 | Broken object-level authorization | Every service method takes `actor` and checks ownership or enrollment. RLS is a second layer. Tests cover cross-user access for every endpoint (§12.6). |
@@ -1475,7 +1475,7 @@ request
 - **Data layer:** **TanStack Query** with query keys per resource (`['assignments', semester, filters]`). Optimistic mutations use rollback. SSE events invalidate or patch the cache.
 - **API client:** `lib/api-client/` wraps `fetch` and handles:
   - `credentials: 'same-origin'`;
-  - the `X-CFPP: 1` header;
+  - the `X-BK: 1` header;
   - JSON envelope parsing;
   - Zod response validation in development;
   - typed errors (`ApiError` with a code);
@@ -1874,7 +1874,7 @@ The structure enforces the **API-only rule** (§10.2) physically:
 - `components/` holds UI only.
 
 ```
-cheesefork_plus_plus/
+butterknife/
 ├─ app/
 │  ├─ layout.tsx                          # root: <html lang dir>, fonts (Rubik/Inter/Heebo/Geist Mono), theme script
 │  ├─ globals.css                         # Tailwind v4 + @theme inline tokens (§6.4)
@@ -2032,7 +2032,7 @@ cheesefork_plus_plus/
 │
 ├─ lib/                                   # client-side utilities (no secrets, no server/)
 │  ├─ api-client/
-│  │  ├─ fetcher.ts                       # same-origin fetch + X-CFPP header + envelope parse
+│  │  ├─ fetcher.ts                       # same-origin fetch + X-BK header + envelope parse
 │  │  ├─ endpoints.ts                     # typed functions per endpoint using shared/contracts
 │  │  └─ queries.ts                       # TanStack Query hooks + keys + optimistic updates
 │  ├─ realtime/use-stream.ts              # SSE client with Last-Event-ID + backoff
@@ -2089,7 +2089,7 @@ cheesefork_plus_plus/
 components/calendar/CalendarView (client)
   └─ useCreateWorkBlock()  (lib/api-client/queries.ts; optimistic insert into cache)
        └─ POST /api/v1/work-blocks  {assignmentId, startsAt, endsAt}
-            headers: Cookie (HttpOnly session), X-CFPP: 1, Idempotency-Key
+            headers: Cookie (HttpOnly session), X-BK: 1, Idempotency-Key
 app/api/v1/work-blocks/route.ts
   └─ export const POST = route({ body: CreateWorkBlock, rateLimit: 'write' }, async ({ actor, body }) =>
         planningService.createBlock(actor, body))
@@ -2159,7 +2159,7 @@ npm run cron:local                 # loops POST /api/cron/{ingest,notify} every 
 | Parsers | Vitest | Golden ICS fixtures per source (folded lines, Hebrew, TZID, DST, RRULE/EXDATE, quiz pairs, `.PHW`, expiry marker, HTML login page) | 100% of fixtures pass |
 | Domain | Vitest | Status coupling, Today's focus ranking, suggested slots, k-anonymity rules, semester helpers | ≥ 90% branch coverage |
 | Services | Vitest + local Supabase | Authorization paths (owner / non-owner / partner / non-enrolled), DTO stripping of `author_id`, idempotency, `version_conflict` | Required |
-| API | Vitest calling route handlers | Status codes, envelopes, CSRF rejection (missing `X-CFPP`, cross-origin `Origin`), rate limits, **cross-user access matrix** for every endpoint | Required |
+| API | Vitest calling route handlers | Status codes, envelopes, CSRF rejection (missing `X-BK`, cross-origin `Origin`), rate limits, **cross-user access matrix** for every endpoint | Required |
 | RLS | pgTAP (`supabase test db`) | Each table × role × operation | Required |
 | E2E | Playwright | Onboarding with fixture feeds, drag-to-schedule + undo, status/progress, partner live update, insight post/report, feed-broken banner | Required on PR (preview) |
 | Visual | Playwright screenshots | Key screens × {he/RTL, en/LTR} × {light, dark} | Reviewed diffs |
@@ -2201,7 +2201,7 @@ GOOGLE_PUSH_CHANNEL_TOKEN=
 CRON_SECRET=
 # Email / push
 RESEND_API_KEY=
-EMAIL_FROM="Cheesefork++ <hello@example.com>"
+EMAIL_FROM="Butterknife <hello@example.com>"
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 # Rate limiting (optional)
@@ -2324,7 +2324,7 @@ All events are **captured server-side** in the API layer (PostHog, US cloud), wi
 
 | # | Question | Options / notes | Needed by |
 |---|---|---|---|
-| Q1 | **Final product name and brand.** "CheeseFork" belongs to an existing, beloved project. | (a) Ask CheeseFork's maintainer for blessing or collaboration; (b) rebrand (e.g. a new name with our own cheese-wedge-and-pencil doodle). | Before the public launch (M3) |
+| Q1 | **Final product name and brand.** | Decided 2026-12: Butterknife, with a knife-in-butter logo. | Done |
 | Q2 | **WebWork coverage before M4.** | (a) Manual add with crowd confirmation; (b) bring the extension forward, limited to WebWork; (c) wait. | M2 planning |
 | Q3 | **Partner work blocks:** should partners see each other's blocks as free/busy? | Useful for scheduling joint sessions; privacy trade-off. Default off with opt-in? | M2 |
 | Q4 | **Moderator recruitment.** | Student volunteers per faculty, the student union, or the founding team at first. | M2 |

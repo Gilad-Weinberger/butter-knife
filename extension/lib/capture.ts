@@ -1,7 +1,7 @@
 /**
  * Moodle token capture, the pure part (unit-tested).
  *
- * Cheesefork++ asks the server for a one-time Moodle mobile sign-in link (launch.php with a
+ * Butterknife asks the server for a one-time Moodle mobile sign-in link (launch.php with a
  * passport) and hands it to the extension. The extension opens it; once the student is signed
  * in, Moodle answers launch.php with `Location: moodlemobile://token=…`. The extension reads
  * that header and gives the link back to the page, which sends it to the server exactly like
@@ -123,7 +123,7 @@ export function isExpired(startedAt: number, now = Date.now()): boolean {
   return now - startedAt > ATTEMPT_TTL_MS;
 }
 
-// ---- Messages from the Cheesefork++ page (chrome.runtime.sendMessage(EXTENSION_ID, …)) ----
+// ---- Messages from the Butterknife page (chrome.runtime.sendMessage(EXTENSION_ID, …)) ----
 
 export type Request =
   | { type: "ping" }

@@ -7,6 +7,7 @@ import { AppError } from "./errors";
 export function signFor(purpose: string, payload: string): string {
   const secret = env().SUPABASE_SECRET_KEY;
   if (!secret) throw new AppError("maintenance", "Signing isn't configured");
+  // Keeps the old "cfpp" prefix on purpose: changing it would make everything already sealed unreadable.
   const key = createHash("sha256").update(`cfpp:${purpose}:${secret}`).digest();
   return createHmac("sha256", key).update(payload).digest("base64url");
 }

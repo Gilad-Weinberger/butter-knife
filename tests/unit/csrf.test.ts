@@ -16,12 +16,12 @@ const code = (fn: () => void) => {
 
 describe("assertSameOrigin", () => {
   it("accepts our own origin with the header", () => {
-    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: APP }), APP))).toBe("ok");
+    expect(code(() => assertSameOrigin(post({ "x-bk": "1", origin: APP }), APP))).toBe("ok");
     expect(code(() => assertSameOrigin(post({ origin: APP }), APP))).toBe("csrf");
   });
 
   it("rejects every extension, ours included: it never syncs by itself", () => {
-    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: EXT }), APP))).toBe("csrf");
-    expect(code(() => assertSameOrigin(post({ "x-cfpp": "1", origin: `chrome-extension://${"a".repeat(32)}` }), APP))).toBe("csrf");
+    expect(code(() => assertSameOrigin(post({ "x-bk": "1", origin: EXT }), APP))).toBe("csrf");
+    expect(code(() => assertSameOrigin(post({ "x-bk": "1", origin: `chrome-extension://${"a".repeat(32)}` }), APP))).toBe("csrf");
   });
 });

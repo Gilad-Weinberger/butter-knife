@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTheme, storedTheme, watchTheme } from "@/lib/theme";
 
-const KEY = "cfpp-theme";
+const KEY = "bk-theme";
 let store: Map<string, string>;
 let html: { dataset: { theme?: string } };
 let computerDark: boolean;

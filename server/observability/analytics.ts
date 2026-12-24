@@ -71,6 +71,7 @@ function settings(): { key: string; secret: string } | null {
 
 /** The code that stands for a student in PostHog. Different from hashId(), so logs can't be matched to it. */
 export function analyticsId(userId: string, secret: string): string {
+  // Keeps the old "cfpp" prefix on purpose: changing it would make every student look new.
   return createHmac("sha256", secret).update(`cfpp:analytics:${userId}`).digest("hex").slice(0, 32);
 }
 

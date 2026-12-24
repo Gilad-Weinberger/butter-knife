@@ -21,7 +21,7 @@ const ExtensionData = z.object({
   withSets: z.number(),
 });
 
-export const WEBWORK_SYNC_KEY = "cfpp.webwork.lastSync";
+export const WEBWORK_SYNC_KEY = "bk.webwork.lastSync";
 
 export async function syncWebwork(semester: string, signal?: AbortSignal): Promise<WebworkSyncResult> {
   const qs = new URLSearchParams({ semester });

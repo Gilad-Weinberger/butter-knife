@@ -6,7 +6,7 @@ import { EXTENSION_STORE_URL } from "@/lib/extension/bridge";
 import { useExtension } from "@/lib/extension/use-extension";
 
 /**
- * How to add the companion extension: from the Chrome Web Store when NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL
+ * How to add the companion extension: from the Chrome Web Store when NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_STORE_URL
  * is set, else (and always, for developers) unpacked from a build of extension/ (docs/adr/0004).
  */
 export function ExtensionInstall() {

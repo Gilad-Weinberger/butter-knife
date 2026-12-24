@@ -2,9 +2,9 @@ import "server-only";
 import { appOrigin } from "../env";
 
 /** Session cookies (PRD §10.6). Never readable by JavaScript. */
-export const ACCESS_COOKIE = "cfpp_at";
-export const REFRESH_COOKIE = "cfpp_rt";
-export const PKCE_COOKIE = "cfpp_pkce";
+export const ACCESS_COOKIE = "bk_at";
+export const REFRESH_COOKIE = "bk_rt";
+export const PKCE_COOKIE = "bk_pkce";
 export const LOCALE_COOKIE = "NEXT_LOCALE";
 
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 30; // 30 days; Supabase rotates the token on every refresh

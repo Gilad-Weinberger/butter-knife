@@ -6,7 +6,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // VAPID public key is public by design (Web Push, M3). The extension IDs and store link are public by design.
-const ALLOWED = new Set(["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "NEXT_PUBLIC_CFPP_EXTENSION_ID", "NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL"]);
+const ALLOWED = new Set(["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID", "NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_STORE_URL"]);
 const SKIP = new Set(["node_modules", ".next", ".git", "test-results", "playwright-report", "supabase", ".output", ".wxt"]);
 const found = new Map<string, string>();
 

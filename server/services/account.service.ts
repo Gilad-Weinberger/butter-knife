@@ -16,9 +16,10 @@ const icsEscape = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").re
 const icsDate = (iso: string) => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 
 function toIcs(entries: Array<{ uid: string; title: string; start: string; end: string }>): string {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Cheesefork++//Export//EN", "CALSCALE:GREGORIAN"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Butterknife//Export//EN", "CALSCALE:GREGORIAN"];
   const stamp = icsDate(new Date().toISOString());
   for (const e of entries) {
+    // Keeps the old "cfpp" prefix on purpose: a new UID would duplicate events on re-import.
     lines.push("BEGIN:VEVENT", `UID:${e.uid}@cfpp`, `DTSTAMP:${stamp}`, `DTSTART:${icsDate(e.start)}`, `DTEND:${icsDate(e.end)}`, `SUMMARY:${icsEscape(e.title)}`, "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
@@ -71,7 +72,7 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
 
   return zipSync({
     "README.txt": strToU8(
-      "Cheesefork++ data export\n\nJSON files hold everything stored about your account. calendar.ics holds your deadlines and work blocks. pictures/ holds the pictures you added to requests and bug reports.\nFeed links are secrets and are not included; only their masked form is.\n",
+      "ButterKnife data export\n\nJSON files hold everything stored about your account. calendar.ics holds your deadlines and work blocks. pictures/ holds the pictures you added to requests and bug reports.\nFeed links are secrets and are not included; only their masked form is.\n",
     ),
     "profile.json": json({ email: session.email, ...profile.data }),
     "enrollments.json": json(enrollments.data),

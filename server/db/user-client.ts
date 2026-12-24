@@ -30,7 +30,7 @@ export function createAuthClient(storage?: AuthStorage): Db {
   const e = env();
   return createClient<Database>(e.SUPABASE_URL, e.SUPABASE_PUBLISHABLE_KEY, {
     auth: storage
-      ? { ...AUTH_OPTIONS, flowType: "pkce", persistSession: true, storage, storageKey: "cfpp" }
+      ? { ...AUTH_OPTIONS, flowType: "pkce", persistSession: true, storage, storageKey: "bk" }
       : { ...AUTH_OPTIONS, flowType: "pkce" },
   });
 }

@@ -23,7 +23,7 @@ import { resolveSemester } from "./semester-scope";
  * - the private token and every Moodle answer are dropped
  */
 
-export const ATTEMPT_COOKIE = "cfpp_mws";
+export const ATTEMPT_COOKIE = "bk_mws";
 export const ATTEMPT_PATH = "/api/v1/moodle-status";
 const ATTEMPT_TTL_S = 10 * 60;
 
@@ -38,6 +38,7 @@ interface Attempt {
 function hmacKey(): Buffer {
   const secret = env().SUPABASE_SECRET_KEY;
   if (!secret) throw new AppError("maintenance", "Submitted tracking isn't configured");
+  // Keeps the old "cfpp" prefix on purpose: changing it would break Moodle connections in progress.
   return createHash("sha256").update(`cfpp:moodle-attempt:${secret}`).digest();
 }
 

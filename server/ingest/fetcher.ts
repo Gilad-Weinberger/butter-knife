@@ -17,7 +17,7 @@ import { DEV_FIXTURE_ORIGIN, hostAllowed, isMoodleHost, type FeedKind } from "./
 export const FETCH_TIMEOUT_MS = 10_000;
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
-const USER_AGENT = "CheeseforkPlusPlus/1.0 (+student planner; contact via app)";
+const USER_AGENT = "Butterknife/1.0 (+student planner; contact via app)";
 
 export type FetchErrorClass = "auth" | "network" | "upstream" | "parse" | "host_drift";
 
