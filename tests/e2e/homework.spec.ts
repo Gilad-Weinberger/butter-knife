@@ -15,7 +15,9 @@ async function fakeMoodle(page: Page, over: { homework?: object; files?: object;
   const calls: Call[] = [];
   const data = (d: unknown) => ({ json: { data: d, meta: { requestId: "e2e" } } });
   await page.route("**/api/v1/feeds", async (r) => {
-    const json = await (await r.fetch()).json();
+    const real = await r.fetch().catch(() => null);
+    if (!real) return; // the test ended meanwhile
+    const json = await real.json();
     json.data = [...json.data.filter((f: { kind: string }) => f.kind !== "moodle_ws"), { ...json.data[0], id: "00000000-0000-4000-8000-000000000001", kind: "moodle_ws", status: "ok" }];
     await r.fulfill({ json });
   });
@@ -140,6 +142,43 @@ for (const look of [
       await expect(popup.getByRole("alert")).toContainText(m.submit.result.unconfirmed);
       await expect(popup.getByRole("link", { name: /Moodle/ }).last()).toHaveAttribute("href", HOMEWORK.url);
       expect(calls.filter((c) => c.path === "/submit")).toHaveLength(1);
+    });
+
+    test("a draft isn't called submitted, and a failed refresh doesn't take the screen away", async ({ page }) => {
+      await fakeMoodle(page, { homework: { current: { status: "draft", files: [{ name: "old.pdf", size: 5 }], modifiedAt: null } } });
+      const popup = await openPopup(page);
+      await popup.getByRole("button", { name: m.item.submitToMoodle }).click();
+      await expect(popup).toContainText(m.submit.alreadyDraft);
+      await expect(popup).not.toContainText(m.submit.already);
+      await popup.locator('input[type="file"]').setInputFiles([file("a.pdf")]);
+      let failed = 0;
+      await page.route(/\/api\/v1\/assignments\/[^/]+$/, (r) => (failed++, r.abort()));
+      // Coming back to the tab after the answer is no longer fresh (30 s).
+      await page.clock.install();
+      await page.clock.fastForward(60_000);
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+      await page.clock.runFor(20_000);
+      await expect.poll(() => failed).toBeGreaterThan(2);
+      await expect(popup).toContainText("a.pdf");
+      await popup.getByRole("button", { name: m.submit.continue, exact: true }).click();
+      await expect(popup).toContainText(m.submit.replacesDraft);
+    });
+
+    test("the reload button syncs Moodle, the calendar before the files", async ({ page }) => {
+      test.skip(look.width < 1000, "the sidebar is behind a button there");
+      await fakeMoodle(page);
+      const synced: string[] = [];
+      const kinds = new Map<string, string>();
+      page.on("response", async (r) => {
+        if (new URL(r.url()).pathname === "/api/v1/feeds") for (const f of (await r.json().catch(() => null))?.data ?? []) kinds.set(f.id, f.kind);
+      });
+      await page.route("**/api/v1/feeds/*/refresh", (r) => {
+        synced.push(new URL(r.request().url()).pathname.split("/").at(-2)!);
+        return r.fulfill({ json: { data: { id: synced.at(-1), kind: "moodle", mask: "", semester: null, status: "ok" }, meta: { requestId: "e2e" } } });
+      });
+      await page.goto("/app");
+      await page.getByRole("button", { name: m.sidebar.refreshSources }).click();
+      await expect.poll(() => synced.map((id) => kinds.get(id)).filter((k) => k?.startsWith("moodle"))).toEqual(["moodle", "moodle_ws"]);
     });
 
     test("what can't be sent from here opens in Moodle", async ({ page }) => {

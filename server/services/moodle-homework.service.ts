@@ -51,7 +51,8 @@ async function load(session: Session, id: string): Promise<Homework> {
 }
 
 /** A refused key is a lost connection. A missing permission on this one activity isn't, and never marks the connection broken. */
-const isDenied = (e: unknown) => e instanceof FeedFetchError && e.code !== undefined && e.code !== "invalidtoken" && e.code !== "usernotfullysetup" && e.code !== "invalidlogin";
+const DENIED = new Set(["accessexception", "nopermissions", "nopermission", "servicenotavailable", "requireloginerror", "coursehidden", "activityishidden", "notingroup"]);
+const isDenied = (e: unknown) => e instanceof FeedFetchError && e.code !== undefined && DENIED.has(e.code);
 const isSignedOut = (e: unknown) => e instanceof FeedFetchError && e.errorClass === "auth" && !isDenied(e);
 
 function unreachable(e: unknown): never {
@@ -182,6 +183,13 @@ export function sameFiles(receipt: ReceiptData, now: Submission, before: Submiss
   return want.length === have.length && want.every((x, i) => x === have[i]);
 }
 
+/** Moodle still has what it had. */
+export function unchanged(now: Submission, before: Submission): boolean {
+  const empty = (s: Submission) => (s.status === null || s.status === "new") && s.files.length === 0;
+  const list = (s: Submission) => s.files.map((f) => `${f.size}/${f.name}`).sort().join("|");
+  return (empty(now) && empty(before)) || (now.status === before.status && now.modified === before.modified && list(now) === list(before));
+}
+
 export async function submit(session: Session, id: string, body: z.output<typeof SubmitBody>): Promise<SubmitResult> {
   const receipt = openReceipt(body.receipt, session.userId, id);
   if (!receipt) throw receiptExpired();
@@ -207,9 +215,8 @@ export async function submit(session: Session, id: string, body: z.output<typeof
   } catch (e) {
     saved = verdict(e);
   }
-  if (saved === "no") return result("refused");
   if (assign.drafts) {
-    if (saved === "unknown") handedIn = "no";
+    if (saved !== "yes") handedIn = "no";
     else {
       try {
         await finalizeSubmission(moodle, assign.id, body.acceptStatement);
@@ -220,6 +227,8 @@ export async function submit(session: Session, id: string, body: z.output<typeof
   }
 
   const after = await readSubmission(moodle, assign.id).catch(() => null);
+  // Moodle can say no after it already saved (a later step of its own failed): "nothing changed" is said only when it's so.
+  if (saved === "no" && after && unchanged(after, before)) return result("refused");
   if (!after || !sameFiles(receipt, after, before)) return result("unconfirmed");
   if (after.status !== "submitted") return result(after.status === "draft" && handedIn !== "unknown" ? "draft" : "unconfirmed");
 

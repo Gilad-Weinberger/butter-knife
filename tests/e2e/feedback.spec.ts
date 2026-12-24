@@ -649,6 +649,29 @@ for (const look of [
       await healthy(page);
     });
 
+    test("pictures of an unsent report are still there after another page", async ({ page }) => {
+      await fake(page, {});
+      await page.route("**/api/v1/feedback/images", async (r) => {
+        await new Promise((done) => setTimeout(done, 1500)); // still uploading while the page is left
+        await r.fulfill({ status: 201, json: { data: { id: uuid(301), width: 1, height: 1 }, meta: { requestId: "e2e" } } });
+      });
+      await open(page);
+      const report = page.getByRole("button", { name: f.bug.report, exact: true });
+      await report.click();
+      const form = page.locator("dialog[open]");
+      await form.getByRole("textbox").fill("The bin is stuck");
+      await form.locator('input[type="file"]').setInputFiles({ name: "a.png", mimeType: "image/png", buffer: readFileSync("public/logo.png") });
+      await expect(form.locator("img")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await page.locator('a[href="/app"]').first().click();
+      await expect(page).toHaveURL(/\/app$/);
+      await page.goBack();
+      await report.click();
+      await expect(form.getByRole("textbox")).toHaveValue("The bin is stuck");
+      await expect.poll(() => form.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+      await expect(form.locator('button[type="submit"]')).toBeEnabled();
+    });
+
     test("my bug reports", async ({ page }) => {
       const { sent } = await fake(page, { bugs: [bug(401, { body: "<b>Broken</b> calendar" }), bug(402, { status: "fixed" })] });
       await open(page);

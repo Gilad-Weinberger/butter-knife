@@ -160,7 +160,7 @@ export function MoodleSubmit({ item, header, onBack, onClose, page }: { item: It
       <FileList files={files} sent={sending ? step.sent : undefined} />
       {hw.current && hw.current.files.length > 0 && (
         <Notice>
-          {t("replaces")} <Names names={hw.current.files.map((f) => f.name)} />
+          {t(hw.current.status === "submitted" ? "replaces" : "replacesDraft")} <Names names={hw.current.files.map((f) => f.name)} />
           {hw.current.modifiedAt && <span className="text-muted"> ({formatDateTime(hw.current.modifiedAt, locale)})</span>}
         </Notice>
       )}
@@ -251,7 +251,7 @@ function Choose({ hw, files, setFiles, moodleUrl }: { hw: MoodleHomework; files:
     >
       {hw.current && hw.current.files.length > 0 && (
         <p className="text-meta text-muted">
-          {t("already")} <Names names={hw.current.files.map((f) => f.name)} />
+          {t(hw.current.status === "submitted" ? "already" : "alreadyDraft")} <Names names={hw.current.files.map((f) => f.name)} />
         </p>
       )}
       <button

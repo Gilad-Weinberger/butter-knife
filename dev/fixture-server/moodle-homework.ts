@@ -6,7 +6,7 @@
  *
  * Cases: normal, drafts, late, closed, locked, not-open, team, text, types (.c only), one (1 file),
  * groups (a file group nobody knows), no-statement, replace (something was handed in before),
- * mismatch (Moodle keeps another file), timeout (saves, but never answers), refuse (says no).
+ * mismatch (Moodle keeps another file), timeout (saves, but never answers), refuse (says no), crash (saves, then answers with an error).
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -171,6 +171,7 @@ export function homeworkFunction(fn: string, form: URLSearchParams, origin: stri
         modified: Math.max(now(), (handedIn.get(id)?.modified ?? 0) + 1),
         files: c === "mismatch" ? [{ name: "other.pdf", size: 1 }] : [...files],
       });
+      if (c === "crash") return { exception: "dml_exception", errorcode: "dmlwriteexception", message: "Error writing to database" };
       return c === "timeout" ? null : [];
     }
     case "mod_assign_submit_for_grading": {

@@ -74,6 +74,14 @@ describe("reading back what Moodle has", () => {
     expect(service.sameFiles(receipt, sub({ modified: 20, files: [files[0]!, { name: "a.pdf", size: 9 }] }), sub())).toBe(false);
     expect(service.sameFiles(receipt, sub({ modified: 20, files: [files[0]!, files[0]!] }), sub())).toBe(false);
   });
+  it("says nothing changed only when that is so", () => {
+    const old = sub({ status: "submitted", modified: 10, files });
+    expect(service.unchanged(old, old)).toBe(true);
+    expect(service.unchanged(sub({ modified: 12 }), sub({ status: null }))).toBe(true);
+    expect(service.unchanged({ ...old, modified: 20 }, old)).toBe(false);
+    expect(service.unchanged({ ...old, status: "draft" }, old)).toBe(false);
+    expect(service.unchanged({ ...old, files: [files[0]!] }, old)).toBe(false);
+  });
   it("doesn't take the earlier submission for the new one", () => {
     const old = sub({ status: "submitted", modified: 10, files });
     expect(service.sameFiles(receipt, old, old)).toBe(false);

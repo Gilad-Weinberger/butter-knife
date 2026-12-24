@@ -35,7 +35,8 @@ export function ItemView({ kind, id, mode, onClose, submit = false }: { kind: It
   const connected = useMoodleConnected();
 
   if (q.isPending) return <div className="m-4 h-64 animate-pulse rounded-tile bg-paper" />;
-  if (q.isError)
+  // A refresh that fails keeps what is shown: homework may be on its way from here.
+  if (!q.data)
     return (
       <div className="p-6">
         <p className="font-semibold">{t("notFound")}</p>

@@ -74,7 +74,20 @@ export function ExtensionStep() {
   // Nothing opens until the student asks: the tabs then open one after another.
   const [started, setStarted] = useState(false);
   // Next keeps a left step mounted, hidden: coming back (maybe with other tools) asks again.
-  useEffect(() => () => setStarted(false), []);
+  // One tool tried again after coming back: the list has to stay, without starting the others.
+  const [retried, setRetried] = useState(false);
+  const open = started || retried;
+  useEffect(
+    () => () => {
+      setStarted(false);
+      setRetried(false);
+    },
+    [],
+  );
+  const again = (run: () => unknown) => {
+    setRetried(true);
+    void run();
+  };
 
   const live = (kind: string) => Boolean(feeds.data?.some((f) => f.kind === kind && f.semester === semester && f.status !== "broken" && f.status !== "expired"));
   // A tool the student didn't pick has no row, never runs, and nothing waits for it.
@@ -246,10 +259,10 @@ export function ExtensionStep() {
       }
     >
       {/* Once started, the list stays mounted whatever the extension answers: its rows run the connections. */}
-      {!started && !allFinished && (ext.installed ? explain : <InstallCard />)}
-      {started && !allFinished && <WhatNow tool={now} failed={failed} missingExtension={ext.installed === false} />}
+      {!open && !allFinished && (ext.installed ? explain : <InstallCard />)}
+      {open && !allFinished && <WhatNow tool={now} failed={failed} missingExtension={ext.installed === false} />}
 
-      {(started || allFinished) && (
+      {(open || allFinished) && (
         <TaskList>
           {picked("cheesefork") && (
             <TaskRow
@@ -271,7 +284,7 @@ export function ExtensionStep() {
                     {tcf("cancel")}
                   </button>
                 ) : cfState === "failed" ? (
-                  <button type="button" onClick={() => void runCheesefork()} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                  <button type="button" onClick={() => again(runCheesefork)} className="inline-flex items-center gap-1 text-meta font-semibold underline">
                     <RotateCcw className="size-3.5" aria-hidden />
                     {t("webwork.retry")}
                   </button>
@@ -302,7 +315,7 @@ export function ExtensionStep() {
               status={webworkState === "pending" ? t("plan.webwork") : <WebworkStatus state={webwork} />}
               extra={
                 webworkState === "failed" ? (
-                  <button type="button" onClick={runWebwork} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                  <button type="button" onClick={() => again(runWebwork)} className="inline-flex items-center gap-1 text-meta font-semibold underline">
                     <RotateCcw className="size-3.5" aria-hidden />
                     {t("webwork.retry")}
                   </button>
@@ -367,7 +380,7 @@ export function ExtensionStep() {
                 gsState === "done" ? undefined : (
                   <span className="flex flex-wrap items-center gap-3">
                     {gsState === "failed" && (
-                      <button type="button" onClick={() => void gradescope.run()} className="inline-flex items-center gap-1 text-meta font-semibold underline">
+                      <button type="button" onClick={() => again(gradescope.run)} className="inline-flex items-center gap-1 text-meta font-semibold underline">
                         <RotateCcw className="size-3.5" aria-hidden />
                         {t("webwork.retry")}
                       </button>
@@ -384,7 +397,7 @@ export function ExtensionStep() {
                 gsState === "done" && gsAsk.length > 0 && semester ? (
                   <div className="grid gap-3">
                     <p className="text-meta">{tgs("match.body")}</p>
-                    <GradescopeCoursePicker courses={gsAsk} semester={semester} onSaved={() => void gradescope.run()} />
+                    <GradescopeCoursePicker courses={gsAsk} semester={semester} onSaved={() => again(gradescope.run)} />
                   </div>
                 ) : undefined
               }

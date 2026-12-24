@@ -28,7 +28,11 @@ async function open(page: Page, path: string, prefs: Record<string, unknown>) {
       const body = r.request().postDataJSON();
       saved.push(body);
       extra = { ...extra, ...body.prefs };
-    } else base = await (await r.fetch()).json();
+    } else {
+      const real = await r.fetch().catch(() => null);
+      if (!real) return; // the test ended meanwhile
+      base = await real.json();
+    }
     await r.fulfill({ json: { ...base, data: { ...base?.data, prefs: { ...base?.data.prefs, ...extra } } } });
   });
   await page.goto(path);

@@ -19,12 +19,26 @@ export function usePictures() {
   const [pictures, setPictures] = useState<Picture[]>([]);
   const running = useRef(new Map<string, AbortController>());
   const urls = useRef(new Set<string>());
+  const left = useRef(false);
 
+  // Next hides a page that is left and keeps its form: the previews are made again on the way back.
+  // Uploads just go on; one that nobody sends is deleted by the daily cleanup.
   useEffect(() => {
-    const [jobs, shown] = [running.current, urls.current];
+    const shown = urls.current;
+    if (left.current) {
+      left.current = false;
+      setPictures((xs) =>
+        xs.map((x) => {
+          const url = URL.createObjectURL(x.file);
+          shown.add(url);
+          return { ...x, url };
+        }),
+      );
+    }
     return () => {
-      for (const job of jobs.values()) job.abort();
+      left.current = true;
       for (const url of shown) URL.revokeObjectURL(url);
+      shown.clear();
     };
   }, []);
 
