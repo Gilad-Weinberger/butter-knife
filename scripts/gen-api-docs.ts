@@ -10,6 +10,7 @@ import * as courses from "../shared/contracts/courses";
 import * as feedback from "../shared/contracts/feedback";
 import * as feeds from "../shared/contracts/feeds";
 import * as gradescope from "../shared/contracts/gradescope";
+import * as homework from "../shared/contracts/moodle-homework";
 import * as moodleStatus from "../shared/contracts/moodle-status";
 import * as me from "../shared/contracts/me";
 import * as notifications from "../shared/contracts/notifications";
@@ -74,6 +75,11 @@ const ROUTES: Record<string, Route[]> = {
     { method: "GET", path: "/api/v1/feedback/requests/{id}/comments", summary: "Comments, oldest first, with their writers' names", query: feedback.CommentsQuery, response: feedback.CommentsResponse, notes: "Send `nextAfter` as `after` for the next page. Empty when the request isn't published." },
     { method: "POST", path: "/api/v1/feedback/requests/{id}/comments", summary: "Comment, shown at once with my name", body: feedback.CreateCommentBody, response: feedback.CreatedCommentSchema, notes: "Idempotency-Key supported. 404 unless the request is published. At most 30 in 10 minutes and 200 a day." },
     { method: "DELETE", path: "/api/v1/feedback/comments/{id}", summary: "Delete my comment", notes: "Returns 204." },
+    { method: "POST", path: "/api/v1/feedback/images", summary: "Upload a picture for a request or a bug report", response: feedback.UploadedImageSchema, notes: "The body is the picture itself: WebP, JPEG or PNG, up to 3 MB. At most 20 an hour. Deleted after a day if it isn't attached." },
+    { method: "GET", path: "/api/v1/feedback/images/{id}", summary: "A picture", notes: "404 unless it is mine, its request is published, or I'm an admin." },
+    { method: "GET", path: "/api/v1/feedback/bugs", summary: "My bug reports", response: z.array(feedback.BugSchema) },
+    { method: "POST", path: "/api/v1/feedback/bugs", summary: "Report a bug", body: feedback.CreateBugBody, response: feedback.BugSchema, notes: "Seen only by me and admins. Idempotency-Key supported. At most 10 an hour." },
+    { method: "DELETE", path: "/api/v1/feedback/bugs/{id}", summary: "Delete my bug report with its pictures", notes: "Returns 204." },
     { method: "PUT", path: "/api/v1/feedback/requests/{id}/vote", summary: "Vote", notes: "One vote per student; repeating it changes nothing. 404 unless the request is open, planned or in progress. Returns 204." },
     { method: "DELETE", path: "/api/v1/feedback/requests/{id}/vote", summary: "Take my vote back", notes: "Returns 204." },
     { method: "GET", path: "/api/v1/feedback/questions", summary: "Open questions I haven't answered or skipped", response: z.array(feedback.QuestionSchema) },
@@ -86,6 +92,8 @@ const ROUTES: Record<string, Route[]> = {
     { method: "GET", path: "/api/v1/admin/feedback/requests", summary: "Requests with a status, with their authors", query: feedback.AdminRequestsQuery, response: z.array(feedback.AdminRequestSchema) },
     { method: "PATCH", path: "/api/v1/admin/feedback/requests/{id}", summary: "Set a request's status", body: feedback.SetStatusBody, notes: "Notifies its writer, except for `hidden`. Returns 204." },
     { method: "DELETE", path: "/api/v1/admin/feedback/comments/{id}", summary: "Delete anyone's comment", notes: "Returns 204." },
+    { method: "GET", path: "/api/v1/admin/feedback/bugs", summary: "Bug reports with a status, with their writers", query: feedback.AdminBugsQuery, response: feedback.AdminBugsResponse },
+    { method: "PATCH", path: "/api/v1/admin/feedback/bugs/{id}", summary: "Set a bug report's status", body: feedback.SetBugStatusBody, notes: "Notifies its writer. Returns 204." },
     { method: "GET", path: "/api/v1/admin/feedback/questions", summary: "All questions", response: z.array(feedback.AdminQuestionSchema) },
     { method: "POST", path: "/api/v1/admin/feedback/questions", summary: "Create a draft question", body: feedback.QuestionBody, response: feedback.AdminQuestionSchema },
     { method: "PATCH", path: "/api/v1/admin/feedback/questions/{id}", summary: "Rewrite a draft", body: feedback.QuestionBody, response: feedback.AdminQuestionSchema, notes: "409 once it was opened." },
@@ -104,6 +112,12 @@ const ROUTES: Record<string, Route[]> = {
     { method: "GET", path: "/api/v1/calendar", summary: "Lessons, exams, deadlines and work blocks in a range (≤ 62 days)", query: p.CalendarQuery, response: p.CalendarResponse, notes: "`meta.partial` is true when a layer failed." },
     ...item("assignments"),
     { method: "POST", path: "/api/v1/assignments/{id}/keep-as-task", summary: "Copy a removed assignment into a personal task, with notes", response: p.ItemSchema, notes: "Idempotency-Key supported." },
+    { method: "GET", path: "/api/v1/assignments/{id}/moodle", summary: "What I handed in on Moodle, and whether it can be done from here", response: homework.MoodleHomeworkSchema, notes: "`reason` says why only Moodle itself will do. At most 60 in 10 minutes." },
+    { method: "GET", path: "/api/v1/assignments/{id}/moodle/files", summary: "The assignment's own files (questions, guidelines)", query: homework.AssignmentFilesQuery, response: homework.AssignmentFilesSchema, notes: "`all=1` adds every file on the course page, to choose from. At most 60 in 10 minutes." },
+    { method: "PUT", path: "/api/v1/assignments/{id}/moodle/files", summary: "Remember which course files belong to it, for me", body: homework.ChooseFilesBody, notes: "`[]` is none of them; `null` forgets the choice. Returns 204." },
+    { method: "GET", path: "/api/v1/assignments/{id}/moodle/files/{key}", summary: "One file, straight from Moodle", notes: "PDFs open in the browser, everything else is a download. 303 to Moodle when it can't be read. Never kept." },
+    { method: "POST", path: "/api/v1/assignments/{id}/moodle/uploads", summary: "Put one file in my upload area on Moodle", response: homework.UploadReceiptSchema, notes: "The body is the file itself, up to 4 MB; its URI-encoded name goes in `X-CFPP-File-Name`. Send the receipt of the files before it in `X-CFPP-Receipt`. Nothing is handed in yet. At most 30 an hour." },
+    { method: "POST", path: "/api/v1/assignments/{id}/moodle/submit", summary: "Hand in the uploaded files, then ask Moodle what it has", body: homework.SubmitBody, response: homework.SubmitResultSchema, notes: "Replaces an earlier submission. Never retry after `unconfirmed`: check in Moodle. Idempotency-Key supported. At most 10 an hour." },
     { method: "PUT", path: "/api/v1/assignments/{id}/part-of", summary: "Attach my Gradescope assignment to a Moodle one of the same course, separate it (`null`), or match it automatically again (`\"auto\"`)", body: gradescope.PartOfBody, response: p.ItemDetailSchema, notes: "Later syncs keep the choice. Attaching a joined card attaches all its questions. Answers with the Moodle assignment, or this one." },
     { method: "POST", path: "/api/v1/tasks", summary: "Create a personal task", body: p.CreateTaskBody, response: p.ItemSchema, notes: "Idempotency-Key supported." },
     { method: "PATCH", path: "/api/v1/tasks/{id}", summary: "Rename or re-date a task", body: p.PatchTaskBody, response: p.ItemSchema },

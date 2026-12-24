@@ -145,7 +145,7 @@
           "time": "about 3 minutes, one time",
           "body": "Everything in the first option, and assignments you submit on Moodle get marked \"Submitted\" on their own.",
           "needs": "You sign in to Moodle once and copy some text back. We'll walk you through every click.",
-          "note": "Good to know: this gives CheeseFork++ the same access the Moodle phone app has. We use it only to read your assignments, keep it encrypted, and you can disconnect it anytime in Settings."
+          "note": "Good to know: this gives CheeseFork++ the same access the Moodle phone app has. We use it to read your assignments, and to submit homework only when you ask. It's kept encrypted, and you can disconnect it anytime in Settings."
         }
       },
       "status": {
@@ -157,7 +157,7 @@
         "placeholder": "Paste what you copied here…",
         "connect": "Connect",
         "connecting": "Connecting…",
-        "privacy": "We keep only an encrypted access key, used to read your assignments. Your password and the rest of what you paste are never stored.",
+        "privacy": "We keep only an encrypted access key, used to read your assignments and to submit homework when you ask. Your password and the rest of what you paste are never stored.",
         "mobile": "This step needs a computer. Open CheeseFork++ on a computer to finish it, or pick \"Just my deadlines\" for now.",
         "changedMind": "Changed my mind, just deadlines",
         "fallback": "Let's do it the simple way for now. You can add submitted tracking later in Settings.",
@@ -196,7 +196,7 @@
         "connecting": "Connecting…",
         "cancel": "Cancel",
         "manual": "Connect by hand instead",
-        "privacy": "We keep only an encrypted access key, used to read your assignments. Your password never reaches us, and the extension keeps nothing.",
+        "privacy": "We keep only an encrypted access key, used to read your assignments and to submit homework when you ask. Your password never reaches us, and the extension keeps nothing.",
         "errors": {
           "notInstalled": "We can't reach the extension. Check that it's installed and turned on, then try again.",
           "extension": "Something went wrong in the extension. Try again.",
@@ -776,7 +776,7 @@
       "trackingOff": "Off. Turn it on and assignments you submit on Moodle get marked Submitted on their own.",
       "f1": "Puts every assignment and quiz deadline on your calendar, and updates it when it moves.",
       "f2": "With submitted tracking, marks what you hand in on Moodle as Submitted.",
-      "data": "We keep your calendar link and, for submitted tracking, an access key. Both are encrypted and used only to read your assignments. We never store your Technion password.",
+      "data": "We keep your calendar link and, for submitted tracking, an access key. Both are encrypted. They are used to read your assignments, and the key also to submit homework when you ask. We never store your Technion password.",
       "keyNote": "This deletes our copy of the access key. Moodle may keep the key valid on its side until it expires, and changing your Technion password doesn't end it.",
       "webworkNote": "WeBWorK stops updating too, because it is read through Moodle."
     },

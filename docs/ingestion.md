@@ -82,7 +82,7 @@ The Moodle export (ICS) has deadlines but not whether the student submitted. Stu
 
 The finish route takes no Idempotency-Key, so its body and reply are never stored. Errors never echo the paste.
 
-**Poll** (`moodle-ws.ts`, the `moodle_ws` branch of `processFeed`). Only the allow-listed read-only functions in `READ_ONLY_FUNCTIONS` are called, by POST (the token never goes in a URL), through the fetcher's SSRF guards, to `allowed_hosts.moodle_ws` only.
+**Poll** (`moodle-ws.ts`, the `moodle_ws` branch of `processFeed`). Only the allow-listed read-only functions in `READ_ONLY_FUNCTIONS` are called, by POST (the token never goes in a URL), through the fetcher's SSRF guards, to `allowed_hosts.moodle_ws` only. Opening an assignment's files and submitting homework use the same key, outside the poll: docs/adr/0007.
 
 - An `assign` due event missing from `core_calendar_get_action_events_by_timesort` is submitted.
 - A `quiz` close event missing from it is submitted only with a finished attempt (`mod_quiz_get_user_attempts`).
