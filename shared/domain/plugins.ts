@@ -36,29 +36,29 @@ export const PLUGIN_FEED_KINDS: Record<PluginId, readonly FeedKind[]> = {
 export const EXTENSION_ONLY: readonly PluginId[] = ["webwork", "gradescope"];
 
 /** The plugins offered to a student: grades.cs is only for Computer Science, Gradescope only while it is switched on. */
-export function availablePlugins(faculty: Faculty | null): PluginId[] {
-  return PLUGIN_IDS.filter((id) => (id !== "grpp" || faculty === "computer_science") && (id !== "gradescope" || GRADESCOPE_ENABLED));
+export function availablePlugins(faculties: readonly Faculty[]): PluginId[] {
+  return PLUGIN_IDS.filter((id) => (id !== "grpp" || faculties.includes("computer_science")) && (id !== "gradescope" || GRADESCOPE_ENABLED));
 }
 
 /**
  * The plugins Settings shows: the offered ones, plus any already connected one (it must stay
- * reachable to disconnect), plus grades.cs while the faculty isn't known (accounts from before it).
+ * reachable to disconnect), plus grades.cs while no faculty is known (accounts from before it).
  */
-export function visiblePlugins(faculty: Faculty | null, feeds: readonly FeedLike[], semester: string | null): PluginId[] {
-  const offered = availablePlugins(faculty);
-  return PLUGIN_IDS.filter((id) => offered.includes(id) || (id === "grpp" && faculty === null) || pluginFeeds(id, feeds, semester).length > 0);
+export function visiblePlugins(faculties: readonly Faculty[], feeds: readonly FeedLike[], semester: string | null): PluginId[] {
+  const offered = availablePlugins(faculties);
+  return PLUGIN_IDS.filter((id) => offered.includes(id) || (id === "grpp" && faculties.length === 0) || pluginFeeds(id, feeds, semester).length > 0);
 }
 
 /** Ticked before the student chooses. */
-export function defaultTools(faculty: Faculty | null): PluginId[] {
-  const offered = availablePlugins(faculty);
+export function defaultTools(faculties: readonly Faculty[]): PluginId[] {
+  const offered = availablePlugins(faculties);
   return (["moodle", "cheesefork", "grpp"] as const).filter((id) => offered.includes(id));
 }
 
-/** The tools onboarding connects: the saved choice (or the defaults), minus what the faculty isn't offered. */
-export function selectedTools(saved: readonly PluginId[] | undefined, faculty: Faculty | null): PluginId[] {
-  const offered = availablePlugins(faculty);
-  return (saved ?? defaultTools(faculty)).filter((id) => offered.includes(id));
+/** The tools onboarding connects: the saved choice (or the defaults), minus what the faculties aren't offered. */
+export function selectedTools(saved: readonly PluginId[] | undefined, faculties: readonly Faculty[]): PluginId[] {
+  const offered = availablePlugins(faculties);
+  return (saved ?? defaultTools(faculties)).filter((id) => offered.includes(id));
 }
 
 /** Ticks or unticks a tool. WeBWorK is read through Moodle, so it can't be picked without it. */

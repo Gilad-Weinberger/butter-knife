@@ -364,9 +364,8 @@
       }
     },
     "faculty": {
-      "title": "Which faculty are you in?",
-      "sub": "We use it to offer you the right tools. You can change it later in Settings.",
-      "search": "Search faculties"
+      "title": "Which faculties are you in?",
+      "sub": "Pick up to 3. We use it to offer you the right tools. You can change it later in Settings."
     },
     "tools": {
       "title": "What should we connect?",
@@ -711,8 +710,7 @@
     "deleteFinal": "Delete forever",
     "deleteFailed": "Couldn't delete the account.",
     "plugins": "Plugins",
-    "faculty": "Faculty",
-    "facultyNone": "Choose a faculty",
+    "faculty": "Faculties",
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service",
     "analytics": "Usage statistics",
@@ -1117,5 +1115,14 @@
     "policy": "Privacy policy",
     "settings": "Settings",
     "close": "Got it"
+  },
+  "facultyPicker": {
+    "search": "Search faculties",
+    "chosen": "Chosen faculties",
+    "count": "{count} of {max}",
+    "remove": "Remove {name}",
+    "full": "That's the most you can pick. Remove one to choose another.",
+    "keepOne": "Keep at least one faculty.",
+    "noResults": "No faculty matches the search."
   }
 }
