@@ -2,12 +2,13 @@
 import { PanelLeftOpen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { RefreshProgress } from "./RefreshProgress";
 import { RefreshSources } from "./RefreshSources";
 import { filterCounts } from "./sidebar-model";
 import { useItems } from "@/lib/api-client/queries";
 import { useUi } from "@/lib/stores/ui";
 
-/** The desktop sidebar folded to a narrow rail: expand, refresh, and the open / overdue counts. */
+/** The desktop sidebar folded to a narrow rail: expand, refresh (with its progress), and the open / overdue counts. */
 export function SidebarRail() {
   const t = useTranslations("sidebar");
   const setSidebarCollapsed = useUi((s) => s.setSidebarCollapsed);
@@ -27,6 +28,7 @@ export function SidebarRail() {
         <PanelLeftOpen className="size-4 rtl:-scale-x-100" aria-hidden />
       </button>
       <RefreshSources />
+      <RefreshProgress vertical />
       <button
         type="button"
         onClick={() => setSidebarCollapsed(false)}

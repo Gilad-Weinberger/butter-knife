@@ -551,6 +551,17 @@ for (const look of [
       await expect(card(page, "Mine waiting")).toContainText(f.status.pending);
       await expect(card(page, "Mine hidden")).toContainText(f.status.hidden);
       await healthy(page);
+      // The bin sits in the bottom corner at the line's end: left in Hebrew, right in English.
+      for (const title of ["Mine waiting", "Mine hidden"]) {
+        const box = (await card(page, title).boundingBox())!;
+        const bin = (await card(page, title).getByRole("button", { name: f.delete, exact: true }).boundingBox())!;
+        const tag = (await card(page, title).getByText(title === "Mine waiting" ? f.status.pending : f.status.hidden, { exact: true }).boundingBox())!;
+        const gap = rtl ? bin.x - box.x : box.x + box.width - bin.x - bin.width;
+        expect(gap).toBeCloseTo(20, 0);
+        expect(box.y + box.height - bin.y - bin.height).toBeCloseTo(20, 0);
+        expect(Math.abs(bin.y + bin.height / 2 - tag.y - tag.height / 2)).toBeLessThan(2);
+      }
+      if (process.env.SHOTS) await card(page, "Mine waiting").screenshot({ path: `${process.env.SHOTS}/${look.name}-bin.png` });
       await card(page, "Mine waiting").getByRole("button", { name: f.delete, exact: true }).click();
       const popup = page.getByRole("dialog", { name: f.delete, exact: true });
       await expect(popup).toContainText("Mine waiting");

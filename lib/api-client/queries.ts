@@ -91,7 +91,8 @@ export function usePatchMe() {
   return useMutation({
     mutationFn: (patch: PatchMe) => api<Me>("/api/v1/me", MeSchema, { method: "PATCH", body: patch }),
     onSuccess: (me, patch) => {
-      qc.setQueryData(qk.me, me);
+      // Themes are saved by useSetTheme: a late answer to another setting must not bring an old one back.
+      qc.setQueryData<Me>(qk.me, (old) => ({ ...me, theme: old?.theme ?? me.theme }));
       if (patch.currentSemester) {
         invalidatePlanning(qc);
         void qc.invalidateQueries({ queryKey: ["enrollments"] });

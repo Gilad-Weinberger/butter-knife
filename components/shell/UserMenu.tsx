@@ -6,7 +6,7 @@ import { ChevronDown, LogOut, Settings } from "lucide-react";
 import type { Me } from "@/shared/contracts/me";
 import { api } from "@/lib/api-client/fetcher";
 import { usePatchMe } from "@/lib/api-client/queries";
-import { applyTheme } from "@/lib/theme";
+import { useSetTheme } from "@/lib/api-client/use-set-theme";
 import Link from "next/link";
 import { useDetailsMenu } from "./use-details-menu";
 
@@ -50,6 +50,7 @@ export function UserMenu({ me }: { me: Me | null }) {
   const router = useRouter();
   const qc = useQueryClient();
   const patch = usePatchMe();
+  const setTheme = useSetTheme();
   const menu = useDetailsMenu();
 
   if (!me) return <span className="size-9 rounded-full bg-paper" aria-hidden />;
@@ -89,10 +90,7 @@ export function UserMenu({ me }: { me: Me | null }) {
             label={t("appearance")}
             value={me.theme}
             options={(["light", "dark", "system"] as const).map((th) => ({ id: th, label: t(`theme.${th}`) }))}
-            onSelect={(th) => {
-              applyTheme(th);
-              patch.mutate({ theme: th });
-            }}
+            onSelect={(th) => void setTheme(th)}
           />
         </div>
         <div className="p-1">

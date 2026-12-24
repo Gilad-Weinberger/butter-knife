@@ -6,9 +6,11 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { AssignmentCard } from "@/components/cards/AssignmentCard";
 import { resumeStep } from "@/components/onboarding/steps";
 import { CourseDot } from "@/components/ui/CourseDot";
+import { RefreshProgress } from "./RefreshProgress";
 import { RefreshSources } from "./RefreshSources";
 import { FILTERS, filterCounts, groupOpen, ignoredItems, isOpen, matches, recentDone, searchMatches } from "./sidebar-model";
 import { useActiveSemester, useFeeds, useItems, useMe } from "@/lib/api-client/queries";
+import { useRefresh } from "@/lib/stores/refresh";
 import { useUi, type SidebarFilter } from "@/lib/stores/ui";
 import { connectedPlugins, fixHref, selectedTools } from "@/shared/domain/plugins";
 import type { Item } from "@/shared/contracts/planning";
@@ -27,6 +29,7 @@ export function Sidebar() {
   const searchId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const [now] = useState(() => Date.now());
+  const refreshing = useRefresh((s) => s.phase !== "idle");
   useSearchShortcut(searchRef);
 
   const all = items.data?.items ?? [];
@@ -53,10 +56,12 @@ export function Sidebar() {
   return (
     <aside aria-label={t("label")} className="cfpp-scroll flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-x-hidden overflow-y-auto rounded-card bg-surface p-3 shadow-sm">
       <header className="flex items-center gap-1">
-        <div className="min-w-0 flex-1 px-1">
+        {/* While a reload runs, its progress takes the title's place: there is no room for both. */}
+        <div className={refreshing ? "sr-only" : "min-w-0 flex-1 px-1"}>
           <h2 className="truncate font-display text-title font-black tracking-tight uppercase">{t("title")}</h2>
           <p className="text-meta text-muted">{t("openCount", { count: counts.all })}</p>
         </div>
+        {refreshing && <RefreshProgress />}
         <RefreshSources />
         {/* Desktop only: the tablet drawer and the mobile tab have their own way out. */}
         <button

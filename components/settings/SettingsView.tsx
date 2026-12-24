@@ -12,7 +12,7 @@ import { Toaster } from "@/components/ui/Toaster";
 import { api, ApiError } from "@/lib/api-client/fetcher";
 import { useActiveSemester, useEnrollments, useMe, usePatchMe, usePutEnrollments } from "@/lib/api-client/queries";
 import { announce, toastError } from "@/lib/stores/toast";
-import { applyTheme } from "@/lib/theme";
+import { useSetTheme } from "@/lib/api-client/use-set-theme";
 import type { Faculty } from "@/shared/domain/faculty";
 import { SETTINGS_SECTIONS, parsePluginTab, parseSettingsHash, type SettingsSection } from "@/shared/domain/plugins";
 
@@ -110,6 +110,7 @@ function Account() {
   const ts = useTranslations("shell.theme");
   const me = useMe();
   const patch = usePatchMe();
+  const setTheme = useSetTheme();
   if (!me.data) return <div className="h-48 animate-pulse rounded-card bg-surface" />;
   return (
     <Section id="account" title={t("account")}>
@@ -131,10 +132,7 @@ function Account() {
           label={t("theme")}
           value={me.data.theme}
           options={(["light", "dark", "system"] as const).map((v) => ({ value: v, label: ts(v) }))}
-          onChange={(th) => {
-            applyTheme(th);
-            patch.mutate({ theme: th });
-          }}
+          onChange={(th) => void setTheme(th)}
         />
         <Choice
           label={t("gender")}
