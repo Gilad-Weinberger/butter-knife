@@ -61,3 +61,6 @@ supabase/.branches/
 
 # internal security documents (privacy regulations): never in the public repository
 /private/
+
+# Private notes, kept on this computer only
+docs/*.local.md
