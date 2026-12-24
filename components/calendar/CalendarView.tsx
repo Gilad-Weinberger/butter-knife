@@ -1,30 +1,31 @@
 "use client";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
-import FullCalendar, { type CalendarRef, type DatesSetInfo, type EventDropInfo, type EventInput, type EventResizeDoneInfo } from "@fullcalendar/react";
+import FullCalendar, { type CalendarRef, type DatesSetInfo, type EventDragStopInfo, type EventDropInfo, type EventInput, type EventResizeDoneInfo } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin, { Draggable } from "@fullcalendar/react/interaction";
 import listPlugin from "@fullcalendar/react/list";
 import heLocale from "@fullcalendar/react/locales/he";
 import classicThemePlugin from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
-import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, MapPin, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { courseVars } from "@/components/ui/course-style";
-import { createBlock, deleteBlock, invalidatePlanning, patchBlock, qk, useCalendar, useItems } from "@/lib/api-client/queries";
+import { createBlock, deleteBlock, patchBlock, useCalendar, useItems } from "@/lib/api-client/queries";
 import { formatTime } from "@/lib/format";
 import { useGuest } from "@/lib/guest";
 import { announce, toastError } from "@/lib/stores/toast";
 import { useUi, type CalendarViewId } from "@/lib/stores/ui";
 import type { CalendarItem } from "@/shared/contracts/planning";
 import { itemIcon, sourceIcon } from "@/shared/domain/item-icon";
-import { BlockPopover, type BlockPopoverState } from "./BlockPopover";
+import { EventCard, type EventCardState } from "./EventCard";
+import { isOver, pointOf } from "./place-card";
+import { TrashDrop } from "./TrashDrop";
+import { blockIdOf, useBlockEdits } from "./use-block-edits";
 
 const FC_VIEW: Record<CalendarViewId, string> = { day: "timeGridDay", week: "timeGridWeek", month: "dayGridMonth", agenda: "listWeek" };
 const VIEWS: CalendarViewId[] = ["day", "week", "month", "agenda"];
-type CalendarData = { items: CalendarItem[] };
 type Pending = { tempId: string; refKind: "assignment" | "task"; refId: string; title: string; start: string; end: string; colorIndex: number | null };
 
 /** The local date of an instant, for the all-day lane. */
@@ -58,14 +59,18 @@ function toEvent(i: CalendarItem): EventInput {
 export function CalendarView() {
   const t = useTranslations("calendar");
   const locale = useLocale();
-  const qc = useQueryClient();
+  const { refresh, editCache, change, remove, deleteWithUndo } = useBlockEdits();
   const ref = useRef<CalendarRef>(null);
   const { view, setView, showWeekend, toggleWeekend, openPeek } = useUi();
   const guest = useGuest(); // public home page: an empty, read-only calendar
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [title, setTitle] = useState("");
   const [pending, setPending] = useState<Pending[]>([]);
-  const [popover, setPopover] = useState<BlockPopoverState | null>(null);
+  const [card, setCard] = useState<EventCardState | null>(null);
+  const closeCard = useCallback(() => setCard(null), []);
+  const [draggingBlock, setDraggingBlock] = useState(false);
+  const bin = useRef<HTMLDivElement>(null);
+  const droppedOnBin = useRef(false);
   const cal = useCalendar(range?.from ?? null, range?.to ?? null);
   const items = cal.data?.items ?? [];
   // Deadline chips show the item's icon; the course number for it comes from the sidebar's items.
@@ -201,17 +206,6 @@ export function CalendarView() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const refresh = () => invalidatePlanning(qc);
-
-  // Optimistic edits of every cached calendar range, so the grid never waits on the network
-  // (re-rendering from a stale cache would snap a moved block back until the refetch).
-  const editCache = (fn: (items: CalendarItem[]) => CalendarItem[]) => {
-    void qc.cancelQueries({ queryKey: qk.calendar });
-    qc.setQueriesData<CalendarData>({ queryKey: qk.calendar }, (d) => (d ? { ...d, items: fn(d.items) } : d));
-  };
-  const moveInCache = (id: string, start: string, end: string) => editCache((xs) => xs.map((i) => (i.id === id ? { ...i, start, end } : i)));
-  const removeFromCache = (id: string) => editCache((xs) => xs.filter((i) => i.id !== id));
-
   const scheduleBlock = async (p: Omit<Pending, "tempId">) => {
     const tempId = `tmp:${crypto.randomUUID()}`;
     setPending((xs) => [...xs, { ...p, tempId }]);
@@ -223,7 +217,7 @@ export function CalendarView() {
         { id, layer: "block", title: p.title, start: block.startsAt, end: block.endsAt, allDay: false, colorIndex: p.colorIndex, courseId: null, refKind: p.refKind, refId: p.refId, location: null, status: null, done: false, afterDeadline: false, label: null, staff: null, parts: [] },
       ]);
       announce(t("scheduled", { when: `${formatTime(block.startsAt, locale)}` }), async () => {
-        removeFromCache(id);
+        remove(id);
         await deleteBlock(block.id).catch(() => toastError(t("undoFailed")));
         refresh();
       });
@@ -235,24 +229,39 @@ export function CalendarView() {
     }
   };
 
+  // The library reports the end of a drag before the drop itself, and no drop at all when the block
+  // lands where it started. So the stop decides, the drop only steps aside, and the delete runs after both.
+  const onDragStop = (info: EventDragStopInfo) => {
+    const item = info.event.extendedProps.item as CalendarItem;
+    const p = pointOf(info.jsEvent);
+    droppedOnBin.current = Boolean(item.layer === "block" && p && bin.current && isOver(bin.current.getBoundingClientRect(), p.x, p.y));
+    setDraggingBlock(false);
+    if (!droppedOnBin.current) return;
+    setTimeout(() => {
+      droppedOnBin.current = false;
+      void deleteWithUndo(item);
+    });
+  };
+
   const onChange = (info: EventDropInfo | EventResizeDoneInfo) => {
+    if (droppedOnBin.current) return info.revert();
     const item = info.event.extendedProps.item as CalendarItem;
     if (item.layer !== "block" || !info.event.start || !info.event.end) return info.revert();
-    const blockId = item.id.replace(/^blk:/, "");
+    const blockId = blockIdOf(item);
     const old = { startsAt: item.start, endsAt: item.end };
     const next = { startsAt: info.event.start.toISOString(), endsAt: info.event.end.toISOString() };
-    moveInCache(item.id, next.startsAt, next.endsAt);
+    change(item.id, { start: next.startsAt, end: next.endsAt });
     patchBlock(blockId, next).then(
       () => {
         announce(t("moved"), async () => {
-          moveInCache(item.id, old.startsAt, old.endsAt);
+          change(item.id, { start: old.startsAt, end: old.endsAt });
           await patchBlock(blockId, old).catch(() => toastError(t("undoFailed")));
           refresh();
         });
         refresh();
       },
       () => {
-        moveInCache(item.id, old.startsAt, old.endsAt);
+        change(item.id, { start: old.startsAt, end: old.endsAt });
         toastError(t("moveFailed"));
       },
     );
@@ -261,7 +270,7 @@ export function CalendarView() {
   const api = () => ref.current?.getApi();
 
   return (
-    <section id="calendar" tabIndex={-1} aria-label={t("label")} className="cfpp-cal flex min-h-0 flex-1 flex-col rounded-card bg-surface p-3 shadow-sm outline-none">
+    <section id="calendar" tabIndex={-1} aria-label={t("label")} className="cfpp-cal relative flex min-h-0 flex-1 flex-col rounded-card bg-surface p-3 shadow-sm outline-none">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => api()?.today()} className="h-9 rounded-pill bg-paper px-4 text-meta font-semibold hover:bg-line">
           {t("today")}
@@ -326,6 +335,7 @@ export function CalendarView() {
           longPressDelay={350}
           events={events}
           datesSet={(info: DatesSetInfo) => {
+            setCard(null);
             setRange({ from: info.start.toISOString(), to: info.end.toISOString() });
             setTitle(info.view.title);
           }}
@@ -340,14 +350,19 @@ export function CalendarView() {
             const end = new Date(start.getTime() + minutes * 60_000);
             void scheduleBlock({ refKind, refId, title: el.dataset.title ?? "", start: start.toISOString(), end: end.toISOString(), colorIndex: el.dataset.color ? Number(el.dataset.color) : null });
           }}
+          eventDragStart={(info) => {
+            droppedOnBin.current = false;
+            setDraggingBlock((info.event.extendedProps.item as CalendarItem | undefined)?.layer === "block");
+          }}
+          eventDragStop={onDragStop}
           eventDrop={onChange}
           eventResize={onChange}
           eventClick={(info) => {
             info.jsEvent.preventDefault();
             const item = info.event.extendedProps.item as CalendarItem;
-            if (item.layer === "block" && !item.id.startsWith("tmp:")) {
-              const rect = info.el.getBoundingClientRect();
-              setPopover({ item, x: rect.left + rect.width / 2, y: rect.bottom });
+            if (item.id.startsWith("tmp:")) return;
+            if (item.layer === "block" || (item.layer === "deadline" && item.refId)) {
+              setCard({ item, el: info.el });
             } else if (item.refKind && item.refId) {
               openPeek({ kind: item.refKind, id: item.refId });
             }
@@ -365,7 +380,8 @@ export function CalendarView() {
           }}
         />
       </div>
-      {popover && <BlockPopover state={popover} onClose={() => setPopover(null)} onChanged={refresh} />}
+      {draggingBlock && <TrashDrop ref={bin} />}
+      {card && <EventCard key={card.item.id} state={card} onClose={closeCard} />}
     </section>
   );
 }

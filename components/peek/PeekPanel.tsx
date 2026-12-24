@@ -7,61 +7,82 @@ import { useItem } from "@/lib/api-client/queries";
 import { useUi } from "@/lib/stores/ui";
 import { useTranslations } from "next-intl";
 
+const FOCUSABLE = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex='-1'])";
+
 /**
- * The peek: a side sheet on desktop, a 70% sheet on tablet, full screen on
- * mobile (PRD §6.2). Esc or a click outside closes, ⌘↵ opens the full page. Focus moves in and
- * returns to the card that opened it.
+ * The peek: a popup in the middle of the screen, full screen on phones. Esc, a press outside or the
+ * X closes it, ⌘↵ opens the full page. Focus moves in, stays in, and returns to what opened it.
+ * Not a native <dialog>: toasts and the schedule popover would end up behind it.
  */
 export function PeekPanel() {
   const router = useRouter();
-  const { peek, openPeek } = useUi();
+  const t = useTranslations("common");
+  const { peek, openPeek, peekLocked } = useUi();
+  const item = useItem(peek?.kind ?? "assignment", peek?.id ?? null);
   const panel = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
+  const pressedOutside = useRef(false);
+  const kind = peek?.kind;
+  const id = peek?.id;
 
   useEffect(() => {
-    if (!peek) return;
-    opener.current = document.activeElement as HTMLElement | null;
+    if (!id) return;
+    const opener = document.activeElement as HTMLElement | null;
     panel.current?.focus();
+    return () => opener?.focus?.();
+  }, [kind, id]);
+
+  useEffect(() => {
+    if (!id) return;
     const onKey = (e: KeyboardEvent) => {
+      const box = panel.current;
+      if (!box || e.defaultPrevented) return;
+      // The schedule popover opens above this one and handles its own keys.
+      if (useUi.getState().scheduleFor) return;
+      if (e.key === "Tab") {
+        const all = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.getClientRects().length > 0);
+        const first = all[0];
+        const last = all.at(-1);
+        const at = document.activeElement;
+        const inside = box.contains(at) && at !== box;
+        if (!first || !last) return e.preventDefault();
+        if (e.shiftKey ? !inside || at === first : !box.contains(at) || at === last) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+        return;
+      }
+      if (peekLocked) return;
       if (e.key === "Escape") openPeek(null);
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        router.push(`/app/${peek.kind === "assignment" ? "a" : "t"}/${peek.id}`);
+        router.push(`/app/${kind === "assignment" ? "a" : "t"}/${id}`);
         openPeek(null);
       }
     };
-    // A press outside closes it. Not on a sidebar card (that card's click swaps the peek instead)
-    // or inside another dialog, menu or popover (status menu, schedule popover, toasts).
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Element | null;
-      if (!target || panel.current?.contains(target)) return;
-      if (target.closest("[data-ref-id], [role='dialog'], [role='menu'], [role='listbox'], [role='alertdialog'], [role='status'], nextjs-portal")) return;
-      openPeek(null);
-    };
     window.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      opener.current?.focus?.();
-    };
-  }, [peek, openPeek, router]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [kind, id, openPeek, peekLocked, router]);
 
   if (!peek) return null;
   return (
-    <>
-      <div className="fixed inset-0 z-30 bg-ink/10 lg:hidden" onClick={() => openPeek(null)} aria-hidden />
+    <div
+      // Above the page's header, so nothing behind can be pressed.
+      className="fixed inset-0 z-40 grid place-items-center bg-ink/30 sm:p-4"
+      onPointerDown={(e) => (pressedOutside.current = e.target === e.currentTarget)}
+      // Only a press that also started outside: selecting text and letting go out here isn't one.
+      onClick={(e) => e.target === e.currentTarget && pressedOutside.current && openPeek(null)}
+    >
       <div
         ref={panel}
         role="dialog"
-        aria-modal="false"
-        aria-label="peek"
+        aria-modal="true"
+        aria-label={item.data?.title ?? t("loading")}
         tabIndex={-1}
-        className="peek-in fixed inset-x-0 bottom-0 z-40 h-[92dvh] overflow-y-auto rounded-t-card bg-surface shadow-lg outline-none md:h-[70dvh] lg:inset-y-3 lg:end-3 lg:start-auto lg:h-auto lg:w-[440px] lg:rounded-card"
+        className="peek-in flex h-dvh w-full flex-col overflow-hidden bg-surface shadow-lg outline-none sm:h-auto sm:max-h-[85dvh] sm:max-w-xl sm:rounded-card"
       >
         <ItemView key={`${peek.kind}-${peek.id}`} kind={peek.kind} id={peek.id} mode="peek" onClose={() => openPeek(null)} />
       </div>
-    </>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, ExternalLink, History, Maximize2, X } from "lucide-react";
+import { AlignLeft, CalendarClock, ChevronDown, CircleDashed, Clock, ExternalLink, History, Hourglass, ListChecks, Maximize2, Users, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -20,8 +20,8 @@ import { useOpenLink } from "./use-open-link";
 const SECTION_TITLE = "text-meta font-bold tracking-wide text-muted uppercase";
 
 /**
- * Assignment / task details: used by the peek panel and the full page. One scrolling view:
- * header, properties (due, status, estimate), description, planning, then the change history.
+ * Assignment / task details: used by the peek popup and the full page. Icon rows between a header
+ * and a bottom bar; in the popup only the rows scroll.
  */
 export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: string; mode: "peek" | "page"; onClose?: () => void }) {
   const t = useTranslations("item");
@@ -44,41 +44,95 @@ export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: stri
   const planning = (isOpen(item.status) && !item.removed) || item.blocks.length > 0;
 
   return (
-    <div className="flex flex-col" style={courseVars(item.course?.colorIndex)}>
+    <div className="flex min-h-0 flex-1 flex-col" style={courseVars(item.course?.colorIndex)}>
       <TopBar item={item} mode={mode} onClose={onClose} fullHref={fullHref} />
-      <div className={`grid gap-6 px-5 pb-6 ${mode === "page" ? "sm:px-8" : ""}`}>
+      <div className={`grid min-h-0 gap-5 px-5 pb-6 ${mode === "page" ? "sm:px-8" : "flex-1 content-start overflow-y-auto overscroll-contain"}`}>
         <TitleBlock item={item} mode={mode} />
         {item.removed && item.kind === "assignment" && <RemovedBanner item={item} />}
-        <Properties item={item} />
+        <DueRow item={item} />
+        <Row icon={CircleDashed} label={t("status")}>
+          <StatusControl item={item} />
+        </Row>
+        <Row icon={Hourglass} label={t("estimate")}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <label htmlFor={`est-${item.id}`} className="text-meta font-semibold text-muted">
+              {t("estimate")}
+            </label>
+            <EstimateControl item={item} />
+          </div>
+        </Row>
+        {item.descriptionHtml && (
+          <Row icon={AlignLeft} label={t("description")}>
+            <Description html={item.descriptionHtml} />
+          </Row>
+        )}
         {item.parts.length > 0 && (
-          <Section id="parts" title={t("source.gradescope")}>
+          <Row icon={ListChecks} label={t("source.gradescope")} title>
             <GradescopeParts item={item} />
-          </Section>
+          </Row>
         )}
         {item.source === "gradescope" && !item.removed && <GradescopePartOf item={item} />}
-        {item.descriptionHtml && (
-          <Section id="desc" title={t("description")}>
-            <Description html={item.descriptionHtml} />
-          </Section>
-        )}
         {planning && (
-          <Section id="plan" title={t("planIt")}>
+          <Row icon={CalendarClock} label={t("planIt")} title>
             <div className="grid gap-3">
               {item.blocks.length > 0 && <Blocks item={item} />}
               {isOpen(item.status) && !item.removed && <SuggestedSlots kind={item.kind} id={item.id} />}
             </div>
-          </Section>
+          </Row>
         )}
         {typeof item.pulse?.usersWithState === "number" && typeof item.pulse.started === "number" && (
-          <div className="rounded-tile bg-sky p-3 text-meta text-sky-ink">{t("pulse", { started: item.pulse.started as number, total: item.pulse.usersWithState as number })}</div>
+          <Row icon={Users}>
+            <p className="rounded-tile bg-sky p-3 text-meta text-sky-ink">{t("pulse", { started: item.pulse.started as number, total: item.pulse.usersWithState as number })}</p>
+          </Row>
         )}
-        {item.versions.length > 0 && <Activity item={item} />}
+        {item.versions.length > 0 && (
+          <Row icon={History}>
+            <Activity item={item} />
+          </Row>
+        )}
       </div>
+      <BottomBar item={item} mode={mode} />
     </div>
   );
 }
 
-/** Course and source chips with the actions. Sticky in the peek so close / expand stay reachable while scrolling. */
+/** One line of details: an icon, then the content (Google Calendar's layout). `title` also shows the label. */
+function Row({ icon: Icon, label, title = false, children }: { icon: LucideIcon; label?: string; title?: boolean; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-4">
+      <span title={label} className="flex h-7 items-center justify-center text-muted">
+        <Icon aria-hidden className="size-[18px]" />
+      </span>
+      <div className="flex min-h-7 min-w-0 flex-col justify-center gap-2">
+        {title && <h2 className="font-semibold">{label}</h2>}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The main action, always in reach at the bottom. Personal tasks have none. */
+function BottomBar({ item, mode }: { item: ItemDetail; mode: "peek" | "page" }) {
+  const t = useTranslations("item");
+  const link = primaryLink(item);
+  const openLink = useOpenLink();
+  if (!link) return null;
+  return (
+    <div className={`flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-5 py-3 ${mode === "page" ? "sticky bottom-0 rounded-b-card sm:px-8" : ""}`}>
+      <a
+        href={link.url}
+        onClick={(e) => openLink(e, link, item.title)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex h-10 items-center gap-2 rounded-pill bg-ink px-5 font-semibold text-bg hover:opacity-90 focus-visible:shadow-(--focus-ring) focus-visible:outline-none"
+      >
+        {openLabel(t, item)} <ExternalLink aria-hidden className="size-4" />
+      </a>
+    </div>
+  );
+}
+
+/** Course and source chips with the actions. */
 function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "peek" | "page"; onClose?: () => void; fullHref: string }) {
   const t = useTranslations("item");
   const tc = useTranslations("card");
@@ -88,7 +142,7 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
   const openLink = useOpenLink();
   const iconBtn = "grid size-8 shrink-0 place-items-center rounded-pill text-muted hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
   return (
-    <div className={`flex items-center gap-2 px-5 pt-4 pb-2 ${mode === "peek" ? "sticky top-0 z-10 bg-surface" : "sm:px-8"}`}>
+    <div className={`flex items-center gap-2 px-5 pt-4 pb-2 ${mode === "peek" ? "shrink-0" : "sm:px-8"}`}>
       <span className="course-tint inline-flex min-w-0 items-center gap-1.5 rounded-pill px-2.5 py-1 text-meta font-semibold">
         <span aria-hidden className="size-2 shrink-0 rounded-pill bg-(--c-bar)" />
         {item.course && (
@@ -121,7 +175,7 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
 }
 
 /** "Open in Moodle / grades.cs / WeBWorK", or a plain "Open link" for other sources. */
-function openLabel(t: ReturnType<typeof useTranslations<"item">>, item: ItemDetail): string {
+export function openLabel(t: ReturnType<typeof useTranslations<"item">>, item: Parameters<typeof primaryLink>[0]): string {
   const site = primaryLink(item)?.site ?? "";
   return isNamedSite(site) ? t("openSource", { site: t(`source.${site}`) }) : t("openLink");
 }
@@ -157,58 +211,32 @@ function TitleBlock({ item, mode }: { item: ItemDetail; mode: "peek" | "page" })
   );
 }
 
-/** Key / value rows: when it's due, where it stands, how long it takes. */
-function Properties({ item }: { item: ItemDetail }) {
+/** When it's due, how soon that is, and whether the deadline moved. */
+function DueRow({ item }: { item: ItemDetail }) {
   const t = useTranslations("item");
   const tc = useTranslations("card");
   const locale = useLocale();
   const due = describeDue(item.dueAt, locale);
   const moves = item.versions.filter((v) => v.field === "due_at").length;
   const overdue = due.tone === "overdue" && isOpen(item.status);
-  const tags = moves > 0 || item.removed;
+  if (!item.dueAt && moves === 0 && !item.removed) return null;
   return (
-    <dl className="grid grid-cols-[minmax(4.5rem,auto)_1fr] items-start gap-x-4 gap-y-3.5 rounded-tile bg-paper/60 p-4">
-      {(item.dueAt || tags) && (
-        <>
-          <dt className="pt-0.5 text-meta font-semibold text-muted">{t("due")}</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta">
-            {item.dueAt && (
-              <>
-                <time dateTime={item.dueAt} className="font-semibold">
-                  {formatDateTime(item.dueAt, locale)}
-                </time>
-                <span className={overdue ? "font-bold text-overdue-ink" : due.tone === "soon" ? "font-semibold text-ink" : "text-muted"}>
-                  {due.tone === "overdue" ? tc("overdue", { when: due.text }) : due.text}
-                </span>
-              </>
-            )}
-            {moves > 0 && <InkTag tone="accent">{t("movedTimes", { count: moves })}</InkTag>}
-            {item.removed && <InkTag>{tc("removed")}</InkTag>}
-          </dd>
-        </>
-      )}
-      <dt className="pt-1.5 text-meta font-semibold text-muted">{t("status")}</dt>
-      <dd className="min-w-0">
-        <StatusControl item={item} />
-      </dd>
-      <dt className="pt-1.5 text-meta font-semibold text-muted">
-        <label htmlFor={`est-${item.id}`}>{t("estimate")}</label>
-      </dt>
-      <dd className="min-w-0">
-        <EstimateControl item={item} />
-      </dd>
-    </dl>
-  );
-}
-
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className={SECTION_TITLE}>
-        {title}
-      </h2>
-      <div className="mt-2">{children}</div>
-    </section>
+    <Row icon={Clock} label={t("due")}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        {item.dueAt && (
+          <>
+            <time dateTime={item.dueAt} className="font-semibold">
+              {formatDateTime(item.dueAt, locale)}
+            </time>
+            <span className={`text-meta ${overdue ? "font-bold text-overdue-ink" : due.tone === "soon" ? "font-semibold text-ink" : "text-muted"}`}>
+              {due.tone === "overdue" ? tc("overdue", { when: due.text }) : due.text}
+            </span>
+          </>
+        )}
+        {moves > 0 && <InkTag tone="accent">{t("movedTimes", { count: moves })}</InkTag>}
+        {item.removed && <InkTag>{tc("removed")}</InkTag>}
+      </div>
+    </Row>
   );
 }
 
@@ -295,9 +323,8 @@ function Activity({ item }: { item: ItemDetail }) {
   const locale = useLocale();
   const value = (field: string, v: string | null) => (v && (field === "due_at" || field === "opens_at") ? formatDateTime(v, locale) : v === null ? "—" : field === "description" ? "" : v);
   return (
-    <details className="group border-t border-line pt-4">
+    <details className="group">
       <summary className={`flex cursor-pointer list-none items-center gap-1.5 rounded-pill ${SECTION_TITLE} hover:text-ink focus-visible:shadow-(--focus-ring) focus-visible:outline-none [&::-webkit-details-marker]:hidden`}>
-        <History aria-hidden className="size-3.5" />
         {t("history", { count: item.versions.length })}
         <ChevronDown aria-hidden className="size-3.5 transition-transform group-open:rotate-180" />
       </summary>

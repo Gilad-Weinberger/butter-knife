@@ -4,7 +4,8 @@ import { persist } from "zustand/middleware";
 
 export type CalendarViewId = "day" | "week" | "month" | "agenda";
 export type SidebarFilter = "all" | "overdue" | "week" | "unplanned" | "stuck" | "ignored";
-export type Peek = { kind: "assignment" | "task"; id: string } | null;
+/** `focus: "submit"` opens the popup at the part that sends files to Moodle. */
+export type Peek = { kind: "assignment" | "task"; id: string; focus?: "submit" } | null;
 
 /** Desktop sidebar width bounds (px). Dragging below the collapse threshold folds it to the rail. */
 export const SIDEBAR_MIN = 280;
@@ -22,6 +23,8 @@ interface UiState {
   sidebarCollapsed: boolean; // desktop: folded to the rail
   sidebarWidth: number; // desktop, px
   peek: Peek;
+  /** Files are on their way to Moodle: the popup must not close. */
+  peekLocked: boolean;
   scheduleFor: Peek; // the "schedule" popover (Shift+Enter)
   setView: (v: CalendarViewId) => void;
   toggleWeekend: () => void;
@@ -32,6 +35,7 @@ interface UiState {
   setSidebarCollapsed: (value: boolean) => void;
   setSidebarWidth: (px: number) => void;
   openPeek: (p: Peek) => void;
+  setPeekLocked: (locked: boolean) => void;
   openSchedule: (p: Peek) => void;
 }
 
@@ -55,6 +59,7 @@ export const useUi = create<UiState>()(
       sidebarCollapsed: false,
       sidebarWidth: SIDEBAR_DEFAULT,
       peek: null,
+      peekLocked: false,
       scheduleFor: null,
       setView: (view) => set({ view }),
       toggleWeekend: () => set((s) => ({ showWeekend: !s.showWeekend })),
@@ -64,7 +69,8 @@ export const useUi = create<UiState>()(
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       setSidebarWidth: (px) => set({ sidebarWidth: clampSidebarWidth(px) }),
-      openPeek: (peek) => set({ peek, scheduleFor: null }),
+      openPeek: (peek) => set((s) => (s.peekLocked ? s : { peek, scheduleFor: null })),
+      setPeekLocked: (peekLocked) => set({ peekLocked }),
       openSchedule: (scheduleFor) => set({ scheduleFor }),
     }),
     {

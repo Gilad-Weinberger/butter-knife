@@ -538,7 +538,8 @@
     "deleted": "Block deleted",
     "close": "Close",
     "saveFailed": "Couldn't save.",
-    "partsSubmitted": "{done} of {total} submitted"
+    "partsSubmitted": "{done} of {total} submitted",
+    "deleteFailed": "Couldn't delete the block."
   },
   "item": {
     "source": {

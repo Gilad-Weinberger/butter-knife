@@ -538,7 +538,8 @@
     "deleted": "הבלוק נמחק",
     "close": "סגירה",
     "saveFailed": "לא הצלחנו לשמור.",
-    "partsSubmitted": "{done} מתוך {total} הוגשו"
+    "partsSubmitted": "{done} מתוך {total} הוגשו",
+    "deleteFailed": "לא הצלחנו למחוק את הבלוק."
   },
   "item": {
     "source": {
