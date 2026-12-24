@@ -28,18 +28,18 @@ import {
 } from "@/lib/gradescope";
 import { GRADESCOPE_ENABLED } from "../../shared/gradescope-switch";
 
-declare const __CFPP_ORIGINS__: string[];
-declare const __CFPP_ALLOW_FIXTURE__: boolean;
+declare const __BUTTERKNIFE_ORIGINS__: string[];
+declare const __BUTTERKNIFE_ALLOW_FIXTURE__: boolean;
 /** Development only: the fixture server instead of gradescope.com (WXT_GRADESCOPE_FIXTURE=1). */
-declare const __CFPP_GRADESCOPE_FIXTURE__: string;
+declare const __BUTTERKNIFE_GRADESCOPE_FIXTURE__: string;
 /** Development only: the fixture's CheeseFork page instead of cheesefork.cf (WXT_CHEESEFORK_FIXTURE=1). */
-declare const __CFPP_CHEESEFORK_FIXTURE__: boolean;
+declare const __BUTTERKNIFE_CHEESEFORK_FIXTURE__: boolean;
 
 /**
- * The service worker. It only talks to the Cheesefork++ page (externally_connectable) and only
+ * The service worker. It only talks to the Butterknife page (externally_connectable) and only
  * watches the one sign-in tab it opened. State lives in storage.session (memory only, cleared
  * when the browser closes) because MV3 stops the worker whenever it is idle. There are no timers:
- * it reads a site only when the app asks, so never while Cheesefork++ is closed.
+ * it reads a site only when the app asks, so never while Butterknife is closed.
  */
 
 interface Attempt {
@@ -56,7 +56,7 @@ interface Attempt {
   launchUrl: string;
   startedAt: number;
   relaunches: number;
-  /** The Cheesefork++ tab that asked: it comes back to the front when the sign-in tab closes. */
+  /** The Butterknife tab that asked: it comes back to the front when the sign-in tab closes. */
   returnTo?: { tabId: number; windowId: number };
   result: { state: "link"; link: string } | { state: "data"; data: unknown } | { state: "closed" } | null;
 }
@@ -93,7 +93,7 @@ function returnTarget(sender: Sender): Attempt["returnTo"] {
 }
 
 /**
- * Closes the tab an attempt opened. The Cheesefork++ tab is brought to the front first, so
+ * Closes the tab an attempt opened. The Butterknife tab is brought to the front first, so
  * Chrome doesn't fall back to whichever tab sits next to the closed one.
  */
 async function closeTab(tabId: number, returnTo?: Attempt["returnTo"]): Promise<void> {
@@ -103,7 +103,7 @@ async function closeTab(tabId: number, returnTo?: Attempt["returnTo"]): Promise<
       await browser.tabs.update(returnTo.tabId, { active: true });
       await browser.windows.update(returnTo.windowId, { focused: true });
     } catch {
-      // the Cheesefork++ tab is gone: let Chrome pick
+      // the Butterknife tab is gone: let Chrome pick
     }
   }
   try {
@@ -122,7 +122,7 @@ const MAX_PAGE_CHARS = 3_000_000;
  * isn't WebWork (no set list) or leaves Technion hosts. Nothing is stored.
  */
 async function launchSets(launchUrl: string, signal?: AbortSignal): Promise<WebworkSetOut[] | null> {
-  const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
+  const opts = { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ };
   let url = new URL(launchUrl);
   let init: RequestInit = { credentials: "include", redirect: "follow", signal };
   for (let hop = 0; hop < MAX_HOPS; hop++) {
@@ -158,7 +158,7 @@ const OPEN_SET_TIMEOUT_MS = 6000;
 async function webworkSetPage(launchUrl: string, setName: string): Promise<string> {
   try {
     const url = findSetUrl((await launchSets(launchUrl, AbortSignal.timeout(OPEN_SET_TIMEOUT_MS))) ?? [], setName);
-    return url && hostAllowed(new URL(url), { allowFixture: __CFPP_ALLOW_FIXTURE__ }) ? url : launchUrl;
+    return url && hostAllowed(new URL(url), { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ }) ? url : launchUrl;
   } catch {
     return launchUrl;
   }
@@ -183,7 +183,7 @@ async function grppPage(courseUrl: string): Promise<string> {
   return courseUrl;
 }
 
-/** Opens a page for the student, next to the Cheesefork++ tab that asked. */
+/** Opens a page for the student, next to the Butterknife tab that asked. */
 async function openFor(sender: Sender, page: Promise<string>, fallback: string): Promise<void> {
   const url = await page.catch(() => fallback);
   await browser.tabs.create({ url, active: true, openerTabId: sender.tab?.id, index: sender.tab ? sender.tab.index + 1 : undefined });
@@ -198,7 +198,7 @@ const MAX_SET_PAGES = 30;
  * links are dropped before the sets leave the worker.
  */
 async function withProgress(sets: WebworkSetOut[]): Promise<WebworkSetOut[]> {
-  const opts = { allowFixture: __CFPP_ALLOW_FIXTURE__ };
+  const opts = { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ };
   const out: WebworkSetOut[] = [];
   let fetched = 0;
   for (const { url, ...set } of sets) {
@@ -241,7 +241,7 @@ async function walkWebwork(tools: WebworkToolIn[]): Promise<{ courses: WebworkCo
   return { courses: [...byCourse.values()], opened: tools.length, withSets };
 }
 
-const GS_ORIGIN = __CFPP_GRADESCOPE_FIXTURE__ || GRADESCOPE_ORIGIN;
+const GS_ORIGIN = __BUTTERKNIFE_GRADESCOPE_FIXTURE__ || GRADESCOPE_ORIGIN;
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -286,7 +286,7 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
       return { ok: true, version: browser.runtime.getManifest().version };
 
     case "capture.start": {
-      const launch = parseLaunchUrl(req.launchUrl, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      const launch = parseLaunchUrl(req.launchUrl, { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ });
       if (!launch) return { ok: false, error: "bad_launch_url" };
       const returnTo = returnTarget(sender);
       const tab = await browser.tabs.create({ url: launch.toString(), active: true, openerTabId: returnTo?.tabId });
@@ -309,7 +309,7 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
     case "cheesefork.start": {
       // Signed out, the student signs in there; cheesefork.content.ts does the rest.
       const returnTo = returnTarget(sender);
-      const url = cheeseforkPage(req.semester, __CFPP_CHEESEFORK_FIXTURE__ ? CHEESEFORK_FIXTURE_HOME : CHEESEFORK_HOME);
+      const url = cheeseforkPage(req.semester, __BUTTERKNIFE_CHEESEFORK_FIXTURE__ ? CHEESEFORK_FIXTURE_HOME : CHEESEFORK_HOME);
       const id = crypto.randomUUID();
       // The attempt is saved before the page loads: its script asks about it right away.
       const tab = await browser.tabs.create({ url: "about:blank", active: true, openerTabId: returnTo?.tabId });
@@ -325,7 +325,7 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
     }
 
     case "webwork.open": {
-      const launch = parseLtiLaunch(req.launchUrl, { allowFixture: __CFPP_ALLOW_FIXTURE__ })?.toString();
+      const launch = parseLtiLaunch(req.launchUrl, { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ })?.toString();
       if (!launch) return { ok: false, error: "bad_launch_url" };
       // Answer at once: finding the set takes a few page loads, and the page must not open its own link meanwhile.
       void openFor(sender, webworkSetPage(launch, req.setName), launch).catch(() => undefined);
@@ -333,7 +333,7 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
     }
 
     case "webwork.start": {
-      const tools = parseTools(req.tools, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      const tools = parseTools(req.tools, { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ });
       if (!tools) return { ok: false, error: "bad_request" };
       const id = crypto.randomUUID();
       await saveAttempt(id, { kind: "webwork", tabId: -1, launchUrl: "", startedAt: Date.now(), relaunches: 0, result: null });
@@ -403,13 +403,13 @@ async function handle(req: Request, sender: Sender): Promise<Response> {
 }
 
 export default defineBackground(() => {
-  const allowed = new Set(__CFPP_ORIGINS__);
+  const allowed = new Set(__BUTTERKNIFE_ORIGINS__);
 
   // Versions before 0.10.0 kept their sync settings on the computer.
   browser.runtime.onInstalled.addListener(() => void browser.storage.local.clear());
 
   // The toolbar button opens the app. The site itself picks the calendar or the guest home.
-  browser.action.onClicked.addListener(() => void browser.tabs.create({ url: __CFPP_ORIGINS__[0] }));
+  browser.action.onClicked.addListener(() => void browser.tabs.create({ url: __BUTTERKNIFE_ORIGINS__[0] }));
 
   browser.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     const origin = senderOrigin(sender);
@@ -443,7 +443,7 @@ export default defineBackground(() => {
       return undefined;
     },
     {
-      urls: ["https://*.technion.ac.il/admin/tool/mobile/launch.php*", ...(__CFPP_ALLOW_FIXTURE__ ? ["http://localhost/admin/tool/mobile/launch.php*"] : [])],
+      urls: ["https://*.technion.ac.il/admin/tool/mobile/launch.php*", ...(__BUTTERKNIFE_ALLOW_FIXTURE__ ? ["http://localhost/admin/tool/mobile/launch.php*"] : [])],
       types: ["main_frame"],
     },
     ["responseHeaders"],
@@ -454,7 +454,7 @@ export default defineBackground(() => {
     const m = msg as { type?: unknown; link?: unknown } | null;
     const tabId = sender.tab?.id;
     if (sender.id !== browser.runtime.id || m?.type !== "grpp.found" || tabId === undefined) return undefined;
-    const link = parseGrppLink(m.link, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+    const link = parseGrppLink(m.link, { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ });
     if (!link) return undefined;
     void (async () => {
       const found = await attemptForTab(tabId);
@@ -481,7 +481,7 @@ export default defineBackground(() => {
       if (m.type === "cheesefork.none") {
         result = { state: "data", data: { reason: m.reason === "empty" ? "empty" : "failed" } };
       } else {
-        const read = readCheeseforkLink(m.link, semester, { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+        const read = readCheeseforkLink(m.link, semester, { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ });
         result = read?.state === "link" ? read : { state: "data", data: { reason: read ? "other_semester" : "failed" } };
       }
       await saveAttempt(found.id, { ...found.attempt, result });

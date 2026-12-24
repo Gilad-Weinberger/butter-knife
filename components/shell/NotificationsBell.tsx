@@ -52,7 +52,7 @@ export function NotificationsBell() {
         ) : items.length === 0 ? (
           <p className="p-6 text-center text-muted">{t("empty")}</p>
         ) : (
-          <ul className="cfpp-scroll max-h-[60dvh] divide-y divide-line overflow-y-auto">
+          <ul className="bk-scroll max-h-[60dvh] divide-y divide-line overflow-y-auto">
             {items.map((n) => (
               <Row
                 key={n.id}

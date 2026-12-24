@@ -56,8 +56,8 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
           {!guest && <NotificationsBell />}
           {/* Text last: it lands at the outer edge (very left in Hebrew, very right in English), the image just inside it. Signed in on a narrow phone there is no room for the image. */}
           <Link href={guest ? "/" : "/app"} className="flex shrink-0 items-center gap-2 rounded-input outline-none focus-visible:shadow-(--focus-ring)">
-            <Image src="/logo.png" alt="" width={932} height={230} loading="eager" className={`h-6 w-auto sm:h-8 ${guest ? "" : "max-[430px]:hidden"}`} />
-            <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">CheeseFork++</span>
+            <Image src="/butterknife-logo.png" alt="" width={529} height={230} loading="eager" className={`h-6 w-auto sm:h-8 ${guest ? "" : "max-[430px]:hidden"}`} />
+            <span dir="ltr" className="font-display text-body font-black tracking-tight sm:text-title">ButterKnife</span>
           </Link>
         </div>
       </header>

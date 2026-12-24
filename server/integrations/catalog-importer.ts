@@ -17,7 +17,7 @@ import type { Logger } from "../observability/logger";
  */
 const SAP_BASE = "https://raw.githubusercontent.com/michael-maltsev/technion-sap-info-fetcher/gh-pages";
 const CAL_URL = "https://raw.githubusercontent.com/michael-maltsev/technion-calendar-events/gh-pages/latest.json";
-const USER_AGENT = "Cheesefork++ catalog importer";
+const USER_AGENT = "Butterknife catalog importer";
 
 const LastSemesters = z.array(
   z.object({ year: z.number().int(), semester: z.number().int(), start: z.iso.date(), end: z.iso.date() }),

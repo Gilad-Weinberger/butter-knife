@@ -64,6 +64,6 @@ export const IsoDateTime = z.iso.datetime({ offset: true });
 export const IsoDate = z.iso.date();
 
 /** The custom header every mutation must carry (CSRF defense, PRD §10.6). */
-export const CSRF_HEADER = "x-cfpp";
+export const CSRF_HEADER = "x-bk";
 export const CSRF_VALUE = "1";
 export const IDEMPOTENCY_HEADER = "idempotency-key";

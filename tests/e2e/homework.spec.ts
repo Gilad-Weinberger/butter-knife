@@ -167,8 +167,8 @@ for (const look of [
       await healthy(page);
       const posts = calls.filter((c) => c.method === "POST");
       expect(posts.map((c) => c.path)).toEqual(["/uploads", "/uploads", "/submit"]);
-      expect(posts.map((c) => c.headers["x-cfpp-receipt"])).toEqual([undefined, "receipt-1", undefined]);
-      expect(decodeURIComponent(posts[0]!.headers["x-cfpp-file-name"]!)).toBe("גיליון 6.pdf");
+      expect(posts.map((c) => c.headers["x-bk-receipt"])).toEqual([undefined, "receipt-1", undefined]);
+      expect(decodeURIComponent(posts[0]!.headers["x-bk-file-name"]!)).toBe("גיליון 6.pdf");
       expect(JSON.parse(posts[2]!.body!)).toEqual({ receipt: "receipt-2", acceptStatement: true });
     });
 
@@ -266,7 +266,7 @@ for (const look of [
       test(`the reload shows each tool and the percentage (${width ? "narrowest sidebar" : "phone"})`, async ({ page }) => {
         test.slow();
         await page.setViewportSize({ width: width ? 1280 : 375, height: 860 });
-        if (width) await page.addInitScript((w) => localStorage.setItem("cfpp-ui", JSON.stringify({ state: { sidebarWidth: w }, version: 1 })), width);
+        if (width) await page.addInitScript((w) => localStorage.setItem("bk-ui", JSON.stringify({ state: { sidebarWidth: w }, version: 1 })), width);
         const answer = await heldReload(page);
         await page.goto("/app");
         const button = page.getByRole("button", { name: m.sidebar.refreshSources });

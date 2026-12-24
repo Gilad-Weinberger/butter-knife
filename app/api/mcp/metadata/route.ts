@@ -9,7 +9,7 @@ export const GET = route({ auth: false }, async () =>
   Response.json(
     {
       resource: `${appOrigin()}/api/mcp`,
-      resource_name: "Cheesefork++",
+      resource_name: "ButterKnife",
       authorization_servers: [`${env().SUPABASE_URL}/auth/v1`],
       scopes_supported: ["email"],
       bearer_methods_supported: ["header"],

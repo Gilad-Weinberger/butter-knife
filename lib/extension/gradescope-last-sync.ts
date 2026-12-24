@@ -1,5 +1,5 @@
 /** When this browser last synced Gradescope, so opening the app syncs at most every 6 hours. */
-const KEY = "cfpp.gradescope.lastSync";
+const KEY = "bk.gradescope.lastSync";
 const EVERY_MS = 6 * 3600_000;
 
 export function gradescopeDue(now = Date.now()): boolean {

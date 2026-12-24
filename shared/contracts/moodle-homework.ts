@@ -5,8 +5,8 @@ import { z } from "zod";
 /** Our host takes 4.5 MB per request. Larger files are handed in on Moodle itself. */
 export const UPLOAD_MAX_BYTES = 4_000_000;
 /** The uploaded file's name, URI-encoded, and the receipt of the files sent before it. */
-export const FILE_NAME_HEADER = "x-cfpp-file-name";
-export const RECEIPT_HEADER = "x-cfpp-receipt";
+export const FILE_NAME_HEADER = "x-bk-file-name";
+export const RECEIPT_HEADER = "x-bk-receipt";
 
 /** Why it can only be handed in on Moodle itself. */
 export const SUBMIT_REASONS = ["off", "not_connected", "not_assignment", "unsupported", "other_type", "not_open", "closed", "locked", "statement_unavailable"] as const;

@@ -2,7 +2,7 @@ import type { LegalText } from "./types";
 import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
 const text: LegalText = {
-  intro: "Cheesefork++ puts your Technion classes, deadlines and exams in one calendar. This page says what we keep to do that, why, who else sees it, and how to take it with you or delete it.",
+  intro: "ButterKnife puts your Technion classes, deadlines and exams in one calendar. This page says what we keep to do that, why, who else sees it, and how to take it with you or delete it.",
   short: [
     { icon: "key", text: "We never ask for your Technion password and never store it." },
     { icon: "ban", text: "No ads and no selling of data. We count how the site is used without your name, and you can turn that off." },
@@ -16,7 +16,7 @@ const text: LegalText = {
       icon: "user",
       title: "Who we are",
       blocks: [
-        { p: "Cheesefork++ is an independent student project. The people responsible for it, and for the database behind it, are:" },
+        { p: "ButterKnife is an independent student project. The people responsible for it, and for the database behind it, are:" },
         { contact: true },
         { p: "It isn't a Technion service, and the Technion doesn't run, check or approve it." },
       ],
@@ -42,7 +42,7 @@ const text: LegalText = {
             ],
           },
         },
-        { p: "We use your data only for these purposes: running Cheesefork++, keeping it safe, fixing faults and improving it." },
+        { p: "We use your data only for these purposes: running ButterKnife, keeping it safe, fixing faults and improving it." },
         { note: "Notes are free text. Please don't put sensitive details in them, such as health information, passwords or details about other people. The same goes for feature requests, their pictures and comments: other students can see them. In a bug report, check that a screenshot doesn't show something you'd rather keep to yourself.", tone: "info" },
       ],
     },
@@ -89,10 +89,10 @@ const text: LegalText = {
         { p: "The extension is optional. It connects services from your own browser, where you're already signed in, so you don't have to copy links." },
         {
           ul: [
-            "It opens a site only when you connect, open or refresh Cheesefork++. When Cheesefork++ is closed, it does nothing.",
-            "It takes only what appears in the table above and sends it to Cheesefork++.",
+            "It opens a site only when you connect, open or refresh ButterKnife. When ButterKnife is closed, it does nothing.",
+            "It takes only what appears in the table above and sends it to ButterKnife.",
             "It doesn't read passwords, doesn't copy cookies and doesn't collect your browsing history.",
-            "It holds what it found in the browser's temporary memory until Cheesefork++ picks it up. It keeps no permanent copy.",
+            "It holds what it found in the browser's temporary memory until ButterKnife picks it up. It keeps no permanent copy.",
           ],
         },
         { p: "The use of information received from Google APIs, and by the extension, adheres to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the Limited Use requirements. The data is used only to provide the features described here. It isn't sold, isn't used for ads or credit checks, and no person reads it unless you ask us to, it's needed for security, or the law requires it." },
@@ -112,7 +112,7 @@ const text: LegalText = {
       icon: "bot",
       title: "Claude and other AI",
       blocks: [
-        { p: "Cheesefork++ doesn't send your data to any AI model on its own and doesn't train models. You can choose to connect Claude, made by Anthropic, in Settings → Plugins." },
+        { p: "ButterKnife doesn't send your data to any AI model on its own and doesn't train models. You can choose to connect Claude, made by Anthropic, in Settings → Plugins." },
         {
           ul: [
             "**Can:** read your courses, assignments, calendar, progress and notes, and add or edit tasks, planned work, progress and notes.",
@@ -128,7 +128,7 @@ const text: LegalText = {
       icon: "eye",
       title: "Usage statistics",
       blocks: [
-        { p: "We count how Cheesefork++ is used, with PostHog. Our server sends the counts, so PostHog puts no script or cookie in your browser and doesn't receive your IP address. PostHog stores them in the United States." },
+        { p: "We count how ButterKnife is used, with PostHog. Our server sends the counts, so PostHog puts no script or cookie in your browser and doesn't receive your IP address. PostHog stores them in the United States." },
         {
           ul: [
             "**What is counted:** signing in, pages opened by type (such as “calendar” or “settings”), onboarding steps, connecting a service, planning work, creating a task, changing a status or progress, submitting homework (only the number of files), taking part in feedback, reporting a bug, and actions Claude ran.",
@@ -266,9 +266,9 @@ const text: LegalText = {
           table: {
             head: ["Name", "What for", "How long"],
             rows: [
-              ["cfpp_at", "Keeps you signed in", "About 1 hour"],
-              ["cfpp_rt", "Renews the sign-in", "30 days"],
-              ["cfpp_pkce", "Protects Google sign-in", "10 minutes"],
+              ["bk_at", "Keeps you signed in", "About 1 hour"],
+              ["bk_rt", "Renews the sign-in", "30 days"],
+              ["bk_pkce", "Protects Google sign-in", "10 minutes"],
               ["Moodle connection cookie", "Protects connecting Moodle", "10 minutes"],
               ["NEXT_LOCALE", "Remembers your language", "1 year"],
               ["Browser storage", "Theme, layout and the time of the last update", "Until you clear it"],
@@ -281,7 +281,7 @@ const text: LegalText = {
       id: "age",
       icon: "users",
       title: "Under 18",
-      blocks: [{ p: "Cheesefork++ is meant for students aged 16 and over. If you're under 18, use it only with the agreement of a parent or guardian. If we learn that a younger child opened an account, we'll delete it." }],
+      blocks: [{ p: "ButterKnife is meant for students aged 16 and over. If you're under 18, use it only with the agreement of a parent or guardian. If we learn that a younger child opened an account, we'll delete it." }],
     },
     {
       id: "technion",

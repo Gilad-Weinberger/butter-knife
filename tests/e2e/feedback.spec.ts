@@ -671,7 +671,7 @@ for (const look of [
       await report.click();
       const form = page.locator("dialog[open]");
       await form.getByRole("textbox").fill("The bin is stuck");
-      await form.locator('input[type="file"]').setInputFiles({ name: "a.png", mimeType: "image/png", buffer: readFileSync("public/logo.png") });
+      await form.locator('input[type="file"]').setInputFiles({ name: "a.png", mimeType: "image/png", buffer: readFileSync("public/butterknife-logo.png") });
       await expect(form.locator("img")).toHaveCount(1);
       await page.keyboard.press("Escape");
       await page.locator('a[href="/app"]').first().click();

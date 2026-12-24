@@ -3,7 +3,7 @@
  *
  * CheeseFork writes a signed-in student's schedule to https://files.cheesefork.cf/{user}/{semester}.ics,
  * a fixed address, but only when they open its "Export" window. So cheesefork.content.ts opens
- * that window for them, in the tab Cheesefork++ asked for, and the link is read from it.
+ * that window for them, in the tab Butterknife asked for, and the link is read from it.
  */
 import { FIXTURE_ORIGIN } from "./config";
 

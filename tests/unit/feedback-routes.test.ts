@@ -32,7 +32,7 @@ const call = (h: unknown, method: string, body?: unknown, id = ID) =>
   (h as Handler)(
     new Request("http://localhost:3000/api/v1/x", {
       method,
-      headers: { "x-cfpp": "1", origin: "http://localhost:3000", "content-type": "application/json" },
+      headers: { "x-bk": "1", origin: "http://localhost:3000", "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
     { params: Promise.resolve({ id }) },

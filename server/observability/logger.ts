@@ -43,6 +43,7 @@ export function redact(value: unknown, depth = 0): unknown {
 
 /** Stable, non-reversible id for logs and analytics (never the raw user id). */
 export function hashId(id: string): string {
+  // Keeps the old "cfpp" prefix on purpose: the same user keeps the same id in older logs.
   return createHash("sha256").update(`cfpp:${id}`).digest("hex").slice(0, 16);
 }
 

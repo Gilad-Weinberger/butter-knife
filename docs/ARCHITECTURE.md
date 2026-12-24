@@ -1,9 +1,9 @@
 # Architecture
 
-Cheesefork++ is one Next.js app (App Router, Cache Components) in front of one Supabase project. The browser only talks to our own `/api/*` routes; only the server talks to Supabase.
+Butterknife is one Next.js app (App Router, Cache Components) in front of one Supabase project. The browser only talks to our own `/api/*` routes; only the server talks to Supabase.
 
 ```
-browser ──fetch /api/v1 (cookies, X-CFPP)──▶ Route Handlers ──supabase-js──▶ Postgres (RLS) / Auth / Vault
+browser ──fetch /api/v1 (cookies, X-BK)──▶ Route Handlers ──supabase-js──▶ Postgres (RLS) / Auth / Vault
    ▲                                             │
    └──── static pages (prerendered per locale) ──┘        pg_cron (S13) ──▶ /api/cron/*  ──▶ Moodle / CheeseFork ICS
 ```
@@ -27,9 +27,9 @@ ESLint enforces these boundaries (`eslint.config.mjs`), including where the serv
 `route()` in `server/http/route.ts` does, in order:
 
 1. request id (from `proxy.ts` or new) and a redacting logger
-2. CSRF for mutations: `X-CFPP: 1` plus `Origin` equal to the app origin (or `Sec-Fetch-Site: same-origin`)
+2. CSRF for mutations: `X-BK: 1` plus `Origin` equal to the app origin (or `Sec-Fetch-Site: same-origin`)
 3. size limit (256 KB default) and content type
-4. session from the HttpOnly cookies `cfpp_at` / `cfpp_rt`; the access token is verified with `getClaims()` and refreshed within 5 minutes of expiry
+4. session from the HttpOnly cookies `bk_at` / `bk_rt`; the access token is verified with `getClaims()` and refreshed within 5 minutes of expiry
 5. optional role check and rate limit (`rate_limit_hit` in Postgres, per user and per IP)
 6. optional `Idempotency-Key` replay
 7. Zod validation of body and query → handler → `{ data, meta }` or `{ error, meta }`

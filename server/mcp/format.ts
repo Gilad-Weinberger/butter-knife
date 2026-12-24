@@ -52,7 +52,7 @@ export function cleanText(value: string): string {
 }
 
 export function truncate(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max)}\n[shortened: open it in Cheesefork++ for the rest]`;
+  return text.length <= max ? text : `${text.slice(0, max)}\n[shortened: open it in ButterKnife for the rest]`;
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -121,10 +121,10 @@ export function errorText(e: AppError): string {
     case "version_conflict":
       return "This item changed at the same moment. Read it again, then retry once.";
     case "maintenance":
-      return "Cheesefork++ is temporarily unavailable to connected apps. Try again later.";
+      return "ButterKnife is temporarily unavailable to connected apps. Try again later.";
     case "internal":
     case "upstream_error":
-      return "Something went wrong in Cheesefork++. Nothing more is known; try again later.";
+      return "Something went wrong in ButterKnife. Nothing more is known; try again later.";
     default:
       return e.message;
   }

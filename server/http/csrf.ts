@@ -6,7 +6,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
  * CSRF defense for mutations (PRD §10.6): SameSite=Lax cookies, plus
- *  1. the custom header `X-CFPP: 1` (a cross-site form or a no-CORS fetch can't
+ *  1. the custom header `X-BK: 1` (a cross-site form or a no-CORS fetch can't
  *     set it, and we never send CORS headers), and
  *  2. the request must come from our own origin: `Origin` equals the app origin,
  *     or, if the browser sent no Origin, `Sec-Fetch-Site` is same-origin. The companion

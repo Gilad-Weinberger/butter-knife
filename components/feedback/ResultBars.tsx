@@ -21,7 +21,7 @@ export function QuestionResultsPanel({ q }: { q: AdminQuestion }) {
               {t("answered", { count: r.answered })} · {t("skipped", { count: r.skipped })}
             </p>
             {q.kind === "text" ? (
-              <ul className="cfpp-scroll mt-3 grid max-h-96 grid-cols-1 gap-2 overflow-y-auto" tabIndex={0} aria-label={t("answers")}>
+              <ul className="bk-scroll mt-3 grid max-h-96 grid-cols-1 gap-2 overflow-y-auto" tabIndex={0} aria-label={t("answers")}>
                 {r.texts.map((x, i) => (
                   <li key={i} className="rounded-input bg-paper px-3 py-2">
                     <p dir="auto" className="text-start break-words whitespace-pre-line">

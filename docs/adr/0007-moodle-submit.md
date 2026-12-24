@@ -4,7 +4,7 @@ Status: accepted (2026-12)
 
 ## Context
 
-Students asked to see an assignment's files and submit it without leaving Cheesefork++. The Moodle key we keep for submitted tracking can do both: the Moodle phone app uses the same functions. Until now we promised only to read. The Technion hasn't approved this connection (terms, "Moodle with submissions").
+Students asked to see an assignment's files and submit it without leaving Butterknife. The Moodle key we keep for submitted tracking can do both: the Moodle phone app uses the same functions. Until now we promised only to read. The Technion hasn't approved this connection (terms, "Moodle with submissions").
 
 A failed or wrong submission can cost a grade. So the rules below prefer sending the student to Moodle over guessing.
 

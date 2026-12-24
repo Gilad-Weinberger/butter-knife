@@ -70,7 +70,7 @@ The Moodle export (ICS) has deadlines but not whether the student submitted. Stu
 
 **Connect** (`server/services/moodle-status.service.ts`, `POST /api/v1/moodle-status/{start,finish}`):
 
-1. `start` builds Moodle's mobile sign-in address (`/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=…&urlscheme=moodlemobile`) with a random passport. The passport, user id, Moodle origin and semester go into the `cfpp_mws` cookie: httpOnly, SameSite=Lax, path `/api/v1/moodle-status`, 10 minutes, HMAC-signed with a key derived from the server secret.
+1. `start` builds Moodle's mobile sign-in address (`/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=…&urlscheme=moodlemobile`) with a random passport. The passport, user id, Moodle origin and semester go into the `bk_mws` cookie: httpOnly, SameSite=Lax, path `/api/v1/moodle-status`, 10 minutes, HMAC-signed with a key derived from the server secret.
 2. The student signs in, lands on a blank page and pastes back the `moodlemobile://token=…` link, or all the copied response headers. **With the companion extension** (docs/adr/0004), the extension opens the launch link, reads the link from `launch.php`'s `Location` header and hands it to the page, which sends it to `finish` the same way. Nothing to copy.
 3. `finish` clears the cookie first (single use), checks it, and parses the paste in memory (`parseLaunchLink`):
    - the signature must equal `md5(wwwroot + passport)`;

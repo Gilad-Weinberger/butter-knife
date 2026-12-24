@@ -59,7 +59,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
   const openLink = useOpenLink();
   const openLabel = link && isNamedSite(link.site) ? ti("openSource", { site: ti(`source.${link.site}`) }) : ti("openLink");
   const linkClass =
-    "relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.cfpp-card-open:focus-visible]:opacity-100 hover:bg-paper hover:text-ink focus-visible:opacity-100 focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
+    "relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.bk-card-open:focus-visible]:opacity-100 hover:bg-paper hover:text-ink focus-visible:opacity-100 focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
 
   return (
     <article
@@ -80,7 +80,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
       }}
       style={courseVars(item.course?.colorIndex)}
       // Ignored cards can't be dragged onto the calendar (they never show there).
-      className={`${ignored ? "" : "cfpp-draggable cursor-grab active:cursor-grabbing"} group relative flex min-w-0 gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.cfpp-card-open:focus-visible]:shadow-(--focus-ring) ${
+      className={`${ignored ? "" : "bk-draggable cursor-grab active:cursor-grabbing"} group relative flex min-w-0 gap-2 rounded-tile p-3 ps-4 shadow-sm transition-[box-shadow,transform] duration-(--dur-fast) hover:shadow-md has-[.bk-card-open:focus-visible]:shadow-(--focus-ring) ${
         overdue ? "bg-overdue-tint" : "bg-surface"
       } ${done ? "opacity-70" : ""} ${item.removed || ignored ? "opacity-60" : ""} ${selected ? "outline-2 outline-ink" : ""}`}
     >
@@ -110,7 +110,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
           type="button"
           onClick={() => openPeek(ref)}
           aria-label={`${item.title}${courseName ? `, ${courseName}` : ""}${due.text ? `, ${due.text}` : ""}, ${t(`statusLabel.${item.status}`)}`}
-          className={`cfpp-card-open mt-0.5 line-clamp-2 block w-full text-start font-semibold outline-none after:absolute after:inset-0 after:content-[''] ${ignored ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${done ? "line-through decoration-1" : ""}`}
+          className={`bk-card-open mt-0.5 line-clamp-2 block w-full text-start font-semibold outline-none after:absolute after:inset-0 after:content-[''] ${ignored ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} ${done ? "line-through decoration-1" : ""}`}
           dir="auto"
         >
           <span aria-hidden className="me-1.5 inline-block not-italic no-underline">
@@ -180,7 +180,7 @@ export function AssignmentCard({ item, suggestedMinutes = 90 }: { item: Item; su
               e.stopPropagation();
               openSchedule(ref);
             }}
-            className="relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.cfpp-card-open:focus-visible]:opacity-100 hover:bg-paper focus-visible:opacity-100"
+            className="relative z-10 grid size-7 place-items-center rounded-pill text-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-[.bk-card-open:focus-visible]:opacity-100 hover:bg-paper focus-visible:opacity-100"
             aria-label={t("schedule")}
             title={t("schedule")}
           >

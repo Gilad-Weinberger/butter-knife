@@ -1,4 +1,4 @@
-# Cheesefork++
+# Butterknife
 
 A Hebrew-first calendar and assignment hub for Technion students: Moodle deadlines, CheeseFork lessons and exams, and your own study plan in one place. Not affiliated with the Technion.
 
@@ -19,8 +19,8 @@ You need [Git](https://git-scm.com), [Node.js 24](https://nodejs.org) (npm comes
 ### 1. Get the code
 
 ```bash
-git clone https://github.com/Gilad-Weinberger/cheesefork_plus_plus.git
-cd cheesefork_plus_plus
+git clone https://github.com/Gilad-Weinberger/butterknife.git
+cd butterknife
 npm install
 ```
 
@@ -114,8 +114,8 @@ For option B, ask the owner for the two Supabase keys. You still generate your o
 |---|---|
 | `ALLOW_DEV_LOGIN` | `1` turns on one-click sign-in as a fake user (below). Leave it at `0` otherwise. |
 | `DEV_LOGIN_PASSWORD` | The fake users' password, at least 16 characters. Make one up for option A; ask the owner for option B. |
-| `NEXT_PUBLIC_CFPP_EXTENSION_ID` | ID of a published Chrome extension. Leave it empty: the local build is always recognized. |
-| `NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL` | The extension's Chrome Web Store page. Leave it empty. |
+| `NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID` | ID of a published Chrome extension. Leave it empty: the local build is always recognized. |
+| `NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_STORE_URL` | The extension's Chrome Web Store page. Leave it empty. |
 
 Leave everything else in `.env.example` as it is (Google, email, push notifications, Sentry, PostHog). You don't need it to run the app.
 
@@ -233,4 +233,4 @@ If your change affects what data is collected, where it goes or how long it is k
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The licence doesn't cover the Cheesefork++ name, the hosted site, its data or course material. Course data comes from [CheeseFork](https://cheesefork.cf), a separate project. Cheesefork++ isn't a Technion service.
+The code is under the [MIT licence](LICENSE). The licence doesn't cover the Butterknife name, the hosted site, its data or course material. Course data comes from [CheeseFork](https://cheesefork.cf), a separate project. Butterknife isn't a Technion service.

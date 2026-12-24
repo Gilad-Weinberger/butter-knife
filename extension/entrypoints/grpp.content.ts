@@ -2,14 +2,14 @@ import { browser } from "wxt/browser";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { findGrppLink, grppSession } from "@/lib/capture";
 
-declare const __CFPP_ALLOW_FIXTURE__: boolean;
+declare const __BUTTERKNIFE_ALLOW_FIXTURE__: boolean;
 
 const WATCH_MS = 10 * 60 * 1000;
 
 /**
  * On GR++ pages: looks for the student's calendar link (Settings → Auto-update shows it at the
  * bottom of the page) and hands it to the background worker, which keeps it only when the tab
- * was opened by a Cheesefork++ "get the link" request, and closes the tab. When the student clicks
+ * was opened by a Butterknife "get the link" request, and closes the tab. When the student clicks
  * "Open in grades.cs", the worker also asks for one signed-in link of this page, to open the
  * homework page with it in this browser. Nothing else on the page is read or sent. (wxt.config.ts adds the fixture page to `matches` in development.)
  */
@@ -27,7 +27,7 @@ export default defineContentScript({
     const look = () => {
       if (sent) return;
       const fields = [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].map((el) => el.value);
-      const link = findGrppLink([document.body?.innerText ?? "", ...fields, document.documentElement.outerHTML], { allowFixture: __CFPP_ALLOW_FIXTURE__ });
+      const link = findGrppLink([document.body?.innerText ?? "", ...fields, document.documentElement.outerHTML], { allowFixture: __BUTTERKNIFE_ALLOW_FIXTURE__ });
       if (!link) return;
       sent = true;
       observer.disconnect();

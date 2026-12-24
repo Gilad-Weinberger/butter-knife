@@ -1,11 +1,11 @@
 # Publishing the Chrome extension
 
-How to put the Cheesefork++ extension in the Chrome Web Store, and how to update it later. How the extension works: [adr/0004](adr/0004-companion-extension.md).
+How to put the Butterknife extension in the Chrome Web Store, and how to update it later. How the extension works: [adr/0004](adr/0004-companion-extension.md).
 
 ## 1. Before you upload
 
-- [ ] **Contact email.** Set `CONTACT_EMAIL` in `shared/legal.ts`. While it is `null`, the privacy page says the address is coming soon.
-- [ ] **Deploy the site.** The privacy page and the Gradescope switch-off must be live before Google reviews the extension. Check https://cheesefork-plus-plus.vercel.app/en/privacy.
+- [x] **Contact email** is set: `CONTACT_EMAIL` in `shared/legal.ts`.
+- [ ] **Deploy the site.** The privacy page and the Gradescope switch-off must be live before Google reviews the extension. Check https://butterknife.vercel.app/en/privacy.
 - [ ] **Gradescope stays off.** `GRADESCOPE_ENABLED` in `shared/gradescope-switch.ts` is `false`, so the extension doesn't ask for access to gradescope.com. See section 8 before turning it on.
 - [ ] **Try the extension once in Chrome** (section 2).
 - [x] **Screenshots** are ready, in `extension/store-assets` (made with demo data).
@@ -15,20 +15,20 @@ How to put the Cheesefork++ extension in the Chrome Web Store, and how to update
 In PowerShell, from the project folder (`npm.cmd`, because Windows may block plain `npm` with "running scripts is disabled"):
 
 ```powershell
-$env:WXT_CFPP_ORIGINS = "https://cheesefork-plus-plus.vercel.app"
+$env:WXT_BUTTERKNIFE_ORIGINS = "https://cheesefork-plus-plus.vercel.app,https://butterknife.vercel.app"
 npm.cmd run ext:test
 npm.cmd run ext:zip:store
 ```
 
-The file to upload is `extension/.output/cheesefork-plus-plus-extension-<version>-chrome-store.zip`.
+The file to upload is `extension/.output/butterknife-extension-<version>-chrome-store.zip`.
 
-The extension only talks to the address in `WXT_CFPP_ORIGINS`. If the site moves to another domain, build and upload a new version. For more than one address, separate them with commas.
+The extension only talks to the address in `WXT_BUTTERKNIFE_ORIGINS`. If the site moves to another domain, build and upload a new version. For more than one address, separate them with commas; the toolbar icon opens the first. Until every student has moved, keep the site's former address (`cheesefork-plus-plus.vercel.app`) first. Afterwards, build with only the new one.
 
 To try the store build before uploading:
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose `extension/.output/chrome-mv3-store`.
-3. Check the name and the cheese icon. The icon is in color, and clicking it opens Cheesefork++.
+3. Check the name (ButterKnife, with a capital K) and the butter icon. The icon is in color, and clicking it opens Butterknife.
 
 The live site won't detect this copy: without the store, Chrome gives it a random ID. To test connecting, run `npm.cmd run ext:build:dev`, load `extension/.output/chrome-mv3-dev` instead, and use the local site on http://localhost:3000.
 
@@ -53,54 +53,54 @@ In the dashboard, click **Add new item**, choose the zip and click **Upload**. T
 | Store icon | `extension/public/icon/128.png` |
 | Screenshots | `extension/store-assets/he` or `/en`, 5 each, 1280×800. Upload them in number order. The store takes 1 to 5 |
 | Small promo tile | `extension/store-assets/promo-440x280.png`. Optional, but listings without one rank lower |
-| Homepage URL | https://cheesefork-plus-plus.vercel.app |
+| Homepage URL | https://butterknife.vercel.app |
 
 **Description, Hebrew:**
 
 ```text
-התוסף של Cheesefork++ מחבר את אתרי הקורסים שלך בטכניון ליומן אחד, בלי להעתיק קישורים ידנית.
+התוסף של ButterKnife מחבר את אתרי הקורסים שלך בטכניון ליומן אחד, בלי להעתיק קישורים ידנית.
 
 מה הוא מחבר:
 • CheeseFork: המערכת והמבחנים
-• Moodle: מטלות, תאריכי הגשה ומה כבר הוגש. אחרי החיבור אפשר גם להגיש עבודות מתוך Cheesefork++
+• Moodle: מטלות, תאריכי הגשה ומה כבר הוגש. אחרי החיבור אפשר גם להגיש עבודות מתוך ButterKnife
 • WeBWorK: תרגילים, תאריכים והתקדמות
 • grades.cs: תרגילי בית במדעי המחשב
 
 איך זה עובד:
-1. נכנסים ל-Cheesefork++ ובוחרים מה לחבר.
+1. נכנסים ל-ButterKnife ובוחרים מה לחבר.
 2. התוסף פותח את האתר, ואם צריך, מתחברים בו כרגיל.
 3. הלשונית נסגרת לבד והמטלות מופיעות ביומן.
 
 פרטיות:
-• התוסף ניגש לאתר רק כשמחברים, פותחים או מרעננים את Cheesefork++.
+• התוסף ניגש לאתר רק כשמחברים, פותחים או מרעננים את ButterKnife.
 • הוא לא קורא סיסמאות, לא מעתיק עוגיות ולא אוסף היסטוריית גלישה.
 • הוא לא שומר עותק קבוע במחשב.
 
-צריך חשבון ב-Cheesefork++. זהו פרויקט סטודנטים עצמאי, שאינו שירות של הטכניון.
+צריך חשבון ב-ButterKnife. זהו פרויקט סטודנטים עצמאי, שאינו שירות של הטכניון.
 ```
 
 **Description, English:**
 
 ```text
-The Cheesefork++ extension brings your Technion course sites into one calendar, with no links to copy by hand.
+The ButterKnife extension brings your Technion course sites into one calendar, with no links to copy by hand.
 
 What it connects:
 • CheeseFork: your schedule and exams
-• Moodle: assignments, due dates and what you've submitted. Once connected, you can also submit homework from Cheesefork++
+• Moodle: assignments, due dates and what you've submitted. Once connected, you can also submit homework from ButterKnife
 • WeBWorK: homework sets, dates and your progress
 • grades.cs: Computer Science homework
 
 How it works:
-1. Open Cheesefork++ and pick what to connect.
+1. Open ButterKnife and pick what to connect.
 2. The extension opens the site. Sign in there as usual if you need to.
 3. The tab closes by itself and your assignments appear in the calendar.
 
 Privacy:
-• It opens a site only when you connect, open or refresh Cheesefork++.
+• It opens a site only when you connect, open or refresh ButterKnife.
 • It doesn't read passwords, copy cookies or collect your browsing history.
 • It keeps no permanent copy on your computer.
 
-You need a Cheesefork++ account. This is an independent student project, not a Technion service.
+You need a ButterKnife account. This is an independent student project, not a Technion service.
 ```
 
 ### Privacy
@@ -108,15 +108,15 @@ You need a Cheesefork++ account. This is an independent student project, not a T
 **Single purpose:**
 
 ```text
-Connects a Technion student's own course sites (CheeseFork, Moodle, WeBWorK and grades.cs) to their Cheesefork++ calendar.
+Connects a Technion student's own course sites (CheeseFork, Moodle, WeBWorK and grades.cs) to their ButterKnife calendar.
 ```
 
 **Permission justifications:**
 
 | Permission | Text to paste |
 | --- | --- |
-| `webRequest` | Moodle answers its mobile sign-in with a moodlemobile:// link in a redirect header, which a normal page can't read. The extension reads that header only for Moodle's sign-in address, and uses it only in the tab it opened after the student clicked Connect. It never blocks or changes a request. The key inside the link goes only to the student's Cheesefork++ account, which uses it to read their assignments and to submit homework when they ask. |
-| `storage` | Holds the state of a running connection and its result in session storage (memory only) until the Cheesefork++ page collects it once. Also clears settings left by older versions. |
+| `webRequest` | Moodle answers its mobile sign-in with a moodlemobile:// link in a redirect header, which a normal page can't read. The extension reads that header only for Moodle's sign-in address, and uses it only in the tab it opened after the student clicked Connect. It never blocks or changes a request. The key inside the link goes only to the student's ButterKnife account, which uses it to read their assignments and to submit homework when they ask. |
+| `storage` | Holds the state of a running connection and its result in session storage (memory only) until the ButterKnife page collects it once. Also clears settings left by older versions. |
 | Host permission `https://*.technion.ac.il/*` | Moodle and WeBWorK run on several Technion subdomains that change by year. The extension opens the student's own course pages there, with their existing sign-in, to read homework names, dates and progress. |
 | Content scripts on `cheesefork.cf` and `grades.cs.technion.ac.il` (if asked) | Find the student's own calendar link on the page. On CheeseFork the script acts only in a tab the extension opened for connecting. |
 
@@ -130,7 +130,7 @@ Connects a Technion student's own course sites (CheeseFork, Moodle, WeBWorK and 
 
 Leave the others empty, unless the wording on the form clearly covers something the extension does. Then confirm the three statements: the data isn't sold, isn't used for unrelated purposes, and isn't used for credit checks. These answers must match the privacy page.
 
-**Privacy policy URL:** `https://cheesefork-plus-plus.vercel.app/en/privacy`
+**Privacy policy URL:** `https://butterknife.vercel.app/en/privacy`
 
 ### Distribution
 
@@ -144,7 +144,7 @@ Reviewers can't sign in to the Technion's sites, so explain that. The box takes 
 
 ```text
 Works with our web app; it has no popup, the toolbar icon opens the app.
-1. Sign in at https://cheesefork-plus-plus.vercel.app/en/login with the email and password provided.
+1. Sign in at https://butterknife.vercel.app/en/login with the email and password provided.
 2. Name (top left) > Settings > Plugins: the extension shows as installed.
 3. CheeseFork > Connect > "Get it for me": cheesefork.cf opens in a new tab. Close it; a "tab was closed" message is expected.
 Moodle, WeBWorK and grades.cs need a Technion student login we can't share. Full flow: [video link]
@@ -158,7 +158,7 @@ About the reviewer account:
 - `supabase/scripts/cleanup-dev-data.sql` keeps it, although it ends in `@dev.cfpp.local`. Keep it after the first review too: every update is reviewed again.
 - Never give reviewers a real student account or a Technion password.
 
-The site recognises the store version only after section 6, so "shown as installed" won't work during the first review unless the ID is set early. The dashboard shows the item's ID right after the upload: set `NEXT_PUBLIC_CFPP_EXTENSION_ID` and redeploy **before you submit**.
+The site recognises the store version only after section 6, so "shown as installed" won't work during the first review unless the ID is set early. The dashboard shows the item's ID right after the upload: set `NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID` and redeploy **before you submit**.
 
 ## 5. Submit
 
@@ -174,8 +174,8 @@ In Vercel → the project → **Settings → Environment Variables**, for Produc
 
 | Variable | Value | When |
 | --- | --- | --- |
-| `NEXT_PUBLIC_CFPP_EXTENSION_ID` | The 32-letter ID from the dashboard | After the upload, before submitting |
-| `NEXT_PUBLIC_CFPP_EXTENSION_STORE_URL` | The address of the store page | Once it is published |
+| `NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_ID` | The 32-letter ID from the dashboard | After the upload, before submitting |
+| `NEXT_PUBLIC_BUTTERKNIFE_EXTENSION_STORE_URL` | The address of the store page | Once it is published |
 
 **Redeploy after each change.** These values are built into the site, so saving them isn't enough.
 
@@ -201,7 +201,7 @@ The extension only answers the addresses it was built with, so update it **befor
 1. Raise the version and build with both addresses:
 
    ```powershell
-   $env:WXT_CFPP_ORIGINS = "https://cheesefork-plus-plus.vercel.app,https://<new domain>"
+   $env:WXT_BUTTERKNIFE_ORIGINS = "https://butterknife.vercel.app,https://<new domain>"
    npm.cmd run ext:zip:store
    ```
 

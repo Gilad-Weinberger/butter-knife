@@ -199,7 +199,7 @@ describe("who gets in", () => {
   });
 
   it("ignores cookies", async () => {
-    expect((await post(null, undefined, { cookie: `cfpp_at=${await token({ client_id: undefined })}` })).status).toBe(401);
+    expect((await post(null, undefined, { cookie: `bk_at=${await token({ client_id: undefined })}` })).status).toBe(401);
   });
 
   it("stops at once after Disconnect, and is unavailable when that can't be checked", async () => {
@@ -212,7 +212,7 @@ describe("who gets in", () => {
 
   it("an app token is not a website session", async () => {
     const site = route({}, async () => reply({ ok: true }));
-    const get = (t: string) => site(new Request(`${APP}/api/v1/x`, { headers: { cookie: `cfpp_at=${t}` } }));
+    const get = (t: string) => site(new Request(`${APP}/api/v1/x`, { headers: { cookie: `bk_at=${t}` } }));
     expect((await get(await token({ client_id: undefined }))).status).toBe(200);
     expect((await get(await token())).status).toBe(401);
     expect((await site(new Request(`${APP}/api/v1/x`, { headers: { authorization: `Bearer ${await token()}` } }))).status).toBe(401);
@@ -220,7 +220,7 @@ describe("who gets in", () => {
 
   it("an app's refresh token doesn't become a website session", async () => {
     const site = route({}, async () => reply({ ok: true }));
-    const get = () => site(new Request(`${APP}/api/v1/x`, { headers: { cookie: "cfpp_rt=whatever" } }));
+    const get = () => site(new Request(`${APP}/api/v1/x`, { headers: { cookie: "bk_rt=whatever" } }));
     db.refreshed = await token({ client_id: undefined });
     expect((await get()).status).toBe(200);
     db.refreshed = await token();

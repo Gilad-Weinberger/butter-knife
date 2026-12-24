@@ -10,9 +10,9 @@ Addresses you will copy:
 
 | What | Value |
 |---|---|
-| Our site | `https://cheesefork-plus-plus.vercel.app` |
+| Our site | `https://butterknife.vercel.app` |
 | Supabase callback (goes to Google) | `https://hdlpsibzjvuhreciystt.supabase.co/auth/v1/callback` |
-| Our callback (goes to Supabase) | `https://cheesefork-plus-plus.vercel.app/api/auth/callback` |
+| Our callback (goes to Supabase) | `https://butterknife.vercel.app/api/auth/callback` |
 
 ## Part 1: Google
 
@@ -21,14 +21,14 @@ Open the [Google Auth Platform](https://console.cloud.google.com/auth/overview) 
 ### 1. Project
 
 1. At the top of the page, open the project picker and choose **New project**.
-2. Name it `Cheesefork++` and create it.
+2. Name it `Butterknife` and create it.
 3. Make sure it is the selected project before you go on.
 
 ### 2. First setup
 
 If the page shows **Get started**, press it and fill in:
 
-1. **App name**: `Cheesefork++`. **User support email**: yours. Students see both.
+1. **App name**: `ButterKnife`. **User support email**: yours. Students see both.
 2. **Audience**: **External**. "Internal" allows only people in one Google organization.
 3. **Contact email**: yours. Google writes there if something is wrong.
 4. Accept the policy and press **Create**.
@@ -37,9 +37,9 @@ If the page shows **Get started**, press it and fill in:
 
 On [Branding](https://console.cloud.google.com/auth/branding), add:
 
-- Home page: `https://cheesefork-plus-plus.vercel.app`
-- Privacy policy: `https://cheesefork-plus-plus.vercel.app/privacy`
-- Terms: `https://cheesefork-plus-plus.vercel.app/terms`
+- Home page: `https://butterknife.vercel.app`
+- Privacy policy: `https://butterknife.vercel.app/privacy`
+- Terms: `https://butterknife.vercel.app/terms`
 
 **Skip the logo for now.** Showing a name and logo needs Google's brand verification, which can take a few business days. Sign-in works without it.
 
@@ -62,8 +62,8 @@ On [Audience](https://console.cloud.google.com/auth/audience), check the publish
 On [Clients](https://console.cloud.google.com/auth/clients), press **Create client**:
 
 1. **Application type**: **Web application**.
-2. **Name**: `Cheesefork++ website`. Only you see it.
-3. **Authorized JavaScript origins**: add `https://cheesefork-plus-plus.vercel.app` and `http://localhost:3000`.
+2. **Name**: `Butterknife website`. Only you see it.
+3. **Authorized JavaScript origins**: add `https://butterknife.vercel.app` and `http://localhost:3000`.
 4. **Authorized redirect URIs**: add `https://hdlpsibzjvuhreciystt.supabase.co/auth/v1/callback`. Exactly this, with no `/` at the end. This is Supabase's address, not our site's.
 5. Press **Create**.
 
@@ -74,7 +74,7 @@ Google shows a **Client ID** and a **Client secret**. Keep this window open for 
 ### 7. Turn Google on
 
 1. Open [Google in the project's sign-in providers](https://supabase.com/dashboard/project/hdlpsibzjvuhreciystt/auth/providers?provider=Google). By menu: **Authentication → Providers → Google**.
-2. Check that the project is Cheesefork++ (`hdlpsibzjvuhreciystt`) and not another one.
+2. Check that the project is Butterknife (`hdlpsibzjvuhreciystt`) and not another one.
 3. Turn Google on.
 4. Paste the **Client ID** and the **Client secret**.
 5. Compare the callback address on this page with the one you gave Google. They must be identical.
@@ -84,9 +84,9 @@ Google shows a **Client ID** and a **Client secret**. Keep this window open for 
 
 Open [URL Configuration](https://supabase.com/dashboard/project/hdlpsibzjvuhreciystt/auth/url-configuration) (**Authentication → URL Configuration**):
 
-1. **Site URL**: `https://cheesefork-plus-plus.vercel.app`. If it still says `http://localhost:3000`, change it: links in emails use it too.
+1. **Site URL**: `https://butterknife.vercel.app`. If it still says `http://localhost:3000`, change it: links in emails use it too.
 2. **Redirect URLs**: make sure these are in the list, and leave what is already there:
-   - `https://cheesefork-plus-plus.vercel.app/api/auth/callback`
+   - `https://butterknife.vercel.app/api/auth/callback`
    - `http://localhost:3000/api/auth/callback`
    - `http://localhost:3100/api/auth/callback` (the test copy)
 3. Save.
