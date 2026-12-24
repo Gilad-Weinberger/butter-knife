@@ -221,6 +221,146 @@ for (const look of [
       await expect.poll(() => synced.map((id) => kinds.get(id)).filter((k) => k?.startsWith("moodle"))).toEqual(["moodle", "moodle_ws"]);
     });
 
+    /** Moodle, its submissions and grades.cs, each answered only when the test says so. */
+    const heldReload = async (page: Page) => {
+      const waiting = new Map<string, (ok: boolean | "unread") => void>();
+      const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+      await page.route("**/api/v1/feeds", async (r) => {
+        const json = await real(r);
+        if (!json) return;
+        const base = json.data[0];
+        json.data = ["moodle", "moodle_ws", "grpp"].map((kind, n) => ({ ...base, id: id(n + 1), kind, status: "ok" }));
+        await r.fulfill({ json });
+      });
+      await page.route("**/api/v1/feeds/*/refresh", async (r) => {
+        const feed = new URL(r.request().url()).pathname.split("/").at(-2)!;
+        const ok = await new Promise<boolean | "unread">((answer) => waiting.set(feed, answer));
+        await (ok ? r.fulfill({ json: { data: { id: feed, lastErrorClass: ok === "unread" ? "upstream" : null }, meta: { requestId: "e2e" } } }) : r.fulfill({ status: 500, json: {} }));
+      });
+      return async (n: number, ok: boolean | "unread" = true) => {
+        await expect.poll(() => waiting.has(id(n))).toBe(true);
+        waiting.get(id(n))!(ok);
+      };
+    };
+    const shot = async (page: Page, name: string) => {
+      if (!process.env.SHOTS) return;
+      await page.waitForTimeout(500); // the slide
+      await page.screenshot({ path: `${process.env.SHOTS}/${look.name}-${name}.png`, clip: { x: look.locale === "he" ? Math.max(0, page.viewportSize()!.width - 420) : 0, y: 0, width: Math.min(420, page.viewportSize()!.width), height: 420 } });
+    };
+    /** The word on screen isn't cut off, and the row stays in the sidebar. With a text: as soon as that word has arrived, as it may leave soon. */
+    const inside = async (page: Page, text = "") => {
+      const handle = await page.waitForFunction((text) => {
+        const bar = [...document.querySelectorAll('[role="progressbar"]')].find((x) => x.getClientRects().length > 0);
+        if (!bar || !bar.querySelector("[data-names]")!.textContent!.endsWith(text) || bar.getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition)) return null;
+        const box = bar.getBoundingClientRect();
+        const names = bar.querySelector("[data-names]")!.getBoundingClientRect();
+        const word = [...bar.querySelectorAll("bdi")].at(-1)!.getBoundingClientRect();
+        const panel = bar.closest("aside")!.getBoundingClientRect();
+        const fits = (a: DOMRect, b: DOMRect) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+        return { word: !fits(word, names), row: !fits(box, panel) };
+      }, text);
+      expect(await handle.jsonValue()).toEqual({ word: false, row: false });
+    };
+
+    for (const width of [280, 0]) {
+      test(`the reload shows each tool and the percentage (${width ? "narrowest sidebar" : "phone"})`, async ({ page }) => {
+        test.slow();
+        await page.setViewportSize({ width: width ? 1280 : 375, height: 860 });
+        if (width) await page.addInitScript((w) => localStorage.setItem("cfpp-ui", JSON.stringify({ state: { sidebarWidth: w }, version: 1 })), width);
+        const answer = await heldReload(page);
+        await page.goto("/app");
+        const button = page.getByRole("button", { name: m.sidebar.refreshSources });
+        const bar = page.getByRole("progressbar");
+        const says = (tool: string, percent: number) => expect(bar).toHaveAttribute("aria-valuetext", `${tool}, ${percent}%`);
+        await expect(button).toBeVisible({ timeout: 30_000 });
+        await expect(bar).toHaveCount(0);
+        const search = page.locator('aside input[type="search"]');
+        const before = await search.boundingBox();
+        await button.click();
+        await says("Moodle", 0);
+        await expect(button).toBeDisabled();
+        await inside(page);
+        await shot(page, `${width}-1-moodle`);
+        expect(await search.boundingBox()).toEqual(before); // nothing below moves
+        await answer(1);
+        await says("Moodle", 33);
+        await answer(2);
+        await says("grades.cs", 67);
+        await inside(page);
+        await shot(page, `${width}-2-grades`);
+        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).include("aside header").analyze();
+        expect(violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+        await answer(3);
+        await inside(page, m.sidebar.refreshDone);
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${look.name}-${width}-3-end.png` });
+        await expect(bar).toHaveCount(0);
+        await expect(button).toBeEnabled();
+        await expect(page.getByRole("heading", { name: m.sidebar.title, exact: true })).toBeVisible();
+      });
+    }
+
+    test("the folded sidebar shows the reload with a turned name, and leaving the page keeps it", async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width: 1280, height: 860 });
+      const answer = await heldReload(page);
+      await page.goto("/app");
+      await page.getByRole("button", { name: m.sidebar.refreshSources }).click({ timeout: 30_000 });
+      await answer(1);
+      await page.getByRole("button", { name: m.sidebar.collapse }).click();
+      const bar = page.getByRole("progressbar");
+      await expect(bar).toHaveCount(1); // the open sidebar's own is hidden
+      await expect(bar).toHaveAttribute("aria-valuetext", "Moodle, 33%");
+      const word = bar.locator("bdi").last();
+      const box = (await word.boundingBox())!;
+      expect(box.height).toBeGreaterThan(box.width * 1.5); // one turned word, not a row
+      // Turned as a whole, and to the left: vertical text (a quarter right) plus half a turn.
+      expect(await word.evaluate((el) => [getComputedStyle(el).writingMode, getComputedStyle(el.parentElement!).rotate])).toEqual(["vertical-rl", "180deg"]);
+      await inside(page);
+      await shot(page, "strip-1-moodle");
+
+      // The names slide along the turned word: the next one comes from below, in both languages.
+      const y = (i: number) => bar.locator("bdi").nth(i).evaluate((el) => el.getBoundingClientRect().y);
+      await answer(2);
+      await expect(bar.locator("bdi")).toHaveCount(2);
+      expect(await y(1)).toBeGreaterThan(await y(0));
+      await expect(bar).toHaveAttribute("aria-valuetext", "grades.cs, 67%");
+      await inside(page);
+      await shot(page, "strip-2-grades");
+
+      await page.locator("header summary").first().click();
+      await page.locator('header a[href="/app/settings"]').click();
+      await expect(page).toHaveURL(/\/app\/settings/);
+      await page.locator('header a[href="/app"]').click();
+      await expect(bar).toHaveAttribute("aria-valuetext", "grades.cs, 67%");
+      await answer(3);
+      await inside(page, m.sidebar.refreshDone);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${look.name}-strip-3-end.png` });
+      await expect(bar).toHaveCount(0);
+    });
+
+    // "unread": the server answered, but it could not read the site.
+    for (const how of [false, "unread"] as const) test(`a tool that fails to reload is marked, and nothing says up to date (${how || "error"})`, async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width: 1280, height: 860 });
+      const answer = await heldReload(page);
+      await page.goto("/app");
+      await page.getByRole("button", { name: m.sidebar.refreshSources }).click({ timeout: 30_000 });
+      const bar = page.getByRole("progressbar");
+      await page.evaluate((done) => {
+        const w = window as unknown as { sawDone: boolean };
+        w.sawDone = false;
+        new MutationObserver(() => (w.sawDone ||= !!document.querySelector('[role="progressbar"]')?.textContent?.includes(done))).observe(document.body, { subtree: true, childList: true });
+      }, m.sidebar.refreshDone);
+      await answer(3);
+      await answer(1, how);
+      await answer(2);
+      await expect(bar.locator(".lucide-triangle-alert")).toBeVisible();
+      await expect(page.getByText(m.sidebar.refreshFailed)).toBeVisible();
+      await expect(bar).toHaveCount(0);
+      expect(await page.evaluate(() => (window as unknown as { sawDone: boolean }).sawDone)).toBe(false);
+      await expect(page.getByRole("button", { name: m.sidebar.refreshSources })).toBeEnabled();
+    });
+
     test("what can't be sent from here opens in Moodle", async ({ page }) => {
       await fakeMoodle(page, { homework: { reason: "closed" } });
       const popup = await openPopup(page);
