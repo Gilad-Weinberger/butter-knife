@@ -149,8 +149,8 @@ function BugCard({ b }: { b: AdminBug }) {
         )}
       </p>
       {b.browser && (
-        <p dir="ltr" className="mt-1 text-end font-mono text-meta break-words text-subtle ltr:text-start">
-          {b.browser}
+        <p className="mt-1 font-mono text-meta break-words text-muted">
+          <bdi dir="ltr">{b.browser}</bdi>
         </p>
       )}
       <label className="mt-3 flex w-fit items-center gap-2 text-meta font-semibold text-muted">

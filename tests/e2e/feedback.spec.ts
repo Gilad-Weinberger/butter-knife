@@ -13,7 +13,8 @@ const HOUR = 3_600_000;
 const ago = (h: number) => new Date(Date.now() - h * HOUR).toISOString();
 
 type Obj = Record<string, unknown>;
-const request = (n: number, o: Obj = {}) => ({ id: uuid(n), title: `Request ${n}`, body: null, status: "open", votes: 10 - (n % 10), comments: 0, publishedAt: ago(n), mine: false, voted: false, ...o });
+const request = (n: number, o: Obj = {}) => ({ id: uuid(n), title: `Request ${n}`, body: null, status: "open", votes: 10 - (n % 10), comments: 0, publishedAt: ago(n), mine: false, voted: false, images: [], ...o });
+const bug = (n: number, o: Obj = {}) => ({ id: uuid(n), body: `Bug ${n}`, page: "/app", status: "new", createdAt: ago(n % 10), images: [], ...o });
 const comment = (n: number, o: Obj = {}) => ({ id: n, authorName: "Dana Levi", body: `Comment ${n}`, createdAt: ago(100 - n / 10), mine: false, ...o });
 const opts = [
   { id: "o1", he: "בוקר", en: "Morning" },
@@ -31,6 +32,9 @@ const NEWS = [
   { id: 7, kind: "deadline_moved", createdAt: ago(30), read: true, assignmentId: uuid(50), title: "HW 3", courseNameHe: "אלגוריתמים", courseNameEn: "Algorithms", from: ago(1), to: ago(-90) },
 ];
 
+/** One gray pixel. */
+const DOT = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mOor6//DwAFgwKAt3kM5wAAAABJRU5ErkJggg==", "base64");
+
 interface World {
   role?: string;
   feed?: ReturnType<typeof request>[];
@@ -43,6 +47,8 @@ interface World {
   adminRequests?: Record<string, Obj[]>;
   adminQuestions?: Obj[];
   results?: Obj;
+  bugs?: Obj[];
+  adminBugs?: Record<string, Obj[]>;
   /** Return a response to answer a call differently. */
   on?: (method: string, path: string, body: unknown) => { status: number; code?: string } | undefined;
 }
@@ -115,7 +121,18 @@ async function fake(page: Page, w: World = {}) {
       w.unpublished = (w.unpublished ?? []).filter((x) => !path.endsWith(x.id));
       return r.fulfill({ status: 204 });
     }
-    if (at === "GET /admin/feedback/summary") return ok(r, { pending: w.pending ?? 0 });
+    if (at === "GET /admin/feedback/summary") return ok(r, { pending: w.pending ?? 0, newBugs: (w.adminBugs?.new ?? []).length });
+    if (at === "GET /feedback/bugs") return ok(r, w.bugs ?? []);
+    if (path.startsWith("/feedback/images/")) return r.fulfill({ status: 200, contentType: "image/png", body: DOT });
+    if (method === "DELETE" && path.startsWith("/feedback/bugs/")) {
+      w.bugs = (w.bugs ?? []).filter((x) => !path.endsWith(String(x.id)));
+      return r.fulfill({ status: 204 });
+    }
+    if (at === "GET /admin/feedback/bugs") return ok(r, { items: w.adminBugs?.[url.searchParams.get("status") ?? "new"] ?? [], nextOffset: null });
+    if (method === "PATCH" && path.startsWith("/admin/feedback/bugs/")) {
+      for (const k of Object.keys(w.adminBugs ?? {})) w.adminBugs![k] = w.adminBugs![k]!.filter((x) => !path.endsWith(String(x.id)));
+      return r.fulfill({ status: 204 });
+    }
     if (at === "GET /admin/feedback/requests") return ok(r, w.adminRequests?.[url.searchParams.get("status") ?? "pending"] ?? []);
     if (method === "PATCH" && path.startsWith("/admin/feedback/requests/")) {
       for (const k of Object.keys(w.adminRequests ?? {})) w.adminRequests![k] = w.adminRequests![k]!.filter((x) => !path.endsWith(String(x.id)));
@@ -157,6 +174,8 @@ for (const look of [
 
   test.describe(look.name, () => {
     test.beforeEach(async ({ page, context }) => {
+      // Next's developer badge covers buttons on a phone. The real site has none.
+      await context.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none}" }))));
       await page.setViewportSize({ width: look.width, height: 860 });
       await page.goto("/api/auth/dev-login?as=john");
       await context.addCookies([{ name: "NEXT_LOCALE", value: look.locale, url: new URL(page.url()).origin }]);
@@ -317,6 +336,7 @@ for (const look of [
       await expect(page).toHaveURL(/\/app\/feedback$/);
       const back = page.getByRole("link", { name: f.backToFeed });
       for (const target of ["p", "[data-status]", "[data-comments]"]) {
+        await c.locator(target).first().scrollIntoViewIfNeeded(); // "Report a bug" pushed the list down on phones
         const box = (await c.locator(target).first().boundingBox())!;
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // where a finger lands, whatever is on top
         await expect(page, target).toHaveURL(at);
@@ -522,7 +542,7 @@ for (const look of [
       await send.dblclick();
       await expect(dialog).toBeHidden();
       await expect(page.getByText(f.sent)).toBeVisible();
-      expect(sent("POST", "/requests").slice(before).map((c) => c.body)).toEqual([{ title: "Dark mode", body: "At night" }]);
+      expect(sent("POST", "/requests").slice(before).map((c) => c.body)).toEqual([{ title: "Dark mode", body: "At night", images: [] }]);
     });
 
     test("my unpublished requests", async ({ page }) => {
@@ -614,6 +634,47 @@ for (const look of [
       await card(page, "Request 3").getByRole("combobox").selectOption("planned");
       await expect(card(page, "Request 3")).toHaveCount(0);
       expect([1, 2, 3].map((i) => sent("PATCH", uuid(i))[0]?.body)).toEqual([{ status: "open" }, { status: "hidden" }, { status: "planned" }]);
+    });
+
+    test("pictures: small in the list, all on the request's page", async ({ page }) => {
+      await fake(page, { feed: [request(1, { images: [uuid(301), uuid(302), uuid(303)] })] });
+      await open(page);
+      await expect(card(page, "Request 1").locator("img")).toHaveCount(1);
+      await expect(card(page, "Request 1")).toContainText("+2");
+      await shot(page, `pictures-${look.name}`);
+      await healthy(page);
+      await page.goto(`/app/feedback/${uuid(1)}`);
+      await expect(page.locator('main img[src*="/feedback/images/"]')).toHaveCount(3);
+      await shot(page, `pictures-page-${look.name}`);
+      await healthy(page);
+    });
+
+    test("my bug reports", async ({ page }) => {
+      const { sent } = await fake(page, { bugs: [bug(401, { body: "<b>Broken</b> calendar" }), bug(402, { status: "fixed" })] });
+      await open(page);
+      const mine = page.locator("li").filter({ hasText: "<b>Broken</b> calendar" });
+      await expect(mine).toBeVisible();
+      await shot(page, `my-bugs-${look.name}`);
+      await healthy(page);
+      await mine.getByRole("button", { name: f.bug.delete, exact: true }).click();
+      await mine.getByRole("button", { name: f.bug.deleteConfirm }).click();
+      await expect(mine).toHaveCount(0);
+      expect(sent("DELETE", uuid(401))).toHaveLength(1);
+    });
+
+    test("Manage: bugs", async ({ page }) => {
+      const { sent } = await fake(page, { role: "admin", adminBugs: { new: [bug(401, { browser: "Chrome 140, Windows", reporterName: "Dana", images: [uuid(301)] })] } });
+      await open(page, "#manage");
+      await expect(link(page).locator("[data-notify-dot]")).toBeVisible();
+      const one = page.locator("li").filter({ hasText: "Bug 401" });
+      await expect(one).toContainText("Dana");
+      await expect(one).toContainText("Chrome 140");
+      await one.scrollIntoViewIfNeeded();
+      await shot(page, `manage-bugs-${look.name}`);
+      await healthy(page);
+      await one.getByRole("combobox").selectOption("fixed");
+      await expect(one).toHaveCount(0);
+      expect(sent("PATCH", uuid(401))[0]?.body).toEqual({ status: "fixed" });
     });
 
     test("Manage: questions and results", async ({ page }) => {
