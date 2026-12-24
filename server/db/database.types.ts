@@ -1,4 +1,5 @@
 // Generated from the live schema (Supabase MCP generate_typescript_types). Do not edit.
+// Except: columns of functions that can be null are marked by hand (the generator doesn't know them).
 export type Json =
   | string
   | number
@@ -33,6 +34,43 @@ export type Database = {
           value?: NonNullable<Json>
         }
         Relationships: []
+      }
+      assignment_file_choices: {
+        Row: {
+          assignment_id: string
+          module_ids: number[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          module_ids?: number[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          module_ids?: number[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_file_choices_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_file_choices_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       assignment_states: {
         Row: {
@@ -331,6 +369,48 @@ export type Database = {
           target_type?: string | null
         }
         Relationships: []
+      }
+      bug_reports: {
+        Row: {
+          body: string
+          browser: string | null
+          created_at: string
+          id: string
+          page: string | null
+          reporter_id: string
+          status: string
+          status_changed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          browser?: string | null
+          created_at?: string
+          id?: string
+          page?: string | null
+          reporter_id: string
+          status?: string
+          status_changed_at?: string | null
+        }
+        Update: {
+          body?: string
+          browser?: string | null
+          created_at?: string
+          id?: string
+          page?: string | null
+          reporter_id?: string
+          status?: string
+          status_changed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bug_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       calendar_events: {
         Row: {
@@ -759,6 +839,71 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feedback_images: {
+        Row: {
+          bug_id: string | null
+          bytes: number
+          created_at: string
+          height: number
+          id: string
+          mime: string
+          owner_id: string | null
+          path: string
+          position: number
+          request_id: string | null
+          width: number
+        }
+        ComputedFields: never
+        Insert: {
+          bug_id?: string | null
+          bytes: number
+          created_at?: string
+          height: number
+          id?: string
+          mime: string
+          owner_id?: string | null
+          path: string
+          position?: number
+          request_id?: string | null
+          width: number
+        }
+        Update: {
+          bug_id?: string | null
+          bytes?: number
+          created_at?: string
+          height?: number
+          id?: string
+          mime?: string
+          owner_id?: string | null
+          path?: string
+          position?: number
+          request_id?: string | null
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_images_bug_id_fkey"
+            columns: ["bug_id"]
+            isOneToOne: false
+            referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_images_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_images_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "feature_requests"
             referencedColumns: ["id"]
           },
         ]
@@ -1450,6 +1595,7 @@ export type Database = {
           current_semester: string | null
           deleted_at: string | null
           display_name: string
+          faculties: string[]
           faculty: string | null
           grammatical_gender: string | null
           id: string
@@ -1469,6 +1615,7 @@ export type Database = {
           current_semester?: string | null
           deleted_at?: string | null
           display_name: string
+          faculties?: string[]
           faculty?: string | null
           grammatical_gender?: string | null
           id: string
@@ -1487,6 +1634,7 @@ export type Database = {
           current_semester?: string | null
           deleted_at?: string | null
           display_name?: string
+          faculties?: string[]
           faculty?: string | null
           grammatical_gender?: string | null
           id?: string
@@ -1877,6 +2025,25 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      create_bug_report: {
+        Args: {
+          p_body: string
+          p_browser?: string
+          p_images?: string[]
+          p_page?: string
+          p_reporter: string
+        }
+        Returns: string
+      }
+      create_feature_request: {
+        Args: {
+          p_author: string
+          p_body?: string
+          p_images?: string[]
+          p_title: string
+        }
+        Returns: string
+      }
       create_feed: {
         Args: {
           p_display_mask: string
@@ -1896,46 +2063,6 @@ export type Database = {
         }[]
       }
       feedback_question_results: { Args: { p_id: string }; Returns: Json }
-      get_feature_comments: {
-        Args: { p_after?: number; p_limit?: number; p_request_id: string }
-        Returns: {
-          author_name: string
-          body: string
-          created_at: string
-          id: number
-          mine: boolean
-        }[]
-      }
-      get_feature_request: {
-        Args: { p_id: string }
-        Returns: {
-          body: string | null
-          comments: number
-          id: string
-          mine: boolean
-          published_at: string | null
-          status: string
-          title: string
-          voted: boolean
-          votes: number
-        }[]
-      }
-      get_feature_requests: {
-        Args: { p_limit?: number; p_offset?: number; p_sort?: string; p_view?: string }
-        Returns: {
-          body: string | null
-          comments: number
-          id: string
-          mine: boolean
-          published_at: string | null
-          status: string
-          title: string
-          voted: boolean
-          votes: number
-        }[]
-      }
-      open_feedback_question: { Args: { p_id: string }; Returns: boolean }
-      set_feature_request_status: { Args: { p_id: string; p_status: string }; Returns: boolean }
       get_assignment_insights: {
         Args: { p_assignment_id: string; p_before?: string; p_limit?: number }
         Returns: {
@@ -1953,6 +2080,51 @@ export type Database = {
           needs_review: boolean
           tag: Database["public"]["Enums"]["insight_tag"]
           up: number
+        }[]
+      }
+      get_feature_comments: {
+        Args: { p_after?: number; p_limit?: number; p_request_id: string }
+        Returns: {
+          author_name: string
+          body: string
+          created_at: string
+          id: number
+          mine: boolean
+        }[]
+      }
+      get_feature_request: {
+        Args: { p_id: string }
+        Returns: {
+          body: string | null
+          comments: number
+          id: string
+          images: string[]
+          mine: boolean
+          published_at: string | null
+          status: string
+          title: string
+          voted: boolean
+          votes: number
+        }[]
+      }
+      get_feature_requests: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_sort?: string
+          p_view?: string
+        }
+        Returns: {
+          body: string | null
+          comments: number
+          id: string
+          images: string[]
+          mine: boolean
+          published_at: string | null
+          status: string
+          title: string
+          voted: boolean
+          votes: number
         }[]
       }
       ingest_apply_assignments: {
@@ -1980,6 +2152,7 @@ export type Database = {
         Returns: number
       }
       maintenance_cleanup: { Args: Record<PropertyKey, never>; Returns: Json }
+      open_feedback_question: { Args: { p_id: string }; Returns: boolean }
       rate_limit_hit: {
         Args: { p_key: string; p_max: number; p_window_seconds: number }
         Returns: Json
@@ -1993,6 +2166,14 @@ export type Database = {
           p_secret: string
         }
         Returns: undefined
+      }
+      set_bug_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: boolean
+      }
+      set_feature_request_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: boolean
       }
     }
     Enums: {
