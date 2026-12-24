@@ -7,10 +7,10 @@ import { adminDb } from "../db/admin";
 import { isDev } from "../env";
 import { AppError, fromDbError } from "../http/errors";
 import { logger } from "../observability/logger";
-import { getConfig } from "../services/config.service";
 import type { AssignmentItem } from "./moodle";
-import { parseWsSecret, siteInfo, wsCall, type WsContext } from "./moodle-ws";
+import { siteInfo, wsCall } from "./moodle-ws";
 import { enroll } from "./run";
+import { wsContext } from "./ws-context";
 
 /**
  * WebWork through the companion extension (docs/adr/0004, docs/ingestion.md "WebWork").
@@ -22,17 +22,6 @@ import { enroll } from "./run";
 
 const MAX_TOOLS = 12;
 const EXTENSION_FEED_SECRET = "companion-extension"; // not a secret: the feed is never fetched
-
-/** The student's Moodle web-service context for a semester, or null without submitted tracking. */
-async function wsContext(userId: string, semester: string): Promise<WsContext | null> {
-  const db = adminDb();
-  const { data: feed } = await db.from("feeds").select("id, status").eq("user_id", userId).eq("kind", "moodle_ws").eq("semester", semester).maybeSingle();
-  if (!feed || feed.status === "broken" || feed.status === "expired") return null;
-  const { data: secret } = await db.rpc("read_feed_secret", { p_feed_id: feed.id });
-  if (!secret) return null;
-  const { wwwroot, token } = parseWsSecret(secret);
-  return { wwwroot, token, allowList: await getConfig<Record<string, string[]>>("allowed_hosts", {}), allowDevFixtures: isDev() };
-}
 
 export async function listWebworkTools(userId: string, semester: string): Promise<WebworkTools> {
   const ctx = await wsContext(userId, semester);

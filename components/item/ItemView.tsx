@@ -1,19 +1,24 @@
 "use client";
-import { AlignLeft, CalendarClock, ChevronDown, CircleDashed, Clock, ExternalLink, History, Hourglass, ListChecks, Maximize2, Users, X, type LucideIcon } from "lucide-react";
+import { AlignLeft, CalendarClock, ChevronDown, CircleDashed, Clock, ExternalLink, FileText, History, Hourglass, ListChecks, Maximize2, Users, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
 import { courseVars } from "@/components/ui/course-style";
 import { InkTag } from "@/components/ui/InkTag";
+import { useCanSubmit, useMoodleConnected } from "@/lib/api-client/moodle-queries";
 import { useItem, useKeepAsTask, type ItemKind } from "@/lib/api-client/queries";
 import { describeDue, formatDateTime } from "@/lib/format";
 import { announce } from "@/lib/stores/toast";
+import { useUi } from "@/lib/stores/ui";
 import type { ItemDetail } from "@/shared/contracts/planning";
 import { itemIcon } from "@/shared/domain/item-icon";
 import { isNamedSite, primaryLink } from "@/shared/domain/item-link";
 import { isOpen } from "@/shared/domain/status";
+import { AssignmentFiles } from "./AssignmentFiles";
 import { GradescopePartOf, GradescopeParts } from "./GradescopeSection";
 import { EstimateControl, StatusControl } from "./ItemControls";
+import { MoodleSubmit } from "./MoodleSubmit";
 import { SuggestedSlots } from "./SuggestedSlots";
 import { useOpenLink } from "./use-open-link";
 
@@ -23,9 +28,11 @@ const SECTION_TITLE = "text-meta font-bold tracking-wide text-muted uppercase";
  * Assignment / task details: used by the peek popup and the full page. Icon rows between a header
  * and a bottom bar; in the popup only the rows scroll.
  */
-export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: string; mode: "peek" | "page"; onClose?: () => void }) {
+export function ItemView({ kind, id, mode, onClose, submit = false }: { kind: ItemKind; id: string; mode: "peek" | "page"; onClose?: () => void; submit?: boolean }) {
   const t = useTranslations("item");
   const q = useItem(kind, id);
+  const [submitting, setSubmitting] = useState(submit);
+  const connected = useMoodleConnected();
 
   if (q.isPending) return <div className="m-4 h-64 animate-pulse rounded-tile bg-paper" />;
   if (q.isError)
@@ -43,8 +50,17 @@ export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: stri
   const fullHref = `/app/${kind === "assignment" ? "a" : "t"}/${id}`;
   const planning = (isOpen(item.status) && !item.removed) || item.blocks.length > 0;
 
+  const frame = "flex min-h-0 flex-1 flex-col";
+  if (submitting)
+    return (
+      <div className={frame} style={courseVars(item.course?.colorIndex)}>
+        <TopBar item={item} mode={mode} onClose={onClose} fullHref={fullHref} />
+        <MoodleSubmit item={item} header={<TitleBlock item={item} mode={mode} />} page={mode === "page"} onBack={() => setSubmitting(false)} onClose={onClose} />
+      </div>
+    );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col" style={courseVars(item.course?.colorIndex)}>
+    <div className={frame} style={courseVars(item.course?.colorIndex)}>
       <TopBar item={item} mode={mode} onClose={onClose} fullHref={fullHref} />
       <div className={`grid min-h-0 gap-5 px-5 pb-6 ${mode === "page" ? "sm:px-8" : "flex-1 content-start overflow-y-auto overscroll-contain"}`}>
         <TitleBlock item={item} mode={mode} />
@@ -64,6 +80,11 @@ export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: stri
         {item.descriptionHtml && (
           <Row icon={AlignLeft} label={t("description")}>
             <Description html={item.descriptionHtml} />
+          </Row>
+        )}
+        {item.source === "moodle" && connected && !item.removed && (
+          <Row icon={FileText} label={t("files")}>
+            <AssignmentFiles id={item.id} />
           </Row>
         )}
         {item.parts.length > 0 && (
@@ -91,7 +112,7 @@ export function ItemView({ kind, id, mode, onClose }: { kind: ItemKind; id: stri
           </Row>
         )}
       </div>
-      <BottomBar item={item} mode={mode} />
+      <BottomBar item={item} mode={mode} onSubmit={() => setSubmitting(true)} />
     </div>
   );
 }
@@ -112,22 +133,29 @@ function Row({ icon: Icon, label, title = false, children }: { icon: LucideIcon;
 }
 
 /** The main action, always in reach at the bottom. Personal tasks have none. */
-function BottomBar({ item, mode }: { item: ItemDetail; mode: "peek" | "page" }) {
+function BottomBar({ item, mode, onSubmit }: { item: ItemDetail; mode: "peek" | "page"; onSubmit: () => void }) {
   const t = useTranslations("item");
+  const canSubmit = useCanSubmit(item);
   const link = primaryLink(item);
   const openLink = useOpenLink();
-  if (!link) return null;
+  if (!link && !canSubmit) return null;
   return (
     <div className={`flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-5 py-3 ${mode === "page" ? "sticky bottom-0 rounded-b-card sm:px-8" : ""}`}>
-      <a
-        href={link.url}
-        onClick={(e) => openLink(e, link, item.title)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-10 items-center gap-2 rounded-pill bg-ink px-5 font-semibold text-bg hover:opacity-90 focus-visible:shadow-(--focus-ring) focus-visible:outline-none"
-      >
-        {openLabel(t, item)} <ExternalLink aria-hidden className="size-4" />
-      </a>
+      {canSubmit ? (
+        <Button onClick={onSubmit}>{t("submitToMoodle")}</Button>
+      ) : (
+        link && (
+          <a
+            href={link.url}
+            onClick={(e) => openLink(e, link, item.title)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-10 items-center gap-2 rounded-pill bg-ink px-5 font-semibold text-bg hover:opacity-90 focus-visible:shadow-(--focus-ring) focus-visible:outline-none"
+          >
+            {openLabel(t, item)} <ExternalLink aria-hidden className="size-4" />
+          </a>
+        )
+      )}
     </div>
   );
 }
@@ -140,6 +168,8 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
   const courseName = item.course ? (locale === "en" && item.course.nameEn ? item.course.nameEn : item.course.nameHe) : tc("personal");
   const link = primaryLink(item);
   const openLink = useOpenLink();
+  // While files are on their way to Moodle, nothing here may take the student away.
+  const locked = useUi((s) => s.peekLocked);
   const iconBtn = "grid size-8 shrink-0 place-items-center rounded-pill text-muted hover:bg-paper hover:text-ink focus-visible:shadow-(--focus-ring) focus-visible:outline-none";
   return (
     <div className={`flex items-center gap-2 px-5 pt-4 pb-2 ${mode === "peek" ? "shrink-0" : "sm:px-8"}`}>
@@ -153,7 +183,7 @@ function TopBar({ item, mode, onClose, fullHref }: { item: ItemDetail; mode: "pe
         <span className="truncate">{courseName}</span>
       </span>
       <span className="shrink-0 rounded-pill bg-paper px-2.5 py-1 text-meta text-muted">{t(`source.${item.source}`)}</span>
-      <span className="ms-auto flex gap-0.5">
+      <span inert={locked} className={`ms-auto flex gap-0.5 ${locked ? "opacity-40" : ""}`}>
         {link && (
           <a href={link.url} onClick={(e) => openLink(e, link, item.title)} target="_blank" rel="noopener noreferrer" className={iconBtn} aria-label={openLabel(t, item)} title={openLabel(t, item)}>
             <ExternalLink className="size-4" />

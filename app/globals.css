@@ -188,7 +188,7 @@ body {
 }
 
 /* A dialog takes focus as a whole when it opens: the ring belongs on what's inside it. */
-:where(:not([role="dialog"])):focus-visible {
+:where(:not([role="dialog"], [data-step])):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
   border-radius: 6px;

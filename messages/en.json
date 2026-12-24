@@ -539,7 +539,8 @@
     "close": "Close",
     "saveFailed": "Couldn't save.",
     "partsSubmitted": "{done} of {total} submitted",
-    "deleteFailed": "Couldn't delete the block."
+    "deleteFailed": "Couldn't delete the block.",
+    "submit": "Submit"
   },
   "item": {
     "source": {
@@ -604,7 +605,9 @@
       "failed": "Couldn't save. Try again.",
       "separated": "You separated this one, so it isn't joined automatically.",
       "rejoin": "Join again"
-    }
+    },
+    "files": "Assignment files",
+    "submitToMoodle": "Submit to Moodle"
   },
   "notes": {
     "label": "My notes",
@@ -1191,5 +1194,77 @@
     "none": "Nothing found.",
     "start": "Start typing to search.",
     "count": "{count, plural, =0 {Nothing found} one {1 result} other {# results}}"
+  },
+  "files": {
+    "title": "Assignment files",
+    "loading": "Looking for files in Moodle…",
+    "failed": "Couldn't load files.",
+    "none": "No file found.",
+    "choose": "Choose one",
+    "coursePage": "Course page in Moodle",
+    "found": "Found in the course page.",
+    "notThis": "Not this file?",
+    "chosen": "Your choice.",
+    "change": "Change",
+    "more": "{count, plural, one {Show 1 more file} other {Show # more files}}",
+    "chooseTitle": "Choose this homework's file",
+    "search": "Search files",
+    "folder": "Folder",
+    "noneOfThese": "None of these",
+    "noMatch": "Nothing found.",
+    "courseEmpty": "There are no files on the course page.",
+    "save": "Save",
+    "saveFailed": "Couldn't save. Try again."
+  },
+  "submit": {
+    "checking": "Checking with Moodle…",
+    "back": "Back",
+    "continue": "Continue",
+    "yes": "Yes, submit",
+    "files": "Your files",
+    "drop": "Drop files here, or browse",
+    "limits": "{count, plural, one {1 file, up to {size}} other {up to # files, {size} each}}",
+    "already": "Already submitted:",
+    "remove": "Remove {name}",
+    "uploaded": "Uploaded",
+    "bigInMoodle": "Submit it in Moodle",
+    "reviewTitle": "Submit to {course}, {title}?",
+    "replaces": "Replaces what you submitted before:",
+    "late": "The due date has passed. This will count as late.",
+    "team": "This submits for your whole group.",
+    "sendingFile": "Uploading file {n} of {total}…",
+    "submitting": "Submitting, and checking that Moodle has it…",
+    "done": "Moodle has your files, {time}",
+    "result": {
+      "draft": "Moodle saved your files as a draft. They are not submitted yet. Finish submitting in Moodle.",
+      "unconfirmed": "We couldn't confirm that Moodle has your files. Check in Moodle before trying again.",
+      "refused": "Moodle didn't accept the submission. Nothing changed there. You can submit in Moodle."
+    },
+    "error": {
+      "check": "We couldn't reach Moodle. Try again in a minute.",
+      "upload": "The upload failed. Nothing was submitted. Try again.",
+      "notSent": "Nothing was submitted. Try again.",
+      "tooMany": "Too many tries in a short time. Nothing was submitted. Try later, or submit in Moodle."
+    },
+    "problem": {
+      "badName": "{name}: rename the file and choose it again.",
+      "empty": "{name} is empty.",
+      "type": "{name}: Moodle doesn't take this file type here.",
+      "moodleLimit": "{name} is too large. This assignment takes files up to {size}.",
+      "tooBig": "{name} is too large to send from here (up to {size}).",
+      "twice": "{name} is already in the list.",
+      "tooMany": "{name} wasn't added: this assignment takes up to {max} files."
+    },
+    "reason": {
+      "off": "Submitting from here is off right now. Submit in Moodle.",
+      "not_connected": "Moodle isn't connected, or the connection expired. Reconnect it in Settings, or submit in Moodle.",
+      "not_assignment": "This isn't a file submission in Moodle. Open it there.",
+      "unsupported": "Moodle doesn't allow submitting this from here. Submit in Moodle.",
+      "other_type": "This assignment needs something we can't send from here. Submit in Moodle.",
+      "not_open": "Submitting hasn't opened yet.",
+      "closed": "Submitting is closed.",
+      "locked": "Moodle doesn't let you change this submission now.",
+      "statement_unavailable": "You need to accept a statement that Moodle shows only on its own page. Submit in Moodle."
+    }
   }
 }

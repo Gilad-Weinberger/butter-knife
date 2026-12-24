@@ -9,7 +9,7 @@ import { FeedFetchError, postMoodleWs } from "./fetcher";
  * Vault; the pasted text, the private token and every Moodle answer stay in memory.
  */
 
-/** The only functions this code may call. All read-only. */
+/** The only functions `wsCall` may call. All read-only. The two that submit homework are in moodle-submit.ts. */
 export const READ_ONLY_FUNCTIONS = new Set([
   "core_webservice_get_site_info",
   "core_calendar_get_calendar_export_token",
@@ -19,6 +19,10 @@ export const READ_ONLY_FUNCTIONS = new Set([
   "mod_quiz_get_user_attempts",
   // WebWork (server/ingest/webwork.ts): which LTI activities the student's courses have.
   "mod_lti_get_ltis_by_courses",
+  // Homework (moodle-homework.ts): an assignment's rules, what was handed in, and the course's files.
+  "mod_assign_get_assignments",
+  "mod_assign_get_submission_status",
+  "core_course_get_contents",
 ]);
 
 const TOKEN_RE = /^[0-9a-f]{32}$/;
@@ -104,12 +108,17 @@ export interface WsContext {
 /** Calls one allow-listed function. Token errors become `auth`; everything else `upstream`. */
 export async function wsCall<T>(ctx: WsContext, fn: string, params: Record<string, unknown> = {}): Promise<T> {
   if (!READ_ONLY_FUNCTIONS.has(fn)) throw new Error(`refusing to call ${fn}: not on the read-only allow-list`);
+  return callMoodle<T>(ctx, fn, params);
+}
+
+/** Without the allow-list check: only for wsCall above and moodle-submit.ts, which has its own (a unit test checks). */
+export async function callMoodle<T>(ctx: WsContext, fn: string, params: Record<string, unknown>, timeoutMs?: number): Promise<T> {
   const fields: Array<[string, string]> = [["wstoken", ctx.token], ["wsfunction", fn], ["moodlewsrestformat", "json"], ...flattenParams(params)];
-  const res = await postMoodleWs(ctx.wwwroot, fields, { allowList: ctx.allowList, allowDevFixtures: ctx.allowDevFixtures });
+  const res = await postMoodleWs(ctx.wwwroot, fields, { allowList: ctx.allowList, allowDevFixtures: ctx.allowDevFixtures, timeoutMs });
   if (res && typeof res === "object" && "exception" in res) {
     const code = String((res as { errorcode?: unknown }).errorcode ?? "");
-    if (["invalidtoken", "invalidlogin", "usernotfullysetup", "accessexception"].includes(code)) throw new FeedFetchError("auth", `moodle: ${code}`);
-    throw new FeedFetchError("upstream", `moodle: ${fn}: ${code}`);
+    if (["invalidtoken", "invalidlogin", "usernotfullysetup", "accessexception"].includes(code)) throw new FeedFetchError("auth", `moodle: ${code}`, undefined, code);
+    throw new FeedFetchError("upstream", `moodle: ${fn}: ${code}`, undefined, code);
   }
   return res as T;
 }

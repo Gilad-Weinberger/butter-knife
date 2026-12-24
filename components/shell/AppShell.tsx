@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useMe } from "@/lib/api-client/queries";
 import { GradescopeAutoSync } from "@/components/extension/GradescopeAutoSync";
 import { WebworkAutoSync } from "@/components/extension/WebworkAutoSync";
@@ -44,7 +44,9 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
             <>
               <UserMenu me={me.data ?? null} />
               <FeedbackLink />
-              <SearchButton />
+              <Suspense fallback={null}>
+                <SearchButton />
+              </Suspense>
             </>
           )}
         </div>
@@ -62,8 +64,13 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
         {children}
       </main>
       {!guest && me.data && me.data.prefs.analytics !== false && <PageCount />}
-      {!guest && <LastPage />}
-      {!guest && <SiteSearch />}
+      {/* These read the address, which isn't known while the page's frame is built ahead of time. */}
+      {!guest && (
+        <Suspense fallback={null}>
+          <LastPage />
+          <SiteSearch />
+        </Suspense>
+      )}
       {!guest && <WebworkAutoSync />}
       {!guest && <GradescopeAutoSync />}
     </div>

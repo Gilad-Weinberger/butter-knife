@@ -7,6 +7,7 @@ import { useOpenLink } from "@/components/item/use-open-link";
 import { Button } from "@/components/ui/Button";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { courseVars } from "@/components/ui/course-style";
+import { useCanSubmit } from "@/lib/api-client/moodle-queries";
 import { patchBlock, useItems } from "@/lib/api-client/queries";
 import { describeDue, formatDate, formatTime } from "@/lib/format";
 import { toastError } from "@/lib/stores/toast";
@@ -38,6 +39,7 @@ export function EventCard({ state, onClose }: { state: EventCardState; onClose: 
   const block = item.layer === "block";
   // Course, status and link are already loaded for the sidebar. An item missing there just has fewer rows.
   const info = useItems().data?.items.find((i) => i.id === item.refId) ?? null;
+  const canSubmit = useCanSubmit(info);
   const link = info ? primaryLink(info) : null;
   const due = describeDue(item.start, locale);
   const course = info?.course ? (locale === "en" && info.course.nameEn ? info.course.nameEn : info.course.nameHe) : null;
@@ -230,6 +232,18 @@ export function EventCard({ state, onClose }: { state: EventCardState; onClose: 
             }}
           >
             {t("open")}
+          </Button>
+        )}
+        {canSubmit && item.refKind && item.refId && (
+          <Button
+            variant="secondary"
+            className="h-9 px-4 text-meta"
+            onClick={() => {
+              onClose();
+              openPeek({ kind: item.refKind!, id: item.refId!, focus: "submit" });
+            }}
+          >
+            {t("submit")}
           </Button>
         )}
       </div>

@@ -80,7 +80,7 @@ export function PeekPanel() {
         tabIndex={-1}
         className="peek-in flex h-dvh w-full flex-col overflow-hidden bg-surface shadow-lg outline-none sm:h-auto sm:max-h-[85dvh] sm:max-w-xl sm:rounded-card"
       >
-        <ItemView key={`${peek.kind}-${peek.id}`} kind={peek.kind} id={peek.id} mode="peek" onClose={() => openPeek(null)} />
+        <ItemView key={`${peek.kind}-${peek.id}-${peek.focus ?? ""}`} kind={peek.kind} id={peek.id} mode="peek" submit={peek.focus === "submit"} onClose={() => openPeek(null)} />
       </div>
     </div>
   );
