@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import {
+  FILE_ORIGINS,
   UPLOAD_MAX_BYTES,
   type AssignmentFiles,
   type ChooseFiles,
@@ -11,14 +12,15 @@ import {
   type UploadReceipt,
 } from "@/shared/contracts/moodle-homework";
 import { allowedExtensions, typeAllowed, validFileName } from "@/shared/domain/file-types";
-import { FILE_MODULES, matchFiles, type CourseItem } from "@/shared/domain/moodle-files";
+import { FILE_MODULES } from "@/shared/domain/moodle-files";
 import { moodleActivityUrl } from "@/shared/domain/moodle-status";
 import { MOODLE_SUBMIT_ENABLED } from "@/shared/moodle-submit-switch";
 import type { Session } from "../auth/session";
 import { AppError, fromDbError, notFound } from "../http/errors";
 import { seal, signFor, unseal } from "../http/seal";
+import { findFiles, type FoundFile, type FoundFiles } from "../ingest/assignment-files";
 import { FeedFetchError, downloadFromMoodle } from "../ingest/fetcher";
-import { courseItems, findActivity, itemFiles, readAssign, readSubmission, type Activity, type Assign, type MoodleFile, type Submission } from "../ingest/moodle-homework";
+import { courseItems, findActivity, readAssign, readSubmission, type Assign, type Submission } from "../ingest/moodle-homework";
 import { finalizeSubmission, saveSubmission, uploadFile } from "../ingest/moodle-submit";
 import { siteInfo } from "../ingest/moodle-ws";
 import { markSubmitted, wsContext, type StudentMoodle } from "../ingest/ws-context";
@@ -28,7 +30,8 @@ import { getItem, patchState } from "./planning.service";
 
 /**
  * An assignment's files, and handing it in, with the student's own Moodle key (docs/adr/0007).
- * Files only pass through: never stored, and their names never logged. The key never leaves the server.
+ * Files only pass through: never stored, and their names never logged. A sync saves the list of an
+ * assignment's files (server/ingest/assignment-files.ts), so it shows at once. The key never leaves the server.
  */
 
 interface Homework {
@@ -246,11 +249,23 @@ async function recordSubmitted(session: Session, id: string, eventId: string, mo
 
 // --- the assignment's files ---------------------------------------------------------------------------
 
-type Origin = AssignmentFiles["files"][number]["origin"];
-type Located = MoodleFile & { key: string; origin: Origin; item: number };
-
 /** Names a file without its address: the browser never sends one. Bound to the student. */
-const fileKey = (userId: string, item: number, f: MoodleFile) => signFor("moodle-file", `${userId}|${item}|${new URL(f.url).pathname}`).slice(0, 32);
+const fileKey = (userId: string, f: FoundFile) => signFor("moodle-file", `${userId}|${f.item}|${new URL(f.url).pathname}`).slice(0, 32);
+
+const StoredFiles = z.array(z.object({ item: z.number(), name: z.string(), size: z.number(), url: z.url(), origin: z.enum(FILE_ORIGINS) }));
+
+/** The list the last sync saved, if any. */
+async function savedFiles(session: Session, id: string): Promise<FoundFiles | null> {
+  const { data, error } = await session.db.from("assignment_files").select("course_url, files").eq("user_id", session.userId).eq("assignment_id", id).maybeSingle();
+  if (error) throw fromDbError(error, "Files");
+  const files = StoredFiles.safeParse(data?.files);
+  return data && files.success ? { courseUrl: data.course_url, files: files.data } : null;
+}
+
+/** Looks on Moodle now, and saves what it finds. */
+async function lookUp(session: Session, id: string, h: Homework): Promise<FoundFiles | null> {
+  return h.moodle ? ((await findFiles(h.moodle, h.moodle.feedId, session.userId, [{ id, eventId: h.eventId }])).get(id) ?? null) : null;
+}
 
 async function readChoice(session: Session, id: string): Promise<number[] | null> {
   const { data, error } = await session.db.from("assignment_file_choices").select("module_ids").eq("user_id", session.userId).eq("assignment_id", id).maybeSingle();
@@ -258,43 +273,28 @@ async function readChoice(session: Session, id: string): Promise<number[] | null
   return data?.module_ids ?? null;
 }
 
-async function locate(session: Session, id: string, moodle: StudentMoodle, activity: Activity, wantItems: boolean) {
-  const [choice, assign] = await Promise.all([readChoice(session, id), activity.module === "assign" ? readAssign(moodle, activity) : null]);
-  const attached = assign?.attached ?? [];
-  const needItems = wantItems || (choice === null ? attached.length === 0 : choice.length > 0);
-  const items = needItems ? await courseItems(moodle, activity.courseId) : [];
-
-  let origin: Origin = "found";
-  let picked: CourseItem[] = [];
-  const kept = choice === null ? null : items.filter((i) => choice.includes(i.id) && i.visible);
-  if (kept && (kept.length > 0 || choice!.length === 0)) {
-    origin = "chosen";
-    picked = kept;
-  } else if (attached.length === 0) {
-    // No choice, or everything chosen is gone from the course.
-    const self = items.find((i) => i.module === activity.module && i.instance === activity.instance);
-    if (self) picked = matchFiles(self, items);
-  }
-  const inside = await Promise.all(picked.map(async (i) => (await itemFiles(moodle, activity.courseId, i.id)).map((f): Located => ({ ...f, item: i.id, origin, key: fileKey(session.userId, i.id, f) }))));
-  const self = assign?.cmid ?? 0;
-  const files: Located[] = [...attached.map((f): Located => ({ ...f, item: self, origin: "attached", key: fileKey(session.userId, self, f) })), ...inside.flat()];
-  return { files, items, choice };
+/** Everything on the course page a student can choose from. */
+async function choices(h: Homework): Promise<AssignmentFiles["items"]> {
+  const activity = h.moodle && (await findActivity(h.moodle, h.eventId));
+  if (!activity) return [];
+  return (await courseItems(h.moodle!, activity.courseId))
+    .filter((i) => i.visible && FILE_MODULES.has(i.module))
+    .map((i) => ({ id: i.id, name: i.name, section: i.section, folder: i.module === "folder" }));
 }
 
+/** From the last sync. Moodle is asked only when there is nothing saved yet, or for the list to choose from. */
 export async function getFiles(session: Session, id: string, all: boolean): Promise<AssignmentFiles> {
-  const h = await load(session, id);
   const none: AssignmentFiles = { available: false, files: [], courseUrl: null, chosen: null, items: [] };
-  if (!h.moodle) return none;
+  const [h, saved, chosen] = await Promise.all([load(session, id), savedFiles(session, id), readChoice(session, id)]);
   try {
-    const activity = await findActivity(h.moodle, h.eventId);
-    if (!activity) return none;
-    const { files, items, choice } = await locate(session, id, h.moodle, activity, all);
+    const found = saved ?? (await lookUp(session, id, h));
+    if (!found) return none;
     return {
       available: true,
-      files: files.map(({ key, name, size, origin }) => ({ key, name, size, origin })),
-      courseUrl: new URL(`/course/view.php?id=${activity.courseId}`, h.moodle.wwwroot).toString(),
-      chosen: choice,
-      items: all ? items.filter((i) => i.visible && FILE_MODULES.has(i.module)).map((i) => ({ id: i.id, name: i.name, section: i.section, folder: i.module === "folder" })) : [],
+      files: found.files.map((f) => ({ key: fileKey(session.userId, f), name: f.name, size: f.size, origin: f.origin })),
+      courseUrl: found.courseUrl,
+      chosen,
+      items: all ? await choices(h) : [],
     };
   } catch (e) {
     if (isSignedOut(e)) return none;
@@ -302,29 +302,25 @@ export async function getFiles(session: Session, id: string, all: boolean): Prom
   }
 }
 
-/** Remembers which files belong to an assignment, for this student only. We keep Moodle's item numbers, nothing else. */
+/** Remembers which files belong to an assignment, for this student only. We keep Moodle's item numbers. */
 export async function chooseFiles(session: Session, id: string, { moduleIds }: ChooseFiles): Promise<void> {
   const h = await load(session, id);
-  if (moduleIds === null) {
-    const { error } = await session.db.from("assignment_file_choices").delete().eq("user_id", session.userId).eq("assignment_id", id);
-    if (error) throw fromDbError(error, "Choice");
-    return;
-  }
-  if (moduleIds.length > 0) {
-    if (!h.moodle) throw new AppError("conflict", "Moodle isn't connected");
-    try {
-      const activity = await findActivity(h.moodle, h.eventId);
-      if (!activity) throw notFound("Assignment");
-      const real = new Set((await courseItems(h.moodle, activity.courseId)).filter((i) => i.visible && FILE_MODULES.has(i.module)).map((i) => i.id));
+  if (!h.moodle) throw new AppError("conflict", "Moodle isn't connected");
+  try {
+    if (moduleIds?.length) {
+      const real = new Set((await choices(h)).map((i) => i.id));
       if (!moduleIds.every((m) => real.has(m))) throw new AppError("validation_failed", "Not in this course");
-    } catch (e) {
-      return unreachable(e);
     }
+    const table = session.db.from("assignment_file_choices");
+    const { error } =
+      moduleIds === null
+        ? await table.delete().eq("user_id", session.userId).eq("assignment_id", id)
+        : await table.upsert({ user_id: session.userId, assignment_id: id, module_ids: moduleIds, updated_at: new Date().toISOString() }, { onConflict: "user_id,assignment_id" });
+    if (error) throw fromDbError(error, "Choice");
+    await lookUp(session, id, h);
+  } catch (e) {
+    return unreachable(e);
   }
-  const { error } = await session.db
-    .from("assignment_file_choices")
-    .upsert({ user_id: session.userId, assignment_id: id, module_ids: moduleIds, updated_at: new Date().toISOString() }, { onConflict: "user_id,assignment_id" });
-  if (error) throw fromDbError(error, "Choice");
 }
 
 export interface OpenedFile {
@@ -335,22 +331,28 @@ export interface OpenedFile {
 
 /** The file, or the Moodle page to open instead when it can't be read. */
 export async function openFile(session: Session, id: string, key: string): Promise<OpenedFile | { fallback: string | null }> {
-  const h = await load(session, id);
-  let page = moodleActivityUrl(h.url, h.moodle?.wwwroot ?? "https://moodle.technion.ac.il");
+  const [h, saved] = await Promise.all([load(session, id), savedFiles(session, id)]);
+  const page = moodleActivityUrl(h.url, h.moodle?.wwwroot ?? "https://moodle.technion.ac.il") ?? saved?.courseUrl ?? null;
   if (!h.moodle) return { fallback: page };
-  try {
-    const activity = await findActivity(h.moodle, h.eventId);
-    if (!activity) return { fallback: page };
-    page ??= new URL(`/course/view.php?id=${activity.courseId}`, h.moodle.wwwroot).toString();
-    const file = (await locate(session, id, h.moodle, activity, false)).files.find((f) => f.key === key);
-    if (!file) return { fallback: page };
-    const { type, body } = await downloadFromMoodle(h.moodle.wwwroot, h.moodle.token, new URL(file.url), h.moodle);
+  const moodle = h.moodle;
+  const read = async (list: FoundFiles | null): Promise<OpenedFile | null> => {
+    const file = list?.files.find((f) => fileKey(session.userId, f) === key);
+    if (!file) return null;
+    const { type, body } = await downloadFromMoodle(moodle.wwwroot, moodle.token, new URL(file.url), moodle);
     // Moodle reports a problem as JSON with status 200.
     if (type.includes("json") && !/\.json$/i.test(file.name)) {
       await body.cancel();
-      return { fallback: page };
+      return null;
     }
     return { name: file.name, ...(await sniffPdf(body)) };
+  };
+  try {
+    const opened = await read(saved).catch((e: unknown) => {
+      if (e instanceof FeedFetchError && e.errorClass === "upstream") return null;
+      throw e;
+    });
+    // Not there any more: the course may have replaced it since the last sync.
+    return opened ?? (await read(await lookUp(session, id, h))) ?? { fallback: page };
   } catch (e) {
     if (!(e instanceof FeedFetchError)) throw e;
     logger.warn("moodle_homework.file_failed", { class: e.errorClass, message: e.message });

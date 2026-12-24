@@ -351,6 +351,7 @@ reset role;
 set local role anon;
 select pg_temp.t('anon cannot read bug_reports', $q$select * from public.bug_reports$q$, 'err:42501');
 select pg_temp.t('anon cannot read feedback_images', $q$select * from public.feedback_images$q$, 'err:42501');
+select pg_temp.t('anon cannot read assignment files', $q$select * from public.assignment_files$q$, 'err:42501');
 select pg_temp.t('anon cannot read file choices', $q$select * from public.assignment_file_choices$q$, 'err:42501');
 reset role;
 set local role authenticated;
@@ -375,6 +376,8 @@ select pg_temp.t('A cannot store a file directly', $q$insert into storage.object
 select pg_temp.t('A chooses files', $q$insert into public.assignment_file_choices (user_id, assignment_id, module_ids) values ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', '{1,2}')$q$, 'ok:1');
 select pg_temp.t('A changes the choice (upsert)', $q$insert into public.assignment_file_choices (user_id, assignment_id, module_ids) values ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', '{}') on conflict (user_id, assignment_id) do update set user_id = excluded.user_id, assignment_id = excluded.assignment_id, module_ids = excluded.module_ids$q$, 'ok:1');
 select pg_temp.t('A cannot choose for B', $q$insert into public.assignment_file_choices (user_id, assignment_id) values ('bbbbbbbb-0000-4000-8000-000000000002', 'cccccccc-0000-4000-8000-000000000003')$q$, 'err:42501');
+select pg_temp.t('A cannot write assignment files', $q$insert into public.assignment_files (user_id, assignment_id, feed_id, course_url) values ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', gen_random_uuid(), 'x')$q$, 'err:42501');
+select pg_temp.t('A cannot change assignment files', $q$update public.assignment_files set course_url = 'x'$q$, 'err:42501');
 select pg_temp.t('A cannot choose six files', $q$update public.assignment_file_choices set module_ids = '{1,2,3,4,5,6}'$q$, 'err:23514');
 reset role;
 set local role authenticated;

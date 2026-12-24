@@ -28,7 +28,7 @@ function toIcs(entries: Array<{ uid: string; title: string; start: string; end: 
 export async function exportAccount(session: Session): Promise<Uint8Array> {
   const db = session.db;
   const uid = session.userId;
-  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications, bugs, fileChoices, pictures] = await Promise.all([
+  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications, bugs, fileChoices, files, pictures] = await Promise.all([
     db.from("profiles").select("*").eq("id", uid).maybeSingle(),
     db.from("enrollments").select("source, hidden, color_override, created_at, courses(semester, number, name_he, name_en)").eq("user_id", uid),
     db.from("feeds").select("kind, semester, display_mask, host, status, created_at, last_ok_at").eq("user_id", uid),
@@ -46,9 +46,10 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     db.from("notifications").select("kind, payload, created_at, read_at").eq("user_id", uid),
     db.from("bug_reports").select("body, page, browser, status, created_at, status_changed_at, feedback_images(path)").eq("reporter_id", uid),
     db.from("assignment_file_choices").select("assignment_id, module_ids, updated_at").eq("user_id", uid),
+    db.from("assignment_files").select("assignment_id, course_url, files, fetched_at").eq("user_id", uid),
     exportImages(uid),
   ]);
-  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications, bugs, fileChoices]) {
+  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications, bugs, fileChoices, files]) {
     if (r.error) throw fromDbError(r.error);
   }
 
@@ -88,6 +89,7 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     "feedback-answers.json": json(answers.data),
     "bug-reports.json": json(bugs.data),
     "assignment-file-choices.json": json(fileChoices.data),
+    "assignment-files.json": json(files.data),
     // Already compressed: stored as they are.
     ...Object.fromEntries(pictures.map((p) => [`pictures/${p.name}`, [p.bytes, { level: 0 }] as [Uint8Array, { level: 0 }]])),
     "notifications.json": json(notifications.data),

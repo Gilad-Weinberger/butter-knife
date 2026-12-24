@@ -54,6 +54,7 @@ export function invalidatePlanning(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: qk.items });
   void qc.invalidateQueries({ queryKey: qk.calendar });
   void qc.invalidateQueries({ queryKey: ["item"] });
+  void qc.invalidateQueries({ queryKey: ["moodle-files"] });
 }
 
 export function useMe() {

@@ -66,7 +66,7 @@ const text: LegalText = {
             head: ["Service", "What we keep to connect", "What we read"],
             rows: [
               ["Moodle, calendar only", "Your private calendar link", "Assignments and dates"],
-              ["Moodle, with submissions", "A Moodle access key", "Your courses and assignments, whether and what you submitted, and the list of files on a course page"],
+              ["Moodle, with submissions", "A Moodle access key", "Your courses and assignments, whether and what you submitted, and the names of the files on a course page"],
               ["CheeseFork", "Your private calendar link", "Lessons and exams"],
               ["grades.cs (GR++)", "Your private calendar link", "Computer Science homework and dates"],
               ["WeBWorK", "Nothing. The Chrome extension reads it in your browser", "Homework sets, dates and your progress"],
@@ -78,7 +78,7 @@ const text: LegalText = {
         },
         { p: "Links and keys are stored in an encrypted vault and shown only partly hidden. Disconnecting deletes our copy right away." },
         { note: "**The Moodle access key** acts as you on Moodle. We use it to read, and to submit homework only when you choose files and press “Yes, submit”. Moodle doesn't let students cancel the key themselves, and changing your Technion password doesn't cancel it. More in the [terms](/terms#moodle).", tone: "warn" },
-        { p: "**Files on Moodle.** Homework you submit from here, and course files you open here, only pass through our server on their way. We don't keep the files or their names, and we don't look at them. For an assignment, we remember only which item of the course page you picked, as a number." },
+        { p: "**Files on Moodle.** Homework you submit from here, and course files you open here, only pass through our server on their way. We don't keep the files, and we don't look at them. So that an assignment shows its course files at once, each sync saves a list of them for you: name, size and address on Moodle. If you pick a different file, we remember which one, as a number." },
       ],
     },
     {
@@ -204,6 +204,7 @@ const text: LegalText = {
               ["Bug reports with their pictures", "Until you delete the report or your account"],
               ["Pictures you added but didn't send", "About 2 days"],
               ["Files you submit or open through Moodle", "Not kept"],
+              ["The list of course files of each assignment", "Until you disconnect Moodle"],
               ["Notifications", "90 days"],
               ["Links and access keys", "Until you disconnect the service"],
               ["Abuse counters (including IP address)", "About 1 day"],

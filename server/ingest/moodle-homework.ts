@@ -10,22 +10,29 @@ export interface Activity {
   courseId: number;
 }
 
-/** The activity behind a calendar event, or null when the event is gone. */
-export async function findActivity(ctx: WsContext, eventId: string): Promise<Activity | null> {
-  if (!/^\d{1,15}$/.test(eventId)) return null;
+/** The activities behind calendar events, by event id. Events that are gone are missing. */
+export async function findActivities(ctx: WsContext, eventIds: readonly string[]): Promise<Map<string, Activity>> {
+  const ids = eventIds.filter((id) => /^\d{1,15}$/.test(id));
+  if (ids.length === 0) return new Map();
   const { events } = await wsCall<{ events?: Array<{ id?: number; modulename?: string | null; instance?: number | null; courseid?: number | null }> }>(ctx, "core_calendar_get_calendar_events", {
-    events: { eventids: [Number(eventId)] },
+    events: { eventids: ids.map(Number) },
     options: { userevents: false, siteevents: false, ignorehidden: true },
   });
-  const e = events?.find((x) => String(x.id) === eventId);
-  return e?.modulename && e.instance && e.courseid ? { module: e.modulename, instance: e.instance, courseId: e.courseid } : null;
+  // Moodle may add other events to the answer: only the ones asked for count.
+  const wanted = new Set(ids);
+  return new Map(
+    (events ?? []).flatMap((e): Array<[string, Activity]> =>
+      wanted.has(String(e.id)) && e.modulename && e.instance && e.courseid ? [[String(e.id), { module: e.modulename, instance: e.instance, courseId: e.courseid }]] : [],
+    ),
+  );
 }
+export const findActivity = async (ctx: WsContext, eventId: string): Promise<Activity | null> => (await findActivities(ctx, [eventId])).get(eventId) ?? null;
 
 export interface MoodleFile {
   name: string;
   size: number;
+  /** Without its query: nothing in it is needed, and it could carry a key. */
   url: string;
-  modified: number;
 }
 interface RawFile {
   type?: string;
@@ -33,11 +40,10 @@ interface RawFile {
   filepath?: string | null;
   filesize?: number | null;
   fileurl?: string | null;
-  timemodified?: number | null;
 }
 const toFiles = (raw: RawFile[] | undefined): MoodleFile[] =>
   (raw ?? []).flatMap((f) =>
-    f.filename && f.fileurl && (f.type === undefined || f.type === "file") ? [{ name: f.filename, size: f.filesize ?? 0, url: f.fileurl, modified: f.timemodified ?? 0 }] : [],
+    f.filename && f.fileurl && (f.type === undefined || f.type === "file") ? [{ name: f.filename, size: f.filesize ?? 0, url: f.fileurl.split(/[?#]/)[0]! }] : [],
   );
 
 export interface Assign {
@@ -75,10 +81,14 @@ interface RawAssign {
   introfiles?: RawFile[];
 }
 
-export async function readAssign(ctx: WsContext, activity: Activity): Promise<Assign | null> {
-  const res = await wsCall<{ courses?: Array<{ assignments?: RawAssign[] }> }>(ctx, "mod_assign_get_assignments", { courseids: [activity.courseId] });
-  const a = res.courses?.flatMap((c) => c.assignments ?? []).find((x) => x.id === activity.instance);
-  if (!a) return null;
+/** The assignments of these courses, by id. */
+export async function readAssigns(ctx: WsContext, courseIds: readonly number[]): Promise<Map<number, Assign>> {
+  const res = await wsCall<{ courses?: Array<{ assignments?: RawAssign[] }> }>(ctx, "mod_assign_get_assignments", { courseids: courseIds });
+  return new Map((res.courses ?? []).flatMap((c) => c.assignments ?? []).map((a) => [a.id, toAssign(a)]));
+}
+export const readAssign = async (ctx: WsContext, activity: Activity): Promise<Assign | null> => (await readAssigns(ctx, [activity.courseId])).get(activity.instance) ?? null;
+
+function toAssign(a: RawAssign): Assign {
   const configs = (a.configs ?? []).filter((c) => c.subtype === "assignsubmission");
   const value = (name: string) => configs.find((c) => c.plugin === "file" && c.name === name)?.value ?? "";
   const enabled = configs.filter((c) => c.name === "enabled" && c.value === "1").map((c) => c.plugin);

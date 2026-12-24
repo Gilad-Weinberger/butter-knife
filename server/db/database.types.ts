@@ -72,6 +72,56 @@ export type Database = {
           },
         ]
       }
+      assignment_files: {
+        Row: {
+          assignment_id: string
+          course_url: string
+          feed_id: string
+          fetched_at: string
+          files: Json
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignment_id: string
+          course_url: string
+          feed_id: string
+          fetched_at?: string
+          files?: Json
+          user_id: string
+        }
+        Update: {
+          assignment_id?: string
+          course_url?: string
+          feed_id?: string
+          fetched_at?: string
+          files?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assignment_files_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_files_feed_id_fkey"
+            columns: ["feed_id"]
+            isOneToOne: false
+            referencedRelation: "feeds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_files_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignment_states: {
         Row: {
           archived_at: string | null
