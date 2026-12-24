@@ -269,13 +269,12 @@
       }
     },
     "extension": {
-      "title": "Add the extension",
-      "sub": "It connects the tools you picked. Add it, then start when you're ready.",
+      "title": "Connect your tools",
+      "sub": "The extension connects them for you, one after another.",
       "installTitle": "Add the Cheesefork++ Chrome extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
       "waitingInstall": "Waiting for the extension…",
-      "installed": "Extension added (version {version}).",
       "moodleTitle": "Connect Moodle",
       "alreadyConnected": "Moodle is already connected.",
       "without": "Continue without the extension",
@@ -304,10 +303,7 @@
         "gradescope": "Read in the background. If you're signed out, it opens in a new tab: sign in, and it closes by itself.",
         "cheesefork": "Opens CheeseFork in a new tab and takes your calendar link from its Export window. If you're signed out, sign in there. It closes by itself."
       },
-      "handsOff": "Don't touch the computer while it connects.",
-      "handsOffGrpp": "Don't touch the computer while it connects, except on the grades.cs site.",
-      "startNote": "Tabs open and close by themselves. Only if a site asks you to sign in, sign in there.",
-      "start": "Start connecting",
+      "start": "Connect",
       "state": {
         "pending": "Waiting",
         "active": "In progress",
@@ -331,6 +327,24 @@
       },
       "cheesefork": {
         "connected": "CheeseFork is connected."
+      },
+      "explain": {
+        "title": "What happens when you press Connect",
+        "tabs": "Tabs open and close by themselves. Let them work, and don't close them.",
+        "signIn": "If a site asks you to sign in, sign in there as usual.",
+        "back": "You come back here at the end, and this page always says what to do next.",
+        "tools": "We'll connect: {tools}"
+      },
+      "now": {
+        "title": "What to do now",
+        "cheesefork": "CheeseFork is open in another tab. If it asks you to sign in, sign in there. Otherwise, just wait: the tab closes by itself.",
+        "moodle": "Sign in to Moodle in the tab that opened. After that, wait: it closes by itself and brings you back here.",
+        "webwork": "Nothing to do. We're reading WeBWorK in the background, and it can take a minute.",
+        "grpp": "In the grades.cs tab, sign in and open the Auto-update page. The exact path is in the list below.",
+        "gradescope": "Usually nothing. If Gradescope opened in a new tab, sign in there and it closes by itself.",
+        "between": "Wait a moment, we're moving to the next site.",
+        "failed": "{items}: didn't connect this time. That's fine, the rest continues. You can try again in the list below, or later.",
+        "noExtension": "The extension stopped answering. Check that it's still installed and turned on."
       }
     },
     "grpp": {
