@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useMe } from "@/lib/api-client/queries";
 import { GradescopeAutoSync } from "@/components/extension/GradescopeAutoSync";
 import { WebworkAutoSync } from "@/components/extension/WebworkAutoSync";
+import { SearchButton, SiteSearch } from "@/components/search/SiteSearch";
 import { GuestProvider } from "@/lib/guest";
 import { AnalyticsNotice } from "./AnalyticsNotice";
 import { FeedbackLink } from "./FeedbackLink";
@@ -42,6 +43,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
             <>
               <UserMenu me={me.data ?? null} />
               <FeedbackLink />
+              <SearchButton />
             </>
           )}
         </div>
@@ -59,6 +61,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
         {children}
       </main>
       {!guest && me.data && me.data.prefs.analytics !== false && <PageCount />}
+      {!guest && <SiteSearch />}
       {!guest && <WebworkAutoSync />}
       {!guest && <GradescopeAutoSync />}
     </div>

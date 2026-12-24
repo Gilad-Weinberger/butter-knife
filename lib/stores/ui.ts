@@ -25,6 +25,7 @@ interface UiState {
   peek: Peek;
   /** Files are on their way to Moodle: the popup must not close. */
   peekLocked: boolean;
+  searchOpen: boolean;
   scheduleFor: Peek; // the "schedule" popover (Shift+Enter)
   setView: (v: CalendarViewId) => void;
   toggleWeekend: () => void;
@@ -35,6 +36,7 @@ interface UiState {
   setSidebarCollapsed: (value: boolean) => void;
   setSidebarWidth: (px: number) => void;
   openPeek: (p: Peek) => void;
+  setSearchOpen: (open: boolean) => void;
   setPeekLocked: (locked: boolean) => void;
   openSchedule: (p: Peek) => void;
 }
@@ -60,6 +62,7 @@ export const useUi = create<UiState>()(
       sidebarWidth: SIDEBAR_DEFAULT,
       peek: null,
       peekLocked: false,
+      searchOpen: false,
       scheduleFor: null,
       setView: (view) => set({ view }),
       toggleWeekend: () => set((s) => ({ showWeekend: !s.showWeekend })),
@@ -70,6 +73,7 @@ export const useUi = create<UiState>()(
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       setSidebarWidth: (px) => set({ sidebarWidth: clampSidebarWidth(px) }),
       openPeek: (peek) => set((s) => (s.peekLocked ? s : { peek, scheduleFor: null })),
+      setSearchOpen: (searchOpen) => set({ searchOpen }),
       setPeekLocked: (peekLocked) => set({ peekLocked }),
       openSchedule: (scheduleFor) => set({ scheduleFor }),
     }),

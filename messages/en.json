@@ -661,7 +661,8 @@
     "undo": "Undo",
     "fullPage": "Open the full page",
     "close": "Close",
-    "help": "This list"
+    "help": "This list",
+    "searchAll": "Search from any page"
   },
   "settings": {
     "sections": "Settings sections",
@@ -1139,5 +1140,15 @@
     "full": "That's the most you can pick. Remove one to choose another.",
     "keepOne": "Keep at least one faculty.",
     "noResults": "No faculty matches the search."
+  },
+  "search": {
+    "title": "Search assignments and tasks",
+    "button": "Search",
+    "placeholder": "Name, course or number",
+    "dueSoon": "Due next",
+    "results": "Results",
+    "none": "Nothing found.",
+    "start": "Start typing to search.",
+    "count": "{count, plural, =0 {Nothing found} one {1 result} other {# results}}"
   }
 }

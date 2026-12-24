@@ -11,6 +11,7 @@ const KEYS: Array<[string, string]> = [
   ["← →", "move"],
   ["[", "sidebar"],
   ["/", "search"],
+  ["⌘K / Ctrl+K", "searchAll"],
   ["⌘Z / Ctrl+Z", "undo"],
   ["⌘↵ / Ctrl+Enter", "fullPage"],
   ["Esc", "close"],
