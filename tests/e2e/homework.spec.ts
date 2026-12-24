@@ -21,6 +21,14 @@ async function fakeMoodle(page: Page, over: { homework?: object; files?: object;
     json.data = [...json.data.filter((f: { kind: string }) => f.kind !== "moodle_ws"), { ...json.data[0], id: "00000000-0000-4000-8000-000000000001", kind: "moodle_ws", status: "ok" }];
     await r.fulfill({ json });
   });
+  // Another test may ignore this assignment for a moment: they share one student.
+  await page.route(/\/api\/v1\/assignments\/[^/]+$/, async (r) => {
+    const real = await r.fetch().catch(() => null);
+    if (!real) return;
+    const json = await real.json();
+    json.data.status = "not_started";
+    await r.fulfill({ json });
+  });
   await page.route(/\/api\/v1\/assignments\/[^/]+\/moodle/, async (r) => {
     const q = r.request();
     const path = new URL(q.url()).pathname.replace(/.*\/moodle/, "");
