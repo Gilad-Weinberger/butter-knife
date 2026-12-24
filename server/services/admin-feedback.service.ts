@@ -12,20 +12,25 @@ import {
 } from "@/shared/contracts/feedback";
 import { adminDb } from "../db/admin";
 import { AppError, fromDbError, notFound } from "../http/errors";
-import { QUESTION_COLUMNS, toQuestion } from "./feedback.service";
+import { QUESTION_COLUMNS, inOrder, toQuestion } from "./feedback.service";
 
 /** Approving requests, removing comments and asking questions. Service role: every caller is a route with `role: "admin"`. */
 
 export async function pendingSummary(): Promise<AdminSummary> {
-  const { count, error } = await adminDb().from("feature_requests").select("id", { count: "exact", head: true }).eq("status", "pending");
-  if (error) throw fromDbError(error, "Request");
-  return { pending: count ?? 0 };
+  const db = adminDb();
+  const [requests, bugs] = await Promise.all([
+    db.from("feature_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    db.from("bug_reports").select("id", { count: "exact", head: true }).eq("status", "new"),
+  ]);
+  if (requests.error) throw fromDbError(requests.error, "Request");
+  if (bugs.error) throw fromDbError(bugs.error, "Report");
+  return { pending: requests.count ?? 0, newBugs: bugs.count ?? 0 };
 }
 
 export async function listAdminRequests(status: FeatureStatus): Promise<AdminRequest[]> {
   const { data, error } = await adminDb()
     .from("feature_requests")
-    .select("id, title, body, status, votes, created_at, profiles!feature_requests_author_id_fkey(display_name)")
+    .select("id, title, body, status, votes, created_at, profiles!feature_requests_author_id_fkey(display_name), feedback_images(id, position)")
     .eq("status", status)
     .order("created_at", { ascending: status === "pending" })
     .limit(200);
@@ -38,6 +43,7 @@ export async function listAdminRequests(status: FeatureStatus): Promise<AdminReq
     votes: r.votes,
     authorName: r.profiles.display_name,
     createdAt: r.created_at,
+    images: inOrder(r.feedback_images),
   }));
 }
 

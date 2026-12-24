@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SETTABLE_STATUSES } from "./feedback";
+import { BUG_STATUSES, SETTABLE_STATUSES } from "./feedback";
 
 const base = { id: z.number().int(), createdAt: z.string(), read: z.boolean() };
 
@@ -15,6 +15,8 @@ export const NotificationSchema = z.discriminatedUnion("kind", [
     to: z.string(),
   }),
   z.object({ ...base, kind: z.literal("request_status"), requestId: z.uuid(), title: z.string(), status: z.enum(SETTABLE_STATUSES) }),
+  /** `title`: the beginning of the report. */
+  z.object({ ...base, kind: z.literal("bug_status"), bugId: z.uuid(), title: z.string(), status: z.enum(BUG_STATUSES) }),
   z.object({ ...base, kind: z.literal("question"), questionId: z.uuid(), promptHe: z.string(), promptEn: z.string().nullable() }),
 ]);
 export type Notification = z.infer<typeof NotificationSchema>;

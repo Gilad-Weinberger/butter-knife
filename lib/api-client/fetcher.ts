@@ -21,6 +21,8 @@ export class ApiError extends Error {
 interface Options {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
+  /** Sent as it is, instead of `body`: a picture or a file. */
+  raw?: Blob;
   idempotencyKey?: string;
   ifMatch?: string;
   signal?: AbortSignal;
@@ -29,13 +31,14 @@ interface Options {
 export async function api<T>(path: string, schema: z.ZodType<T> | null, opts: Options = {}): Promise<T> {
   const headers: Record<string, string> = { accept: "application/json", [CSRF_HEADER]: CSRF_VALUE };
   if (opts.body !== undefined) headers["content-type"] = "application/json";
+  if (opts.raw) headers["content-type"] = opts.raw.type || "application/octet-stream";
   if (opts.idempotencyKey) headers[IDEMPOTENCY_HEADER] = opts.idempotencyKey;
   if (opts.ifMatch) headers["if-match"] = opts.ifMatch;
 
   const res = await fetch(path, {
     method: opts.method ?? "GET",
     headers,
-    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    body: opts.raw ? opts.raw : opts.body === undefined ? undefined : JSON.stringify(opts.body),
     credentials: "same-origin",
     cache: "no-store",
     signal: opts.signal,

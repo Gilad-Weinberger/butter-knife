@@ -994,7 +994,7 @@
     "title": "Feedback",
     "back": "Back to the calendar",
     "dotQuestion": "A new question",
-    "dotPending": "Requests are waiting for approval",
+    "dotPending": "Something is waiting for you in Manage",
     "switch": "View",
     "feed": "Requests",
     "requests": "Feature requests",
@@ -1036,7 +1036,7 @@
     "vote": "Vote for “{title}”, {count, plural, one {# vote} other {# votes}}",
     "delete": "Delete",
     "deleteConfirm": "Yes, delete",
-    "deleteNote": "The request, its votes and its comments will be deleted.",
+    "deleteNote": "The request, its pictures, votes and comments will be deleted.",
     "deleted": "Request deleted",
     "cancel": "Cancel",
     "suggest": "Suggest a feature",
@@ -1106,6 +1106,41 @@
       "answered": "{count, plural, one {# answer} other {# answers}}",
       "skipped": "{count} skipped",
       "over100": "People could pick several, so the total can pass 100%."
+    },
+    "write": "Write to us",
+    "pictures": {
+      "label": "Pictures (optional, up to {max})",
+      "add": "Add, paste or drop pictures",
+      "one": "Picture {n}",
+      "count": "{count, plural, one {1 picture} other {# pictures}}",
+      "uploading": "Uploading…",
+      "remove": "Remove picture {n}",
+      "retry": "Try picture {n} again",
+      "enlarge": "Enlarge",
+      "full": "Up to {max} pictures. The rest weren't added.",
+      "problem": {
+        "failed": "A picture didn't upload. Try it again or remove it.",
+        "tooMany": "Too many pictures in a short time. Try again later, or send without it.",
+        "unreadable": "This browser can't open that picture. Try a JPG or PNG, or a screenshot of it."
+      }
+    },
+    "bug": {
+      "report": "Report a bug",
+      "label": "What went wrong?",
+      "privacy": "Only admins will see it, with your name.\nWe attach the page you were on and your browser's name and version.",
+      "sent": "Thanks! Your report was sent",
+      "mine": "Your bug reports (only you see these)",
+      "delete": "Delete report",
+      "deleteConfirm": "Yes, delete",
+      "deleted": "Report deleted",
+      "title": "Bugs",
+      "none": "No bugs with this status.",
+      "status": {
+        "new": "New",
+        "in_progress": "In progress",
+        "fixed": "Fixed",
+        "closed": "Closed"
+      }
     }
   },
   "notifications": {
@@ -1123,6 +1158,12 @@
       "done": "Your request <title></title> is done",
       "declined": "Your request <title></title> was declined",
       "hidden": "Your request <title></title> wasn't published"
+    },
+    "bug": {
+      "new": "Your bug report <title></title> was reopened",
+      "in_progress": "We're working on your bug report <title></title>",
+      "fixed": "The bug you reported is fixed: <title></title>",
+      "closed": "Your bug report <title></title> was closed"
     }
   },
   "analyticsNotice": {

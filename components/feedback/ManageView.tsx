@@ -2,11 +2,12 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { useAdminQuestions, useAdminRequests, useQuestionAction, useSetRequestStatus } from "@/lib/api-client/feedback-queries";
+import { useAdminBugs, useAdminQuestions, useAdminRequests, useQuestionAction, useSetBugStatus, useSetRequestStatus } from "@/lib/api-client/feedback-queries";
 import { formatAgo } from "@/lib/format";
 import { announce, toastError } from "@/lib/stores/toast";
-import { SETTABLE_STATUSES, type AdminQuestion, type AdminRequest, type SettableStatus } from "@/shared/contracts/feedback";
+import { BUG_STATUSES, SETTABLE_STATUSES, type AdminBug, type AdminQuestion, type AdminRequest, type BugStatus, type SettableStatus } from "@/shared/contracts/feedback";
 import { localized } from "@/shared/domain/feedback";
+import { Gallery } from "./Gallery";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionResultsPanel } from "./ResultBars";
 import { Chips, ConfirmButton, DeleteButton, ListState, useErrorText } from "./parts";
@@ -25,6 +26,7 @@ export function ManageView() {
           <ul className="grid grid-cols-1 gap-3">{waiting.data?.map((r) => <AdminCard key={r.id} r={r} />)}</ul>
         </ListState>
       </Section>
+      <Bugs />
       <Section id="all-requests" title={t("requests")}>
         <Chips label={t("requests")} value={status} onSelect={setStatus} options={SETTABLE_STATUSES.map((id) => ({ id, label: ts(id) }))} />
         <ListState loading={others.isPending} failed={others.isError && !others.data} onRetry={() => void others.refetch()} empty={others.data?.length ? null : t("none")}>
@@ -67,6 +69,7 @@ function AdminCard({ r }: { r: AdminRequest }) {
           {r.body}
         </p>
       )}
+      <Gallery images={r.images} />
       <p className="mt-2 text-meta text-muted">
         <bdi>{r.authorName}</bdi> · {formatAgo(r.createdAt, locale)}
         {r.status !== "pending" && ` · ${t("votes", { count: r.votes })}`}
@@ -94,6 +97,77 @@ function AdminCard({ r }: { r: AdminRequest }) {
           </label>
         )}
       </div>
+    </li>
+  );
+}
+
+function Bugs() {
+  const t = useTranslations("feedback.bug");
+  const tf = useTranslations("feedback");
+  const [status, setStatus] = useState<BugStatus>("new");
+  const list = useAdminBugs(status);
+  // A new report or a changed status shifts the pages: the same one can arrive on two of them.
+  const items = [...new Map((list.data?.pages ?? []).flatMap((p) => p.items).map((b) => [b.id, b])).values()];
+  return (
+    <Section id="bugs" title={t("title")}>
+      <Chips label={t("title")} value={status} onSelect={setStatus} options={BUG_STATUSES.map((id) => ({ id, label: t(`status.${id}`) }))} />
+      <ListState loading={list.isPending} failed={list.isError && !list.data} onRetry={() => void list.refetch()} empty={items.length ? null : t("none")}>
+        <ul data-admin-bugs className="grid grid-cols-1 gap-3">
+          {items.map((b) => (
+            <BugCard key={b.id} b={b} />
+          ))}
+        </ul>
+        {list.hasNextPage && (
+          <Button variant="secondary" className="justify-self-center" disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
+            {tf("more")}
+          </Button>
+        )}
+      </ListState>
+    </Section>
+  );
+}
+
+function BugCard({ b }: { b: AdminBug }) {
+  const t = useTranslations("feedback.bug");
+  const tm = useTranslations("feedback.manage");
+  const locale = useLocale();
+  const errorText = useErrorText();
+  const set = useSetBugStatus();
+  return (
+    <li className="rounded-card bg-surface p-5 shadow-sm">
+      <p dir="auto" className="text-start break-words whitespace-pre-line">
+        {b.body}
+      </p>
+      <Gallery images={b.images} />
+      <p className="mt-2 text-meta text-muted">
+        <bdi>{b.reporterName}</bdi> · {formatAgo(b.createdAt, locale)}
+        {b.page && (
+          <>
+            {" "}
+            · <bdi className="font-mono">{b.page}</bdi>
+          </>
+        )}
+      </p>
+      {b.browser && (
+        <p dir="ltr" className="mt-1 text-end font-mono text-meta break-words text-subtle ltr:text-start">
+          {b.browser}
+        </p>
+      )}
+      <label className="mt-3 flex w-fit items-center gap-2 text-meta font-semibold text-muted">
+        {tm("status")}
+        <select
+          value={b.status}
+          disabled={set.isPending}
+          onChange={(e) => set.mutate({ id: b.id, status: e.target.value as BugStatus }, { onSuccess: () => announce(tm("saved")), onError: (x) => toastError(errorText(x)) })}
+          className="h-9 rounded-input bg-paper px-3 text-ink outline-none focus-visible:shadow-(--focus-ring)"
+        >
+          {BUG_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`status.${s}`)}
+            </option>
+          ))}
+        </select>
+      </label>
     </li>
   );
 }

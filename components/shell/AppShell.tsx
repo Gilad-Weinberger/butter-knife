@@ -10,6 +10,7 @@ import { SearchButton, SiteSearch } from "@/components/search/SiteSearch";
 import { GuestProvider } from "@/lib/guest";
 import { AnalyticsNotice } from "./AnalyticsNotice";
 import { FeedbackLink } from "./FeedbackLink";
+import { LastPage } from "./LastPage";
 import { NotificationsBell } from "./NotificationsBell";
 import { PageCount } from "./PageCount";
 import { UserMenu } from "./UserMenu";
@@ -61,6 +62,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
         {children}
       </main>
       {!guest && me.data && me.data.prefs.analytics !== false && <PageCount />}
+      {!guest && <LastPage />}
       {!guest && <SiteSearch />}
       {!guest && <WebworkAutoSync />}
       {!guest && <GradescopeAutoSync />}

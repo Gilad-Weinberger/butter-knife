@@ -51,7 +51,8 @@ export function FeedbackView() {
 
 function ViewSwitch({ manage }: { manage: boolean }) {
   const t = useTranslations("feedback");
-  const pending = useAdminSummary().data?.pending ?? 0;
+  const summary = useAdminSummary().data;
+  const pending = (summary?.pending ?? 0) + (summary?.newBugs ?? 0);
   const cls = "rounded-pill px-4 py-1.5 text-meta font-semibold text-muted aria-[current=page]:bg-ink aria-[current=page]:text-bg";
   return (
     <nav aria-label={t("switch")} className="flex gap-1 rounded-pill bg-surface p-1 shadow-sm">

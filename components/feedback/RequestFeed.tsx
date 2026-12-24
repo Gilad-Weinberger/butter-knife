@@ -9,6 +9,8 @@ import { formatDate } from "@/lib/format";
 import { toast, toastError } from "@/lib/stores/toast";
 import { FEED_SORTS, FEED_VIEWS, type FeatureRequest, type FeedSort, type FeedView } from "@/shared/contracts/feedback";
 import { isVotable } from "@/shared/domain/feedback";
+import { Gallery, PicturePreview } from "./Gallery";
+import { MyBugs } from "./MyBugs";
 import { Chips, DeleteButton, ListState, StatusDot, StatusTag, isUnpublished, useErrorText } from "./parts";
 
 export function RequestFeed() {
@@ -23,6 +25,7 @@ export function RequestFeed() {
 
   return (
     <section aria-label={t("requests")} className="grid min-w-0 grid-cols-1 content-start gap-4">
+      <MyBugs />
       {unpublished.length > 0 && (
         <div className="grid grid-cols-1 gap-3">
           <h2 className="text-meta font-semibold text-muted">{t("mine")}</h2>
@@ -90,6 +93,7 @@ function RequestCard({ r }: { r: FeatureRequest }) {
             {r.body}
           </p>
         )}
+        <PicturePreview images={r.images} />
         <p data-meta className="mt-auto flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 pt-6 text-meta text-muted">
           <span className="sr-only">{t(`status.${r.status}`)}</span>
           {r.publishedAt && <PublishedDate iso={r.publishedAt} />}
@@ -123,6 +127,7 @@ function UnpublishedCard({ r, status }: { r: FeatureRequest; status: "pending" |
             {r.body}
           </p>
         )}
+        <Gallery images={r.images} />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <StatusTag status={status} />
           <DeleteRequest r={r} />

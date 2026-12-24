@@ -7,7 +7,6 @@ import {
   type Answer,
   type CommentsData,
   type CreatedComment,
-  type CreateRequestBody,
   type FeatureRequest,
   type FeatureStatus,
   type FeedData,
@@ -21,7 +20,10 @@ import { AppError, fromDbError, notFound } from "../http/errors";
 import { track } from "../observability/analytics";
 import { logger } from "../observability/logger";
 
-/** Feature requests, votes, comments and answers, as the student (RLS applies). Admin side: admin-feedback.service.ts. */
+/** Feature requests, votes, comments and answers, as the student (RLS applies). Sending and deleting requests: admin-reports.service.ts. Admin side: admin-feedback.service.ts. */
+
+/** Pictures in the order the student gave them. */
+export const inOrder = (images: ReadonlyArray<{ id: string; position: number }>): string[] => [...images].sort((a, b) => a.position - b.position).map((i) => i.id);
 
 interface RequestRow {
   id: string;
@@ -31,6 +33,7 @@ interface RequestRow {
   votes: number;
   comments: number;
   published_at: string | null;
+  images: string[];
 }
 const toRequest = (r: RequestRow, mine: boolean, voted: boolean): FeatureRequest => ({
   id: r.id,
@@ -42,6 +45,7 @@ const toRequest = (r: RequestRow, mine: boolean, voted: boolean): FeatureRequest
   publishedAt: r.published_at,
   mine,
   voted,
+  images: r.images,
 });
 
 export async function listRequests(session: Session, q: z.output<typeof FeedQuery>): Promise<FeedData> {
@@ -51,7 +55,7 @@ export async function listRequests(session: Session, q: z.output<typeof FeedQuer
     q.offset === 0
       ? session.db
           .from("feature_requests")
-          .select("id, title, body, status, votes, comments, published_at")
+          .select("id, title, body, status, votes, comments, published_at, feedback_images(id, position)")
           .eq("author_id", session.userId)
           .in("status", ["pending", "hidden"])
           .order("created_at", { ascending: false })
@@ -63,7 +67,7 @@ export async function listRequests(session: Session, q: z.output<typeof FeedQuer
   return {
     items: feed.data.slice(0, FEED_PAGE).map((r) => toRequest(r, r.mine, r.voted)),
     nextOffset: feed.data.length > FEED_PAGE ? q.offset + FEED_PAGE : null,
-    unpublished: own.data.map((r) => toRequest(r, true, false)),
+    unpublished: own.data.map((r) => toRequest({ ...r, images: inOrder(r.feedback_images) }, true, false)),
   };
 }
 
@@ -74,23 +78,6 @@ export async function getRequest(session: Session, id: string): Promise<FeatureR
   const row = data[0];
   if (!row) throw notFound("Request");
   return toRequest(row, row.mine, row.voted);
-}
-
-export async function createRequest(session: Session, body: z.output<typeof CreateRequestBody>): Promise<{ id: string }> {
-  const { data, error } = await session.db
-    .from("feature_requests")
-    .insert({ author_id: session.userId, title: body.title, body: body.body ?? null })
-    .select("id")
-    .single();
-  if (error) throw fromDbError(error, "Request");
-  track(session, "feature_requested", {});
-  return data;
-}
-
-export async function deleteRequest(session: Session, id: string): Promise<void> {
-  const { data, error } = await session.db.from("feature_requests").delete().eq("id", id).eq("author_id", session.userId).select("id");
-  if (error) throw fromDbError(error, "Request");
-  if (!data.length) throw notFound("Request");
 }
 
 /** Repeat-safe: a second vote changes nothing. */
