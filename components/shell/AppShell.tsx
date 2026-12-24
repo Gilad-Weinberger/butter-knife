@@ -14,6 +14,7 @@ import { FilesReady } from "./FilesReady";
 import { LastPage } from "./LastPage";
 import { NotificationsBell } from "./NotificationsBell";
 import { PageCount } from "./PageCount";
+import { ThemeSync } from "./ThemeSync";
 import { UserMenu } from "./UserMenu";
 
 /** The app frame. `guest` is the public home page: same layout, a sign-in button instead of the account controls. */
@@ -73,6 +74,7 @@ function Frame({ children, guest }: { children: ReactNode; guest: boolean }) {
           <SiteSearch />
         </Suspense>
       )}
+      {!guest && <ThemeSync />}
       {!guest && <WebworkAutoSync />}
       {!guest && <GradescopeAutoSync />}
     </div>
