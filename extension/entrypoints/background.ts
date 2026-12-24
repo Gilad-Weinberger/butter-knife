@@ -408,6 +408,9 @@ export default defineBackground(() => {
   // Versions before 0.10.0 kept their sync settings on the computer.
   browser.runtime.onInstalled.addListener(() => void browser.storage.local.clear());
 
+  // The toolbar button opens the app. The site itself picks the calendar or the guest home.
+  browser.action.onClicked.addListener(() => void browser.tabs.create({ url: __CFPP_ORIGINS__[0] }));
+
   browser.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
     const origin = senderOrigin(sender);
     if (!allowed.has(origin)) {

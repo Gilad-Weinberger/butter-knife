@@ -44,6 +44,8 @@ export default defineConfig({
       name: "Cheesefork++",
       description: `Connects CheeseFork, Moodle, WeBWorK${GRADESCOPE_ENABLED ? ", grades.cs and Gradescope" : " and grades.cs"} to Cheesefork++ for you, so you never copy a link by hand.`,
       ...(store ? {} : { key: MANIFEST_KEY }),
+      // Without an action, Chrome treats the toolbar button as disabled and draws the icon in gray.
+      action: { default_title: "Cheesefork++" },
       permissions: ["webRequest", "storage"],
       // Moodle/WebWork for the walk and the student's own Gradescope pages (only while it is switched on). The app itself only needs externally_connectable.
       host_permissions: [...new Set([...moodleHosts, ...(GRADESCOPE_ENABLED ? [toMatchPattern(GRADESCOPE_ORIGIN)] : [])])],

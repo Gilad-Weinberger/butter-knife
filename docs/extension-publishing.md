@@ -28,7 +28,7 @@ To try the store build before uploading:
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose `extension/.output/chrome-mv3-store`.
-3. Check the name and the cheese icon.
+3. Check the name and the cheese icon. The icon is in color, and clicking it opens Cheesefork++.
 
 The live site won't detect this copy: without the store, Chrome gives it a random ID. To test connecting, run `npm.cmd run ext:build:dev`, load `extension/.output/chrome-mv3-dev` instead, and use the local site on http://localhost:3000.
 
@@ -143,7 +143,7 @@ Leave the others empty, unless the wording on the form clearly covers something 
 Reviewers can't sign in to the Technion's sites, so explain that. The box takes up to 500 characters. Put the email and password from `private/reviewer-account.txt` (not in git) in their own fields, and add the video link:
 
 ```text
-Works with our web app; it has no popup.
+Works with our web app; it has no popup, the toolbar icon opens the app.
 1. Sign in at https://cheesefork-plus-plus.vercel.app/en/login with the email and password provided.
 2. Name (top left) > Settings > Plugins: the extension shows as installed.
 3. CheeseFork > Connect > "Get it for me": cheesefork.cf opens in a new tab. Close it; a "tab was closed" message is expected.
