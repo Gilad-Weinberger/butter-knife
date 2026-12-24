@@ -4,6 +4,7 @@
  *   GET  /admin/tool/mobile/launch.php?passport=…   303 to the moodlemobile:// link, as real Moodle
  *        answers a signed-in desktop browser (the link is also in the body, as text)
  *   POST /webservice/rest/server.php                answers the read-only functions the app calls
+ *   homework (rules, files, uploads, handing in): moodle-homework.ts
  *   GET  /calendar/export_execute.php               the student's calendar (moodle-noa)
  *   GET  /mod/lti/launch.php?id=4101                 the LTI launch form for course 990031's WebWork
  *   POST /webwork2/math990031/                       a fake WebWork set list (dates relative to today)
@@ -16,9 +17,20 @@
  */
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { HOMEWORK_FUNCTIONS, handleHomework, homeworkFunction } from "./moodle-homework";
 
 export const FIXTURE_WS_TOKEN = "c0ffee00".repeat(4);
 const USER_ID = 4242;
+const FUNCTIONS = [
+  "core_webservice_get_site_info",
+  "core_calendar_get_calendar_export_token",
+  "core_enrol_get_users_courses",
+  "mod_lti_get_ltis_by_courses",
+  "core_calendar_get_calendar_events",
+  "core_calendar_get_action_events_by_timesort",
+  "mod_quiz_get_user_attempts",
+  ...HOMEWORK_FUNCTIONS,
+];
 /** תרגיל 2's score on the fake Grades page; GET /webwork2/__grade?pct=N changes it. */
 let hw2Pct = 60;
 
@@ -46,11 +58,11 @@ function day(offset: number, h: number, m: number): number {
 
 function events() {
   return [
-    { id: 900101, modulename: "assign", eventtype: "due", instance: 11, timestart: day(3, 23, 59), timesort: day(3, 23, 59) },
-    { id: 900103, modulename: "quiz", eventtype: "close", instance: 31, timestart: day(2, 20, 0), timesort: day(2, 20, 0) },
-    { id: 900104, modulename: "lti", eventtype: "due", instance: 41, timestart: day(6, 23, 0), timesort: day(6, 23, 0) },
-    { id: 900105, modulename: "assign", eventtype: "due", instance: 51, timestart: day(10, 23, 59), timesort: day(10, 23, 59) },
-    { id: 900106, modulename: "assign", eventtype: "due", instance: 61, timestart: day(-2, 23, 59), timesort: day(-2, 23, 59) },
+    { id: 900101, modulename: "assign", eventtype: "due", instance: 11, courseid: 114, timestart: day(3, 23, 59), timesort: day(3, 23, 59) },
+    { id: 900103, modulename: "quiz", eventtype: "close", instance: 31, courseid: 31, timestart: day(2, 20, 0), timesort: day(2, 20, 0) },
+    { id: 900104, modulename: "lti", eventtype: "due", instance: 41, courseid: 31, timestart: day(6, 23, 0), timesort: day(6, 23, 0) },
+    { id: 900105, modulename: "assign", eventtype: "due", instance: 51, courseid: 124, timestart: day(10, 23, 59), timesort: day(10, 23, 59) },
+    { id: 900106, modulename: "assign", eventtype: "due", instance: 61, courseid: 141, timestart: day(-2, 23, 59), timesort: day(-2, 23, 59) },
   ];
 }
 
@@ -115,15 +127,23 @@ export async function handleMoodle(req: IncomingMessage, res: ServerResponse, ur
     json(res, { hw2Pct });
     return 200;
   }
+  const homework = await handleHomework(req, res, url, FIXTURE_WS_TOKEN);
+  if (homework !== false) return homework;
   if (url.pathname === "/webservice/rest/server.php" && req.method === "POST") {
     const form = new URLSearchParams(await readBody(req));
     if (form.get("wstoken") !== FIXTURE_WS_TOKEN) {
       json(res, { exception: "moodle_exception", errorcode: "invalidtoken", message: "Invalid token - token not found" });
       return 200;
     }
+    const answer = homeworkFunction(form.get("wsfunction") ?? "", form, origin);
+    if (answer === null) return 200; // left hanging, for the "no answer" case
+    if (answer !== undefined) {
+      json(res, answer);
+      return 200;
+    }
     switch (form.get("wsfunction")) {
       case "core_webservice_get_site_info":
-        json(res, { userid: USER_ID, sitename: "Fixture Moodle" });
+        json(res, { userid: USER_ID, sitename: "Fixture Moodle", functions: FUNCTIONS.map((name) => ({ name, version: "2026" })) });
         return 200;
       case "core_calendar_get_calendar_export_token":
         json(res, { token: ["fixture", "export"].join("-") });

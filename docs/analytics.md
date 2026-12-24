@@ -21,7 +21,7 @@ Student events also carry `via`: `app` or `claude`. Every event carries `env`.
 |---|---|---|
 | `signed_up`, `signed_in` | `method` | Google or password sign-in |
 | `page_viewed` | `page`, `step` | A page opens. `step` is for onboarding |
-| `peek_opened` | `kind` | The side panel opens |
+| `peek_opened` | `kind` | The details popup opens |
 | `onboarding_step_skipped` | `step` | |
 | `onboarding_completed` | | |
 | `feed_connected` | `kind`, `first_sync` | |
@@ -34,6 +34,8 @@ Student events also carry `via`: `app` or `claude`. Every event carries `env`.
 | `status_changed` | `from`, `to` | |
 | `progress_changed` | `bucket_from`, `bucket_to` | Progress moves to another bucket |
 | `feature_requested`, `feature_voted`, `feature_commented` | | Never the text |
+| `bug_reported` | | Never the text or the page |
+| `moodle_submitted` | `files` | Moodle confirmed a submission made from our site. `files` is how many |
 | `question_answered` | `skipped` | Never the answer |
 | `claude_connected`, `claude_disconnected` | | |
 | `claude_tool_used` | `tool`, `write`, `outcome`, `ms` | |

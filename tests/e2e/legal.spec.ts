@@ -39,6 +39,7 @@ for (const [doc, [he, en]] of Object.entries(DOCS)) {
   }
 
   test(`/${doc}: every link inside the site leads somewhere`, async ({ page }) => {
+    test.slow(); // opens about ten pages
     await page.goto(`/en/${doc}`);
     const hrefs = await page.locator("main a").evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute("href")!))].filter((h) => !h.startsWith("http")));
     for (const href of hrefs) {

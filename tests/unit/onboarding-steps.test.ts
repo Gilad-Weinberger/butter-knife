@@ -8,9 +8,9 @@ const MANUAL = ["cheesefork", "moodle", "grpp"] as const;
 
 describe("resumeStep", () => {
   it("opens the first unanswered question, else the tools", () => {
-    expect(resumeStep({ currentSemester: null, faculty: null })).toBe("language");
-    expect(resumeStep({ currentSemester: "202601", faculty: null })).toBe("faculty");
-    expect(resumeStep({ currentSemester: "202601", faculty: "physics" })).toBe("tools");
+    expect(resumeStep({ currentSemester: null, faculties: [] })).toBe("language");
+    expect(resumeStep({ currentSemester: "202601", faculties: [] })).toBe("faculty");
+    expect(resumeStep({ currentSemester: "202601", faculties: ["physics"] })).toBe("tools");
   });
 });
 

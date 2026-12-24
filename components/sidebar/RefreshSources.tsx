@@ -12,8 +12,8 @@ import { syncWebwork } from "@/lib/extension/webwork-sync";
 import { toastError } from "@/lib/stores/toast";
 
 /**
- * Syncs WebWork and Gradescope (through the extension) and GR++ (a server poll of each GR++ feed) right now,
- * without waiting for the background schedules.
+ * Syncs Moodle (deadlines, submissions and files) and GR++ on our server, and WebWork and Gradescope
+ * through the extension, right now, without waiting for the background schedules.
  */
 export function RefreshSources() {
   const t = useTranslations("sidebar");
@@ -24,7 +24,16 @@ export function RefreshSources() {
   const refreshFeed = useRefreshFeed();
   const [busy, setBusy] = useState(false);
   const grppFeeds = (feeds.data ?? []).filter((f) => f.kind === "grpp" && f.semester === semester);
-  if (!canWebwork && !canGradescope && grppFeeds.length === 0) return null;
+  const usable = (kind: string) => (feeds.data ?? []).filter((f) => f.kind === kind && f.semester === semester && f.status !== "broken" && f.status !== "expired");
+  const moodleFeeds = [...usable("moodle"), ...usable("moodle_ws")];
+  if (moodleFeeds.length === 0 && !canWebwork && !canGradescope && grppFeeds.length === 0) return null;
+
+  /** The calendar first: it brings new homework, which the second one finds the files of. */
+  const syncMoodle = async () => {
+    const failed: unknown[] = [];
+    for (const f of moodleFeeds) await refreshFeed.mutateAsync(f.id).catch((e: unknown) => failed.push(e));
+    if (failed.length > 0) throw failed[0];
+  };
 
   const run = async () => {
     setBusy(true);
@@ -33,6 +42,7 @@ export function RefreshSources() {
         canWebwork && semester ? syncWebwork(semester) : Promise.resolve(null),
         canGradescope && semester ? syncGradescope(semester) : Promise.resolve(null),
         ...grppFeeds.map((f) => refreshFeed.mutateAsync(f.id)),
+        syncMoodle(),
       ]);
       const failures = [ww, gs, ...grpp].filter((r): r is PromiseRejectedResult => r.status === "rejected");
       const wwFailed = ww.status === "fulfilled" && ww.value !== null && ww.value.status !== "ok" && ww.value.status !== "none";

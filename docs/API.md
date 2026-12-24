@@ -102,35 +102,32 @@ Response `data`:
         "null"
       ]
     },
-    "faculty": {
-      "anyOf": [
-        {
-          "type": "string",
-          "enum": [
-            "computer_science",
-            "data_decision_sciences",
-            "electrical_computer_engineering",
-            "mechanical_engineering",
-            "aerospace_engineering",
-            "civil_environmental_engineering",
-            "biomedical_engineering",
-            "chemical_engineering",
-            "materials_science",
-            "biotechnology_food",
-            "mathematics",
-            "physics",
-            "chemistry",
-            "biology",
-            "medicine",
-            "architecture_town_planning",
-            "education_science_technology",
-            "other"
-          ]
-        },
-        {
-          "type": "null"
-        }
-      ]
+    "faculties": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "computer_science",
+          "data_decision_sciences",
+          "electrical_computer_engineering",
+          "mechanical_engineering",
+          "aerospace_engineering",
+          "civil_environmental_engineering",
+          "biomedical_engineering",
+          "chemical_engineering",
+          "materials_science",
+          "biotechnology_food",
+          "mathematics",
+          "physics",
+          "chemistry",
+          "biology",
+          "medicine",
+          "architecture_town_planning",
+          "education_science_technology",
+          "other"
+        ]
+      }
     },
     "prefs": {
       "type": "object",
@@ -263,7 +260,7 @@ Response `data`:
     "role",
     "technionVerified",
     "currentSemester",
-    "faculty",
+    "faculties",
     "prefs",
     "onboardedAt",
     "flags"
@@ -323,28 +320,33 @@ Body:
       "type": "string",
       "pattern": "^\\d{4}0[1-3]$"
     },
-    "faculty": {
-      "type": "string",
-      "enum": [
-        "computer_science",
-        "data_decision_sciences",
-        "electrical_computer_engineering",
-        "mechanical_engineering",
-        "aerospace_engineering",
-        "civil_environmental_engineering",
-        "biomedical_engineering",
-        "chemical_engineering",
-        "materials_science",
-        "biotechnology_food",
-        "mathematics",
-        "physics",
-        "chemistry",
-        "biology",
-        "medicine",
-        "architecture_town_planning",
-        "education_science_technology",
-        "other"
-      ]
+    "faculties": {
+      "minItems": 1,
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "computer_science",
+          "data_decision_sciences",
+          "electrical_computer_engineering",
+          "mechanical_engineering",
+          "aerospace_engineering",
+          "civil_environmental_engineering",
+          "biomedical_engineering",
+          "chemical_engineering",
+          "materials_science",
+          "biotechnology_food",
+          "mathematics",
+          "physics",
+          "chemistry",
+          "biology",
+          "medicine",
+          "architecture_town_planning",
+          "education_science_technology",
+          "other"
+        ]
+      }
     },
     "prefs": {
       "type": "object",
@@ -534,35 +536,32 @@ Response `data`:
         "null"
       ]
     },
-    "faculty": {
-      "anyOf": [
-        {
-          "type": "string",
-          "enum": [
-            "computer_science",
-            "data_decision_sciences",
-            "electrical_computer_engineering",
-            "mechanical_engineering",
-            "aerospace_engineering",
-            "civil_environmental_engineering",
-            "biomedical_engineering",
-            "chemical_engineering",
-            "materials_science",
-            "biotechnology_food",
-            "mathematics",
-            "physics",
-            "chemistry",
-            "biology",
-            "medicine",
-            "architecture_town_planning",
-            "education_science_technology",
-            "other"
-          ]
-        },
-        {
-          "type": "null"
-        }
-      ]
+    "faculties": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "computer_science",
+          "data_decision_sciences",
+          "electrical_computer_engineering",
+          "mechanical_engineering",
+          "aerospace_engineering",
+          "civil_environmental_engineering",
+          "biomedical_engineering",
+          "chemical_engineering",
+          "materials_science",
+          "biotechnology_food",
+          "mathematics",
+          "physics",
+          "chemistry",
+          "biology",
+          "medicine",
+          "architecture_town_planning",
+          "education_science_technology",
+          "other"
+        ]
+      }
     },
     "prefs": {
       "type": "object",
@@ -695,7 +694,7 @@ Response `data`:
     "role",
     "technionVerified",
     "currentSemester",
-    "faculty",
+    "faculties",
     "prefs",
     "onboardedAt",
     "flags"
@@ -2155,6 +2154,11 @@ Returns 204.
 | GET | `/api/v1/feedback/requests/{id}/comments` | Comments, oldest first, with their writers' names |
 | POST | `/api/v1/feedback/requests/{id}/comments` | Comment, shown at once with my name |
 | DELETE | `/api/v1/feedback/comments/{id}` | Delete my comment |
+| POST | `/api/v1/feedback/images` | Upload a picture for a request or a bug report |
+| GET | `/api/v1/feedback/images/{id}` | A picture |
+| GET | `/api/v1/feedback/bugs` | My bug reports |
+| POST | `/api/v1/feedback/bugs` | Report a bug |
+| DELETE | `/api/v1/feedback/bugs/{id}` | Delete my bug report with its pictures |
 | PUT | `/api/v1/feedback/requests/{id}/vote` | Vote |
 | DELETE | `/api/v1/feedback/requests/{id}/vote` | Take my vote back |
 | GET | `/api/v1/feedback/questions` | Open questions I haven't answered or skipped |
@@ -2262,6 +2266,14 @@ Response `data`:
           },
           "voted": {
             "type": "boolean"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         },
         "required": [
@@ -2273,7 +2285,8 @@ Response `data`:
           "comments",
           "publishedAt",
           "mine",
-          "voted"
+          "voted",
+          "images"
         ]
       }
     },
@@ -2341,6 +2354,14 @@ Response `data`:
           },
           "voted": {
             "type": "boolean"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
           }
         },
         "required": [
@@ -2352,7 +2373,8 @@ Response `data`:
           "comments",
           "publishedAt",
           "mine",
-          "voted"
+          "voted",
+          "images"
         ]
       }
     }
@@ -2388,6 +2410,16 @@ Body:
       "type": "string",
       "maxLength": 2000,
       "pattern": "^(?:[\\n\\r\\t]|\\P{Cc})*$"
+    },
+    "images": {
+      "default": [],
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
     }
   },
   "required": [
@@ -2482,6 +2514,14 @@ Response `data`:
     },
     "voted": {
       "type": "boolean"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
     }
   },
   "required": [
@@ -2493,7 +2533,8 @@ Response `data`:
     "comments",
     "publishedAt",
     "mine",
-    "voted"
+    "voted",
+    "images"
   ]
 }
 ```
@@ -2633,6 +2674,210 @@ Response `data`:
 ### DELETE `/api/v1/feedback/comments/{id}`
 
 Delete my comment.
+
+Returns 204.
+
+### POST `/api/v1/feedback/images`
+
+Upload a picture for a request or a bug report.
+
+The body is the picture itself: WebP, JPEG or PNG, up to 3 MB. At most 20 an hour. Deleted after a day if it isn't attached.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "height": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "id",
+    "width",
+    "height"
+  ]
+}
+```
+
+### GET `/api/v1/feedback/images/{id}`
+
+A picture.
+
+404 unless it is mine, its request is published, or I'm an admin.
+
+### GET `/api/v1/feedback/bugs`
+
+My bug reports.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "body": {
+        "type": "string"
+      },
+      "page": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "new",
+          "in_progress",
+          "fixed",
+          "closed"
+        ]
+      },
+      "createdAt": {
+        "type": "string"
+      },
+      "images": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "body",
+      "page",
+      "status",
+      "createdAt",
+      "images"
+    ]
+  }
+}
+```
+
+### POST `/api/v1/feedback/bugs`
+
+Report a bug.
+
+Seen only by me and admins. Idempotency-Key supported. At most 10 an hour.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "body": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 2000,
+      "pattern": "^(?:[\\n\\r\\t]|\\P{Cc})*$"
+    },
+    "page": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^\\/[\\w/:.-]*$"
+    },
+    "images": {
+      "default": [],
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "body"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+    },
+    "body": {
+      "type": "string"
+    },
+    "page": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "in_progress",
+        "fixed",
+        "closed"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "images": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "body",
+    "page",
+    "status",
+    "createdAt",
+    "images"
+  ]
+}
+```
+
+### DELETE `/api/v1/feedback/bugs/{id}`
+
+Delete my bug report with its pictures.
 
 Returns 204.
 
@@ -2920,6 +3165,52 @@ Response `data`:
               },
               "kind": {
                 "type": "string",
+                "const": "bug_status"
+              },
+              "bugId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "in_progress",
+                  "fixed",
+                  "closed"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "read",
+              "kind",
+              "bugId",
+              "title",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "read": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
                 "const": "question"
               },
               "questionId": {
@@ -3026,6 +3317,8 @@ Body:
 | GET | `/api/v1/admin/feedback/requests` | Requests with a status, with their authors |
 | PATCH | `/api/v1/admin/feedback/requests/{id}` | Set a request's status |
 | DELETE | `/api/v1/admin/feedback/comments/{id}` | Delete anyone's comment |
+| GET | `/api/v1/admin/feedback/bugs` | Bug reports with a status, with their writers |
+| PATCH | `/api/v1/admin/feedback/bugs/{id}` | Set a bug report's status |
 | GET | `/api/v1/admin/feedback/questions` | All questions |
 | POST | `/api/v1/admin/feedback/questions` | Create a draft question |
 | PATCH | `/api/v1/admin/feedback/questions/{id}` | Rewrite a draft |
@@ -3051,10 +3344,16 @@ Response `data`:
       "type": "integer",
       "minimum": -9007199254740991,
       "maximum": 9007199254740991
+    },
+    "newBugs": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
     }
   },
   "required": [
-    "pending"
+    "pending",
+    "newBugs"
   ]
 }
 ```
@@ -3132,6 +3431,14 @@ Response `data`:
       },
       "createdAt": {
         "type": "string"
+      },
+      "images": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
       }
     },
     "required": [
@@ -3141,7 +3448,8 @@ Response `data`:
       "status",
       "votes",
       "authorName",
-      "createdAt"
+      "createdAt",
+      "images"
     ]
   }
 }
@@ -3184,6 +3492,155 @@ Body:
 Delete anyone's comment.
 
 Returns 204.
+
+### GET `/api/v1/admin/feedback/bugs`
+
+Bug reports with a status, with their writers.
+
+Query:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {
+      "default": "new",
+      "type": "string",
+      "enum": [
+        "new",
+        "in_progress",
+        "fixed",
+        "closed"
+      ]
+    },
+    "offset": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    }
+  }
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "body": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "in_progress",
+              "fixed",
+              "closed"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "browser": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reporterName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "page",
+          "status",
+          "createdAt",
+          "images",
+          "browser",
+          "reporterName"
+        ]
+      }
+    },
+    "nextOffset": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "items",
+    "nextOffset"
+  ]
+}
+```
+
+### PATCH `/api/v1/admin/feedback/bugs/{id}`
+
+Set a bug report's status.
+
+Notifies its writer. Returns 204.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "in_progress",
+        "fixed",
+        "closed"
+      ]
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "additionalProperties": false
+}
+```
 
 ### GET `/api/v1/admin/feedback/questions`
 
@@ -4155,6 +4612,14 @@ Response `data`:
 | PUT | `/api/v1/assignments/{id}/notes` | Save my notes |
 | GET | `/api/v1/assignments/{id}/suggested-slots` | The 3 nearest free slots before the deadline |
 | POST | `/api/v1/assignments/{id}/keep-as-task` | Copy a removed assignment into a personal task, with notes |
+| GET | `/api/v1/assignments/files` | The saved file lists of all my Moodle homework |
+| POST | `/api/v1/assignments/files` | Look up the homework that has no file list yet |
+| GET | `/api/v1/assignments/{id}/moodle` | What I handed in on Moodle, and whether it can be done from here |
+| GET | `/api/v1/assignments/{id}/moodle/files` | The assignment's own files (questions, guidelines) |
+| PUT | `/api/v1/assignments/{id}/moodle/files` | Remember which course files belong to it, for me |
+| GET | `/api/v1/assignments/{id}/moodle/files/{key}` | One file, straight from Moodle |
+| POST | `/api/v1/assignments/{id}/moodle/uploads` | Put one file in my upload area on Moodle |
+| POST | `/api/v1/assignments/{id}/moodle/submit` | Hand in the uploaded files, then ask Moodle what it has |
 | PUT | `/api/v1/assignments/{id}/part-of` | Attach my Gradescope assignment to a Moodle one of the same course, separate it (`null`), or match it automatically again (`"auto"`) |
 | POST | `/api/v1/tasks` | Create a personal task |
 | PATCH | `/api/v1/tasks/{id}` | Rename or re-date a task |
@@ -5507,6 +5972,693 @@ Response `data`:
     "plannedMinutes",
     "estimateHours",
     "parts"
+  ]
+}
+```
+
+### GET `/api/v1/assignments/files`
+
+The saved file lists of all my Moodle homework.
+
+Never asks Moodle. `missing` is homework not looked up yet.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "attached",
+                    "found",
+                    "chosen"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "size",
+                "origin"
+              ]
+            }
+          },
+          "courseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "section",
+                "folder"
+              ]
+            }
+          }
+        },
+        "required": [
+          "available",
+          "files",
+          "courseUrl",
+          "chosen",
+          "items"
+        ]
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "files",
+    "missing"
+  ]
+}
+```
+
+### POST `/api/v1/assignments/files`
+
+Look up the homework that has no file list yet.
+
+At most 10 in 10 minutes.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "origin": {
+                  "type": "string",
+                  "enum": [
+                    "attached",
+                    "found",
+                    "chosen"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "size",
+                "origin"
+              ]
+            }
+          },
+          "courseUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "name": {
+                  "type": "string"
+                },
+                "section": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "section",
+                "folder"
+              ]
+            }
+          }
+        },
+        "required": [
+          "available",
+          "files",
+          "courseUrl",
+          "chosen",
+          "items"
+        ]
+      }
+    },
+    "missing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      }
+    }
+  },
+  "required": [
+    "files",
+    "missing"
+  ]
+}
+```
+
+### GET `/api/v1/assignments/{id}/moodle`
+
+What I handed in on Moodle, and whether it can be done from here.
+
+`reason` says why only Moodle itself will do. At most 60 in 10 minutes.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "off",
+            "not_connected",
+            "not_assignment",
+            "unsupported",
+            "other_type",
+            "not_open",
+            "closed",
+            "locked",
+            "statement_unavailable"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "maxFiles": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "maxBytes": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "extensions": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "late": {
+      "type": "boolean"
+    },
+    "team": {
+      "type": "boolean"
+    },
+    "statement": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "current": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "name",
+                  "size"
+                ]
+              }
+            },
+            "modifiedAt": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "files",
+            "modifiedAt"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "reason",
+    "url",
+    "maxFiles",
+    "maxBytes",
+    "extensions",
+    "late",
+    "team",
+    "statement",
+    "current"
+  ]
+}
+```
+
+### GET `/api/v1/assignments/{id}/moodle/files`
+
+The assignment's own files (questions, guidelines).
+
+`all=1` adds every file on the course page, to choose from. At most 60 in 10 minutes.
+
+Query:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "all": {
+      "type": "string",
+      "enum": [
+        "1"
+      ]
+    }
+  }
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "available": {
+      "type": "boolean"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "attached",
+              "found",
+              "chosen"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "size",
+          "origin"
+        ]
+      }
+    },
+    "courseUrl": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "chosen": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "section",
+          "folder"
+        ]
+      }
+    }
+  },
+  "required": [
+    "available",
+    "files",
+    "courseUrl",
+    "chosen",
+    "items"
+  ]
+}
+```
+
+### PUT `/api/v1/assignments/{id}/moodle/files`
+
+Remember which course files belong to it, for me.
+
+`[]` is none of them; `null` forgets the choice. Returns 204.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "moduleIds": {
+      "anyOf": [
+        {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "moduleIds"
+  ],
+  "additionalProperties": false
+}
+```
+
+### GET `/api/v1/assignments/{id}/moodle/files/{key}`
+
+One file, straight from Moodle.
+
+PDFs open in the browser, everything else is a download. 303 to Moodle when it can't be read. Never kept.
+
+### POST `/api/v1/assignments/{id}/moodle/uploads`
+
+Put one file in my upload area on Moodle.
+
+The body is the file itself, up to 4 MB; its URI-encoded name goes in `X-CFPP-File-Name`. Send the receipt of the files before it in `X-CFPP-Receipt`. Nothing is handed in yet. At most 30 an hour.
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "receipt": {
+      "type": "string"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "name",
+          "size"
+        ]
+      }
+    }
+  },
+  "required": [
+    "receipt",
+    "files"
+  ]
+}
+```
+
+### POST `/api/v1/assignments/{id}/moodle/submit`
+
+Hand in the uploaded files, then ask Moodle what it has.
+
+Replaces an earlier submission. Never retry after `unconfirmed`: check in Moodle. Idempotency-Key supported. At most 10 an hour.
+
+Body:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "receipt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "acceptStatement": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "receipt"
+  ],
+  "additionalProperties": false
+}
+```
+
+Response `data`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "state": {
+      "type": "string",
+      "enum": [
+        "done",
+        "draft",
+        "unconfirmed",
+        "refused"
+      ]
+    },
+    "at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "state",
+    "at",
+    "url"
   ]
 }
 ```

@@ -48,7 +48,7 @@ test("a request, from suggestion to done", async ({ browser, baseURL }) => {
     expect((await a.patch(`${ADMIN}/${id}`, { data: { status: "open" } })).status()).toBe(204);
     const seen = await inFeed(n, id);
     expect(seen).toBeTruthy();
-    expect(Object.keys(seen!).sort()).toEqual(["body", "comments", "id", "mine", "publishedAt", "status", "title", "voted", "votes"]);
+    expect(Object.keys(seen!).sort()).toEqual(["body", "comments", "id", "images", "mine", "publishedAt", "status", "title", "voted", "votes"]);
 
     for (let i = 0; i < 2; i++) expect((await n.put(`${API}/${id}/vote`)).status()).toBe(204);
     expect(await inFeed(n, id)).toMatchObject({ votes: 1, voted: true });
@@ -103,5 +103,44 @@ test("a request, from suggestion to done", async ({ browser, baseURL }) => {
     if (id) expect((await get(n, `${API}/${id}/comments`)).items).toEqual([]);
     if (id) expect(await (await n.get(`${API}?view=done&sort=new`)).text()).not.toContain(id);
     await Promise.all([john, noa, admin].map((c) => c.close()));
+  }
+});
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+test("a bug report with a picture is seen by its writer and admins only", async ({ browser, baseURL }) => {
+  const [john, noa, admin] = await Promise.all([signIn(browser, baseURL!, "john"), signIn(browser, baseURL!, "noa"), signIn(browser, baseURL!, "admin")]);
+  const [j, n, a] = [john.request, noa.request, admin.request];
+  const [IMAGES, BUGS, ADMIN_BUGS] = ["/api/v1/feedback/images", "/api/v1/feedback/bugs", "/api/v1/admin/feedback/bugs"];
+  let id = "";
+  try {
+    const up = await j.post(IMAGES, { headers: { "content-type": "image/png" }, data: PNG });
+    expect(up.status()).toBe(201);
+    const picture = (await up.json()).data.id;
+    expect((await j.post(IMAGES, { headers: { "content-type": "image/png" }, data: Buffer.from("<svg/>") })).status()).toBe(415);
+    // Someone else's picture can't be attached, and nothing is saved.
+    expect((await n.post(BUGS, { data: { body: "[e2e] not mine", images: [picture] } })).status()).toBe(422);
+    expect((await get(n, BUGS)).filter((b: { body: string }) => b.body.startsWith("[e2e]"))).toHaveLength(0);
+
+    const sent = await j.post(BUGS, { data: { body: `${TITLE} broke`, page: "/app", images: [picture] } });
+    expect(sent.status()).toBe(201);
+    id = (await sent.json()).data.id;
+    expect((await get(j, BUGS)).find((b: Item) => b.id === id)).toMatchObject({ images: [picture], status: "new", page: "/app" });
+    const file = await j.get(`${IMAGES}/${picture}`);
+    expect(file.headers()["content-security-policy"]).toContain("sandbox");
+    expect((await file.body()).equals(PNG)).toBe(true);
+    expect((await a.get(`${IMAGES}/${picture}`)).status()).toBe(200);
+    expect((await n.get(`${IMAGES}/${picture}`)).status()).toBe(404);
+    expect((await n.get(ADMIN_BUGS)).status()).toBe(404);
+    expect((await n.delete(`${BUGS}/${id}`)).status()).toBe(404);
+
+    expect((await a.patch(`${ADMIN_BUGS}/${id}`, { data: { status: "fixed" } })).status()).toBe(204);
+    expect((await get(j, "/api/v1/notifications")).items.find((x: { bugId?: string }) => x.bugId === id)).toMatchObject({ kind: "bug_status", status: "fixed" });
+    expect((await j.delete(`${BUGS}/${id}`)).status()).toBe(204);
+    id = "";
+    expect((await j.get(`${IMAGES}/${picture}`)).status()).toBe(404);
+  } finally {
+    if (id) await j.delete(`${BUGS}/${id}`);
+    await Promise.all([john.close(), noa.close(), admin.close()]);
   }
 });

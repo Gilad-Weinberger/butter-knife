@@ -35,6 +35,8 @@ export interface StudentEvents {
   status_changed: { from: string; to: string };
   progress_changed: { bucket_from: number; bucket_to: number };
   feature_requested: Record<string, never>;
+  bug_reported: Record<string, never>;
+  moodle_submitted: { files: number };
   feature_voted: Record<string, never>;
   feature_commented: Record<string, never>;
   question_answered: { skipped: boolean };

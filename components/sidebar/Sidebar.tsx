@@ -285,7 +285,7 @@ function SetupChecklist() {
   }
   const has = (k: string) => feeds.data.some((f) => f.kind === k);
   // Only what the student picked in onboarding (both, until they pick).
-  const tools = selectedTools(me.data.prefs.onboardingTools, me.data.faculty);
+  const tools = selectedTools(me.data.prefs.onboardingTools, me.data.faculties);
   const steps = (["moodle", "cheesefork"] as const).filter((id) => tools.includes(id)).map((id) => ({ id, done: has(id) }));
   if (steps.every((s) => s.done)) return null;
   return (

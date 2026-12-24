@@ -24,6 +24,17 @@ export const OPTION_MAX = 120;
 export const OPTIONS_MIN = 2;
 export const OPTIONS_MAX = 8;
 
+// Pictures: the browser makes them smaller, the server refuses anything over these.
+export const IMAGES_MAX = 3;
+export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+export const IMAGE_MAX_SIDE = 4096;
+export const UploadedImageSchema = z.object({ id: z.uuid(), width: z.number().int(), height: z.number().int() });
+export type UploadedImage = z.infer<typeof UploadedImageSchema>;
+/** Uploaded before, by the same student. In the order to show them. */
+const Images = z.array(z.uuid()).max(IMAGES_MAX).refine((a) => new Set(a).size === a.length, "duplicate").default([]);
+/** /api/v1/feedback/images/:id for each. */
+const ImageIds = z.array(z.uuid());
+
 const oneLine = (min: number, max: number) => z.string().trim().min(min).max(max).regex(/^\P{Cc}*$/u);
 /** Free text: line breaks and tabs are fine, other control characters are not. */
 const longText = (max: number) => z.string().trim().max(max).regex(/^(?:[\n\r\t]|\P{Cc})*$/u);
@@ -44,6 +55,7 @@ export const FeatureRequestSchema = z.object({
   publishedAt: z.string().nullable(),
   mine: z.boolean(),
   voted: z.boolean(),
+  images: ImageIds,
 });
 export type FeatureRequest = z.infer<typeof FeatureRequestSchema>;
 
@@ -56,7 +68,7 @@ export const FeedResponse = z.object({
 export type FeedData = z.infer<typeof FeedResponse>;
 
 export const CreateRequestBody = z
-  .object({ title: oneLine(TITLE_MIN, TITLE_MAX), body: longText(BODY_MAX).transform((s) => s || undefined).optional() })
+  .object({ title: oneLine(TITLE_MIN, TITLE_MAX), body: longText(BODY_MAX).transform((s) => s || undefined).optional(), images: Images })
   .strict();
 export type CreateRequest = z.input<typeof CreateRequestBody>;
 export const CreatedRequestSchema = z.object({ id: z.uuid() });
@@ -81,6 +93,33 @@ export type CommentsData = z.infer<typeof CommentsResponse>;
 export const CreateCommentBody = z.object({ body: longText(COMMENT_MAX).min(1) }).strict();
 export const CreatedCommentSchema = z.object({ id: z.number().int(), createdAt: z.string() });
 export type CreatedComment = z.infer<typeof CreatedCommentSchema>;
+
+// --- bug reports: seen by their writer and by admins ------------------------------------
+
+export const BUG_STATUSES = ["new", "in_progress", "fixed", "closed"] as const;
+export type BugStatus = (typeof BUG_STATUSES)[number];
+export const BUG_MIN = 3;
+export const BUGS_PAGE = 30;
+
+export const BugSchema = z.object({
+  id: z.uuid(),
+  body: z.string(),
+  page: z.string().nullable(),
+  status: z.enum(BUG_STATUSES),
+  createdAt: z.string(),
+  images: ImageIds,
+});
+export type Bug = z.infer<typeof BugSchema>;
+
+export const CreateBugBody = z
+  .object({
+    body: longText(BODY_MAX).min(BUG_MIN),
+    /** The page it happened on: its path, with ids left out. */
+    page: z.string().max(200).regex(/^\/[\w/:.-]*$/).optional(),
+    images: Images,
+  })
+  .strict();
+export type CreateBug = z.input<typeof CreateBugBody>;
 
 // --- our questions ------------------------------------------------------------------
 
@@ -110,7 +149,7 @@ export type Answer = z.infer<typeof AnswerBody>;
 
 // --- admins ---------------------------------------------------------------------
 
-export const AdminSummarySchema = z.object({ pending: z.number().int() });
+export const AdminSummarySchema = z.object({ pending: z.number().int(), newBugs: z.number().int() });
 export type AdminSummary = z.infer<typeof AdminSummarySchema>;
 
 export const AdminRequestsQuery = z.object({ status: z.enum(FEATURE_STATUSES).default("pending") });
@@ -122,8 +161,16 @@ export const AdminRequestSchema = z.object({
   votes: z.number().int(),
   authorName: z.string(),
   createdAt: z.string(),
+  images: ImageIds,
 });
 export type AdminRequest = z.infer<typeof AdminRequestSchema>;
+
+export const AdminBugsQuery = z.object({ status: z.enum(BUG_STATUSES).default("new"), offset: z.coerce.number().int().min(0).max(10_000).default(0) });
+export const AdminBugSchema = BugSchema.extend({ browser: z.string().nullable(), reporterName: z.string() });
+export type AdminBug = z.infer<typeof AdminBugSchema>;
+export const AdminBugsResponse = z.object({ items: z.array(AdminBugSchema), nextOffset: z.number().int().nullable() });
+export type AdminBugsData = z.infer<typeof AdminBugsResponse>;
+export const SetBugStatusBody = z.object({ status: z.enum(BUG_STATUSES) }).strict();
 
 export const SetStatusBody = z.object({ status: z.enum(SETTABLE_STATUSES) }).strict();
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FACULTIES } from "@/shared/domain/faculty";
+import { PatchMeBody } from "@/shared/contracts/me";
+import { FACULTIES, readFaculties, toggleFaculty } from "@/shared/domain/faculty";
 import { availablePlugins, connectedPlugins, defaultTools, fixHref, parsePluginTab, parseSettingsHash, pluginFeeds, pluginOfFeed, pluginState, selectedTools, toggleTool, visiblePlugins } from "@/shared/domain/plugins";
 import { GRADESCOPE_ENABLED } from "@/shared/gradescope-switch";
 
@@ -35,17 +36,22 @@ describe("connectedPlugins", () => {
 
 describe("tools by faculty", () => {
   it("offers grades.cs only to Computer Science", () => {
-    for (const f of FACULTIES) expect(availablePlugins(f).includes("grpp")).toBe(f === "computer_science");
-    expect(availablePlugins(null)).not.toContain("grpp");
+    for (const f of FACULTIES) expect(availablePlugins([f]).includes("grpp")).toBe(f === "computer_science");
+    expect(availablePlugins([])).not.toContain("grpp");
   });
   it("starts with Moodle and CheeseFork, plus grades.cs for Computer Science", () => {
-    expect(defaultTools("physics")).toEqual(["moodle", "cheesefork"]);
-    expect(defaultTools("computer_science")).toEqual(["moodle", "cheesefork", "grpp"]);
+    expect(defaultTools(["physics"])).toEqual(["moodle", "cheesefork"]);
+    expect(defaultTools(["computer_science"])).toEqual(["moodle", "cheesefork", "grpp"]);
   });
   it("uses the saved choice, without what the faculty isn't offered", () => {
-    expect(selectedTools(undefined, "physics")).toEqual(["moodle", "cheesefork"]);
-    expect(selectedTools([], "computer_science")).toEqual([]);
-    expect(selectedTools(["moodle", "grpp"], "physics")).toEqual(["moodle"]);
+    expect(selectedTools(undefined, ["physics"])).toEqual(["moodle", "cheesefork"]);
+    expect(selectedTools([], ["computer_science"])).toEqual([]);
+    expect(selectedTools(["moodle", "grpp"], ["physics"])).toEqual(["moodle"]);
+  });
+  it("offers grades.cs when any of several faculties is Computer Science", () => {
+    expect(availablePlugins(["physics", "computer_science"])).toContain("grpp");
+    expect(defaultTools(["mathematics", "physics", "computer_science"])).toContain("grpp");
+    expect(visiblePlugins(["physics", "mathematics"], [], S)).not.toContain("grpp");
   });
   it("ties WeBWorK to Moodle", () => {
     expect(toggleTool([], "webwork")).toEqual(["moodle", "webwork"]);
@@ -53,17 +59,17 @@ describe("tools by faculty", () => {
     expect(toggleTool(["moodle", "webwork"], "webwork")).toEqual(["moodle"]);
   });
   it("keeps grades.cs in Settings while connected, or while the faculty isn't known", () => {
-    expect(visiblePlugins("physics", [], S)).not.toContain("grpp");
-    expect(visiblePlugins("physics", [feed("grpp", "expired")], S)).toContain("grpp");
-    expect(visiblePlugins(null, [], S)).toContain("grpp");
-    expect(visiblePlugins("computer_science", [], S)).toContain("grpp");
+    expect(visiblePlugins(["physics"], [], S)).not.toContain("grpp");
+    expect(visiblePlugins(["physics"], [feed("grpp", "expired")], S)).toContain("grpp");
+    expect(visiblePlugins([], [], S)).toContain("grpp");
+    expect(visiblePlugins(["computer_science"], [], S)).toContain("grpp");
   });
 });
 
 describe("Gradescope while it is switched off", () => {
   it("is never offered, picked or shown, except to disconnect it", () => {
     expect(GRADESCOPE_ENABLED).toBe(false);
-    for (const f of [...FACULTIES, null]) {
+    for (const f of [...FACULTIES.map((x) => [x]), []]) {
       expect(availablePlugins(f)).not.toContain("gradescope");
       expect(selectedTools(["moodle", "gradescope"], f)).toEqual(["moodle"]);
       expect(visiblePlugins(f, [], S)).not.toContain("gradescope");
@@ -119,10 +125,35 @@ describe("Claude", () => {
     expect(parseSettingsHash("#account/claude").plugin).toBeNull();
   });
   it("is never offered in onboarding", () => {
-    for (const f of [...FACULTIES, null]) {
+    for (const f of [...FACULTIES.map((x) => [x]), []]) {
       expect(availablePlugins(f)).not.toContain("claude");
       expect(defaultTools(f)).not.toContain("claude");
       expect(visiblePlugins(f, [], S)).not.toContain("claude");
     }
+  });
+});
+
+describe("faculties", () => {
+  it("reads the list, or the single column when older code changed it alone", () => {
+    expect(readFaculties([], null)).toEqual([]);
+    expect(readFaculties(["physics", "mathematics"], "physics")).toEqual(["physics", "mathematics"]);
+    expect(readFaculties(["physics", "mathematics"], "chemistry")).toEqual(["chemistry"]);
+    expect(readFaculties([], "chemistry")).toEqual(["chemistry"]);
+    expect(readFaculties(["physics"], null)).toEqual(["physics"]);
+  });
+  it("drops unknown and repeated values", () => {
+    expect(readFaculties(["physics", "no_such", "physics"], "physics")).toEqual(["physics"]);
+  });
+  it("ticks up to three", () => {
+    expect(toggleFaculty([], "physics")).toEqual(["physics"]);
+    expect(toggleFaculty(["physics", "other"], "physics")).toEqual(["other"]);
+    expect(toggleFaculty(["physics", "other", "chemistry"], "biology")).toEqual(["physics", "other", "chemistry"]);
+  });
+  it("takes 1 to 3 different faculties in a change", () => {
+    const ok = (faculties: string[]) => PatchMeBody.safeParse({ faculties }).success;
+    expect(ok([])).toBe(false);
+    expect(ok(["physics", "other", "chemistry"])).toBe(true);
+    expect(ok(["physics", "other", "chemistry", "biology"])).toBe(false);
+    expect(ok(["physics", "physics"])).toBe(false);
   });
 });

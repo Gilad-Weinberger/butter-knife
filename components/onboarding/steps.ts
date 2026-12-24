@@ -44,9 +44,9 @@ export function stepsFor({ path, tools, needs }: OnboardingFlow): readonly Onboa
  * Where "Continue onboarding" goes: the first question without an answer, else the tools
  * (everything after them only connects what is picked there).
  */
-export function resumeStep(me: { currentSemester: string | null; faculty: string | null }): OnboardingStepId {
+export function resumeStep(me: { currentSemester: string | null; faculties: readonly string[] }): OnboardingStepId {
   if (!me.currentSemester) return "language";
-  return me.faculty ? "tools" : "faculty";
+  return me.faculties.length ? "tools" : "faculty";
 }
 
 const order = (s: OnboardingStepId) => ONBOARDING_STEPS.indexOf(s);

@@ -35,13 +35,7 @@ export function matches(item: Item, filter: SidebarFilter, now: number): boolean
   }
 }
 
-/** Case-insensitive match on the title, both course names and the course number. */
-export function searchMatches(item: Item, q: string): boolean {
-  const needle = q.trim().toLowerCase();
-  if (!needle) return true;
-  const hay = `${item.title} ${item.course?.nameHe ?? ""} ${item.course?.nameEn ?? ""} ${item.course?.number ?? ""}`.toLowerCase();
-  return hay.includes(needle);
-}
+export { matchesText as searchMatches } from "@/shared/domain/search";
 
 /** How many not-removed items each filter holds (open ones; ignored ones for "ignored"). */
 export function filterCounts(items: readonly Item[], now: number): Record<SidebarFilter, number> {

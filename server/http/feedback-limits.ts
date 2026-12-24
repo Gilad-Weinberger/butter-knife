@@ -5,6 +5,8 @@ export const REQUEST_LIMITS: readonly RateLimitRule[] = [
   { name: "feedback.request.hour", max: 20, windowSeconds: 3600 },
   { name: "feedback.request.day", max: 50, windowSeconds: 86_400 },
 ];
+export const IMAGE_LIMITS: readonly RateLimitRule[] = [{ name: "feedback.image", max: 20, windowSeconds: 3600 }];
+export const BUG_LIMITS: readonly RateLimitRule[] = [{ name: "feedback.bug", max: 10, windowSeconds: 3600 }];
 export const DELETE_LIMITS: readonly RateLimitRule[] = [{ name: "feedback.delete", max: 30, windowSeconds: 60 }];
 export const VOTE_LIMITS: readonly RateLimitRule[] = [{ name: "feedback.vote", max: 60, windowSeconds: 60 }];
 export const COMMENT_LIMITS: readonly RateLimitRule[] = [

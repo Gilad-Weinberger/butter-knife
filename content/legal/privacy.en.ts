@@ -31,18 +31,19 @@ const text: LegalText = {
             head: ["What", "Details", "Why"],
             rows: [
               ["Account", "Email and display name. With Google sign-in, also your profile picture. If you chose a password, a scrambled (hashed) form of it that can't be read back.", "To open your account and sign you in"],
-              ["Preferences", "Language, theme, form of address, semester, faculty and the tools you chose", "To show the site the way you want it"],
+              ["Preferences", "Language, theme, form of address, semester, up to 3 faculties and the tools you chose", "To show the site the way you want it"],
               ["Connections", "The private calendar links or access keys of the services you connect, encrypted", "To update your deadlines and schedule"],
               ["Studies", "Your courses, assignments, deadlines, lessons, exams, what you submitted, and WeBWorK progress", "To build your calendar and mark what's done"],
-              ["What you add", "Status, progress, notes, time estimates, tasks, planned work and changed deadlines", "To help you plan"],
-              ["Feedback", "Features you suggested, votes, comments, and your answers to our questions or that you skipped them", "To decide what to build"],
+              ["What you add", "Status, progress, notes, time estimates, tasks, planned work, changed deadlines, and which course file you picked for an assignment", "To help you plan"],
+              ["Feedback", "Features you suggested and their pictures, votes, comments, and your answers to our questions or that you skipped them", "To decide what to build"],
+              ["Bug reports", "What you wrote, the pictures you added, the page you were on before and your browser's name and version", "To find the fault and fix it"],
               ["Protection", "A counter by IP address or account, and a record of connecting and disconnecting Moodle", "To stop abuse and look into security problems"],
               ["Usage statistics", "Which pages and features were used and when, under a code instead of your name. See [below](#statistics)", "To see what works, what breaks and what to improve"],
             ],
           },
         },
         { p: "We use your data only for these purposes: running Cheesefork++, keeping it safe, fixing faults and improving it." },
-        { note: "Notes are free text. Please don't put sensitive details in them, such as health information, passwords or details about other people. The same goes for feature requests and comments: other students can read them.", tone: "info" },
+        { note: "Notes are free text. Please don't put sensitive details in them, such as health information, passwords or details about other people. The same goes for feature requests, their pictures and comments: other students can see them. In a bug report, check that a screenshot doesn't show something you'd rather keep to yourself.", tone: "info" },
       ],
     },
     {
@@ -59,13 +60,13 @@ const text: LegalText = {
       icon: "link",
       title: "Services you connect",
       blocks: [
-        { p: "We read a service only after you connect it, and only your own account." },
+        { p: "We use a service only after you connect it, and only your own account." },
         {
           table: {
             head: ["Service", "What we keep to connect", "What we read"],
             rows: [
               ["Moodle, calendar only", "Your private calendar link", "Assignments and dates"],
-              ["Moodle, with submissions", "A Moodle access key", "Your courses and assignments, and whether you submitted"],
+              ["Moodle, with submissions", "A Moodle access key", "Your courses and assignments, whether and what you submitted, and the names of the files on a course page"],
               ["CheeseFork", "Your private calendar link", "Lessons and exams"],
               ["grades.cs (GR++)", "Your private calendar link", "Computer Science homework and dates"],
               ["WeBWorK", "Nothing. The Chrome extension reads it in your browser", "Homework sets, dates and your progress"],
@@ -76,7 +77,8 @@ const text: LegalText = {
           },
         },
         { p: "Links and keys are stored in an encrypted vault and shown only partly hidden. Disconnecting deletes our copy right away." },
-        { note: "**The Moodle access key** acts as you on Moodle. We use it only to read, never to submit or change anything. Moodle doesn't let students cancel the key themselves, and changing your Technion password doesn't cancel it. More in the [terms](/terms#moodle).", tone: "warn" },
+        { note: "**The Moodle access key** acts as you on Moodle. We use it to read, and to submit homework only when you choose files and press “Yes, submit”. Moodle doesn't let students cancel the key themselves, and changing your Technion password doesn't cancel it. More in the [terms](/terms#moodle).", tone: "warn" },
+        { p: "**Files on Moodle.** Homework you submit from here, and course files you open here, only pass through our server on their way. We don't keep the files, and we don't look at them. So that an assignment shows its course files at once, each sync saves a list of them for you: name, size and address on Moodle. If you pick a different file, we remember which one, as a number." },
       ],
     },
     {
@@ -129,8 +131,8 @@ const text: LegalText = {
         { p: "We count how Cheesefork++ is used, with PostHog. Our server sends the counts, so PostHog puts no script or cookie in your browser and doesn't receive your IP address. PostHog stores them in the United States." },
         {
           ul: [
-            "**What is counted:** signing in, pages opened by type (such as “calendar” or “settings”), onboarding steps, connecting a service, planning work, creating a task, changing a status or progress, taking part in feedback, and actions Claude ran.",
-            "**What is never sent:** your name or email, course and assignment names, titles, notes, comments, answers, links or keys.",
+            "**What is counted:** signing in, pages opened by type (such as “calendar” or “settings”), onboarding steps, connecting a service, planning work, creating a task, changing a status or progress, submitting homework (only the number of files), taking part in feedback, reporting a bug, and actions Claude ran.",
+            "**What is never sent:** your name or email, course, assignment and file names, titles, notes, comments, bug reports, pictures, answers, links or keys.",
             "**The code:** your actions are counted under a random-looking code that we make from your account number. PostHog can't tell who it is. We could work it out while your account exists, but don't, unless you ask us to find or delete your data.",
             "**Your choice:** turn it off in Settings → Privacy. Nothing is sent about you from then on, and everything else keeps working.",
           ],
@@ -157,9 +159,10 @@ const text: LegalText = {
           ul: [
             "**Only you:** your notes, tasks, plans, progress, submissions and connections.",
             "**Students in the same course:** the course's assignment names, dates and links. They don't show who they came from.",
-            "**Anyone signed in:** feature requests we approved, with their number of votes and without the name of who wrote them. **Comments on them are shown with your display name.**",
+            "**Anyone signed in:** feature requests we approved, with their pictures and number of votes and without the name of who wrote them. **Comments on them are shown with your display name.**",
             "**Classmate counts,** such as “12 of 40 have started”, appear only when at least 5 students are counted, and never with names.",
             "**Us:** we can reach the database to run the service, and do so only for a fault, a security problem or a request from you.",
+            "**You and us:** your bug reports with their pictures, and your name on them. Other students never see them.",
             "**Us, for feedback:** we see who suggested a feature, and we can remove comments. Answers to our questions are shown to us without a name, but are stored with your account so that each person answers once.",
           ],
         },
@@ -175,7 +178,7 @@ const text: LegalText = {
           table: {
             head: ["Provider", "What it does", "Where"],
             rows: [
-              ["Supabase", "Database, sign-in and the encrypted vault", "Stored in the European Union"],
+              ["Supabase", "Database, pictures, sign-in and the encrypted vault", "Stored in the European Union"],
               ["Vercel", "Runs the site and its server", "Server in Frankfurt, Germany. Vercel is a US company"],
               ["PostHog", "Usage statistics, unless you turned them off", "Stored in the United States"],
               ["Google", "Sign-in, only if you chose it", "Google's servers around the world"],
@@ -196,8 +199,12 @@ const text: LegalText = {
             head: ["What", "How long"],
             rows: [
               ["Account and everything you added", "Until you delete it or your account"],
-              ["Feature requests, votes and answers", "Until you delete the request, take back the vote or delete your account"],
+              ["Feature requests with their pictures, votes and answers", "Until you delete the request, take back the vote or delete your account"],
               ["Comments on feature requests", "Until you or we delete the comment, the request is deleted or you delete your account"],
+              ["Bug reports with their pictures", "Until you delete the report or your account"],
+              ["Pictures you added but didn't send", "About 2 days"],
+              ["Files you submit or open through Moodle", "Not kept"],
+              ["The list of course files of each assignment", "Until you disconnect Moodle"],
               ["Notifications", "90 days"],
               ["Links and access keys", "Until you disconnect the service"],
               ["Abuse counters (including IP address)", "About 1 day"],

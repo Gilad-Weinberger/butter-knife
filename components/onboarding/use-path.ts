@@ -13,7 +13,7 @@ export function useOnboardingFlow(): OnboardingFlow {
   const feeds = useFeeds();
   const semester = useActiveSemester();
   const path = me.data?.prefs.onboardingPath ?? "without";
-  const tools = selectedTools(me.data?.prefs.onboardingTools, me.data?.faculty ?? null);
+  const tools = selectedTools(me.data?.prefs.onboardingTools, me.data?.faculties ?? []);
   const skipped = me.data?.prefs.skippedOnboardingSteps ?? [];
   const list = feeds.data;
   const needs = list ? MANUAL_TOOLS.filter((id) => tools.includes(id) && !skipped.includes(id) && !pluginFeeds(id, list, semester).some((f) => !needsReconnect(f.status))) : [];

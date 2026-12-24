@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { GradescopeChoicesSchema } from "./gradescope";
-import { FACULTIES } from "../domain/faculty";
+import { FACULTIES, MAX_FACULTIES } from "../domain/faculty";
 import { PLUGIN_IDS } from "../domain/plugins";
 import { SEMESTER_CODE_RE } from "../domain/semester";
 
@@ -50,8 +50,8 @@ export const MeSchema = z.object({
   role: z.enum(["user", "verified", "moderator", "admin"]),
   technionVerified: z.boolean(),
   currentSemester: z.string().nullable(),
-  /** The Technion faculty. Null: not picked yet. */
-  faculty: z.enum(FACULTIES).nullable(),
+  /** The Technion faculties, in the order picked. Empty: not picked yet. */
+  faculties: z.array(z.enum(FACULTIES)).max(MAX_FACULTIES),
   prefs: PrefsSchema,
   onboardedAt: z.string().nullable(),
   flags: FlagsSchema,
@@ -65,7 +65,12 @@ export const PatchMeBody = z
     theme: z.enum(THEMES).optional(),
     grammaticalGender: z.enum(["m", "f", "plural"]).nullable().optional(),
     currentSemester: z.string().regex(SEMESTER_CODE_RE).optional(),
-    faculty: z.enum(FACULTIES).optional(),
+    faculties: z
+      .array(z.enum(FACULTIES))
+      .min(1)
+      .max(MAX_FACULTIES)
+      .refine((list) => new Set(list).size === list.length, "duplicate")
+      .optional(),
     prefs: PrefsSchema.optional(),
     onboarded: z.literal(true).optional(),
   })

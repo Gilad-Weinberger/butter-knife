@@ -1,7 +1,7 @@
 import "server-only";
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { BlockList, isIP } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
+import { Agent, FormData, fetch as undiciFetch } from "undici";
 import { looksLikeHtml, looksLikeIcs } from "./ics";
 import { DEV_FIXTURE_ORIGIN, hostAllowed, isMoodleHost, type FeedKind } from "./feed-url";
 
@@ -17,7 +17,7 @@ import { DEV_FIXTURE_ORIGIN, hostAllowed, isMoodleHost, type FeedKind } from "./
 export const FETCH_TIMEOUT_MS = 10_000;
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
-const USER_AGENT = "CheeseforkPlusPlus/1.0 (+calendar sync; read-only; contact via app)";
+const USER_AGENT = "CheeseforkPlusPlus/1.0 (+student planner; contact via app)";
 
 export type FetchErrorClass = "auth" | "network" | "upstream" | "parse" | "host_drift";
 
@@ -26,6 +26,8 @@ export class FeedFetchError extends Error {
     readonly errorClass: FetchErrorClass,
     message: string,
     readonly status?: number,
+    /** Moodle's own error code, when it answered with one. */
+    readonly code?: string,
   ) {
     super(message);
     this.name = "FeedFetchError";
@@ -97,6 +99,14 @@ const safeAgent = new Agent({
   bodyTimeout: FETCH_TIMEOUT_MS,
 });
 const devAgent = new Agent({ headersTimeout: FETCH_TIMEOUT_MS, bodyTimeout: FETCH_TIMEOUT_MS });
+
+/** Moodle can take a while to take or send a file. */
+const SLOW_TIMEOUT_MS = 45_000;
+const slowAgent = new Agent({
+  connect: { lookup: guardedLookup as never, timeout: FETCH_TIMEOUT_MS },
+  headersTimeout: SLOW_TIMEOUT_MS,
+  bodyTimeout: SLOW_TIMEOUT_MS,
+});
 
 export interface FetchOptions {
   kind: FeedKind;
@@ -216,58 +226,94 @@ export async function fetchFeed(start: URL, opts: FetchOptions): Promise<FetchRe
   }
 }
 
+export interface MoodleRequestOptions {
+  allowList: Record<string, readonly string[]>;
+  allowDevFixtures: boolean;
+  /** Longer than usual, up to SLOW_TIMEOUT_MS. */
+  timeoutMs?: number;
+}
+
 /**
- * POSTs to a Moodle web-service endpoint (`<wwwroot>/webservice/rest/server.php`) through the
- * same SSRF-safe agent and host allow-list as feed fetches. The token travels in the form
- * body, never in the URL. Redirects are refused (the endpoint never redirects; a redirect
- * means a moved site), and the answer must be JSON.
+ * One POST to the student's Moodle through the same SSRF-safe agent and host allow-list as feed
+ * fetches. The token travels in the body, never in the address. Redirects are refused: these
+ * endpoints never redirect, so one means a moved site. The timer covers the headers; `read` runs
+ * under it too, unless it hands the body on.
  */
-export async function postMoodleWs(
-  wwwroot: URL,
-  fields: ReadonlyArray<readonly [string, string]>,
-  opts: { allowList: Record<string, readonly string[]>; allowDevFixtures: boolean; timeoutMs?: number },
-): Promise<unknown> {
-  const url = new URL("/webservice/rest/server.php", wwwroot);
+async function moodlePost<T>(url: URL, body: string | FormData, opts: MoodleRequestOptions, read: (res: Response) => Promise<T>): Promise<T> {
   const fetchOpts: FetchOptions = { kind: "moodle_ws", allowList: opts.allowList, allowDevFixtures: opts.allowDevFixtures };
   if (!hostOk(url, fetchOpts)) throw new FeedFetchError("auth", "host not allowed");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? FETCH_TIMEOUT_MS);
   try {
-    const dispatcher = opts.allowDevFixtures && url.origin === DEV_FIXTURE_ORIGIN ? devAgent : safeAgent;
+    const dispatcher = opts.allowDevFixtures && url.origin === DEV_FIXTURE_ORIGIN ? devAgent : opts.timeoutMs ? slowAgent : safeAgent;
+    const headers: Record<string, string> = { "user-agent": USER_AGENT };
+    if (typeof body === "string") headers["content-type"] = "application/x-www-form-urlencoded";
     let res;
     try {
-      res = await undiciFetch(url, {
-        method: "POST",
-        headers: { "user-agent": USER_AGENT, accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams(fields.map(([k, v]) => [k, v])).toString(),
-        redirect: "manual",
-        signal: controller.signal,
-        dispatcher,
-      });
+      res = await undiciFetch(url, { method: "POST", headers, body, redirect: "manual", signal: controller.signal, dispatcher });
     } catch (e) {
       const msg = e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : String(e);
       if (/EBLOCKED|blocked address/.test(msg)) throw new FeedFetchError("auth", "address not allowed");
       throw new FeedFetchError("network", controller.signal.aborted ? "timeout" : "network error");
     }
-    if (res.status >= 300 && res.status < 400) {
-      await res.body?.cancel();
-      throw new FeedFetchError("host_drift", "web service redirected", res.status);
-    }
-    if (res.status === 401 || res.status === 403) {
-      await res.body?.cancel();
-      throw new FeedFetchError("auth", "access denied", res.status);
-    }
-    if (!res.ok) {
-      await res.body?.cancel();
-      throw new FeedFetchError("upstream", `upstream ${res.status}`, res.status);
-    }
-    const text = await readCapped(res.body as ReadableStream<Uint8Array> | null);
+    if (!res.ok) await res.body?.cancel();
+    if (res.status >= 300 && res.status < 400) throw new FeedFetchError("host_drift", "web service redirected", res.status);
+    if (res.status === 401 || res.status === 403) throw new FeedFetchError("auth", "access denied", res.status);
+    if (!res.ok) throw new FeedFetchError("upstream", `upstream ${res.status}`, res.status);
     try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      throw new FeedFetchError(looksLikeHtml(text) ? "auth" : "parse", "web service answered without JSON");
+      return await read(res as unknown as Response);
+    } catch (e) {
+      if (e instanceof FeedFetchError) throw e;
+      throw new FeedFetchError("network", "the answer was cut off");
     }
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function readJson(res: Response): Promise<unknown> {
+  const text = await readCapped(res.body);
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new FeedFetchError(looksLikeHtml(text) ? "auth" : "parse", "web service answered without JSON");
+  }
+}
+
+/** Calls the web service (`<wwwroot>/webservice/rest/server.php`). */
+export function postMoodleWs(wwwroot: URL, fields: ReadonlyArray<readonly [string, string]>, opts: MoodleRequestOptions): Promise<unknown> {
+  return moodlePost(new URL("/webservice/rest/server.php", wwwroot), new URLSearchParams(fields.map(([k, v]) => [k, v])).toString(), opts, readJson);
+}
+
+/** Puts one file in the student's own upload area on Moodle (`itemid` 0 starts a new one). Nothing is submitted by this. */
+export function uploadToMoodle(wwwroot: URL, token: string, itemid: number, file: { name: string; bytes: Uint8Array }, opts: MoodleRequestOptions): Promise<unknown> {
+  const form = new FormData();
+  form.set("token", token);
+  form.set("filearea", "draft");
+  form.set("itemid", String(itemid));
+  form.set("file_1", new Blob([file.bytes as BlobPart]), file.name);
+  return moodlePost(new URL("/webservice/upload.php", wwwroot), form, { ...opts, timeoutMs: SLOW_TIMEOUT_MS }, readJson);
+}
+
+const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+
+/** A course file as a stream, up to 50 MB. `file` must be a Moodle file address on this same site. */
+export function downloadFromMoodle(wwwroot: URL, token: string, file: URL, opts: MoodleRequestOptions): Promise<{ type: string; body: ReadableStream<Uint8Array> }> {
+  if (file.origin !== wwwroot.origin || !file.pathname.startsWith("/webservice/pluginfile.php/")) throw new FeedFetchError("auth", "not a Moodle file");
+  return moodlePost(file, new URLSearchParams({ token }).toString(), { ...opts, timeoutMs: SLOW_TIMEOUT_MS }, async (res) => {
+    if (!res.body) throw new FeedFetchError("upstream", "empty answer");
+    if (Number(res.headers.get("content-length") ?? "0") > MAX_DOWNLOAD_BYTES) {
+      await res.body.cancel();
+      throw new FeedFetchError("upstream", "the file is too large");
+    }
+    let size = 0;
+    const cap = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, c) {
+        size += chunk.byteLength;
+        if (size > MAX_DOWNLOAD_BYTES) c.error(new Error("the file is too large"));
+        else c.enqueue(chunk);
+      },
+    });
+    return { type: (res.headers.get("content-type") ?? "").toLowerCase(), body: res.body.pipeThrough(cap) };
+  });
 }

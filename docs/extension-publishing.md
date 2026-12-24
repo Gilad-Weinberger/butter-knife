@@ -62,7 +62,7 @@ In the dashboard, click **Add new item**, choose the zip and click **Upload**. T
 
 מה הוא מחבר:
 • CheeseFork: המערכת והמבחנים
-• Moodle: מטלות, תאריכי הגשה ומה כבר הוגש
+• Moodle: מטלות, תאריכי הגשה ומה כבר הוגש. אחרי החיבור אפשר גם להגיש עבודות מתוך Cheesefork++
 • WeBWorK: תרגילים, תאריכים והתקדמות
 • grades.cs: תרגילי בית במדעי המחשב
 
@@ -86,7 +86,7 @@ The Cheesefork++ extension brings your Technion course sites into one calendar, 
 
 What it connects:
 • CheeseFork: your schedule and exams
-• Moodle: assignments, due dates and what you've submitted
+• Moodle: assignments, due dates and what you've submitted. Once connected, you can also submit homework from Cheesefork++
 • WeBWorK: homework sets, dates and your progress
 • grades.cs: Computer Science homework
 
@@ -115,7 +115,7 @@ Connects a Technion student's own course sites (CheeseFork, Moodle, WeBWorK and 
 
 | Permission | Text to paste |
 | --- | --- |
-| `webRequest` | Moodle answers its mobile sign-in with a moodlemobile:// link in a redirect header, which a normal page can't read. The extension reads that header only for Moodle's sign-in address, and uses it only in the tab it opened after the student clicked Connect. It never blocks or changes a request. |
+| `webRequest` | Moodle answers its mobile sign-in with a moodlemobile:// link in a redirect header, which a normal page can't read. The extension reads that header only for Moodle's sign-in address, and uses it only in the tab it opened after the student clicked Connect. It never blocks or changes a request. The key inside the link goes only to the student's Cheesefork++ account, which uses it to read their assignments and to submit homework when they ask. |
 | `storage` | Holds the state of a running connection and its result in session storage (memory only) until the Cheesefork++ page collects it once. Also clears settings left by older versions. |
 | Host permission `https://*.technion.ac.il/*` | Moodle and WeBWorK run on several Technion subdomains that change by year. The extension opens the student's own course pages there, with their existing sign-in, to read homework names, dates and progress. |
 | Content scripts on `cheesefork.cf` and `grades.cs.technion.ac.il` (if asked) | Find the student's own calendar link on the page. On CheeseFork the script acts only in a tab the extension opened for connecting. |
@@ -125,7 +125,7 @@ Connects a Technion student's own course sites (CheeseFork, Moodle, WeBWorK and 
 **Data usage.** Tick:
 
 - **Personally identifiable information:** the grades.cs calendar link contains the student's ID number.
-- **Authentication information:** the Moodle link contains an access key, and calendar links are private.
+- **Authentication information:** the Moodle link contains an access key, and calendar links are private. The website uses the key to read the student's assignments, and to submit homework when the student asks. The extension itself never submits anything.
 - **Website content:** homework names, dates and progress.
 
 Leave the others empty, unless the wording on the form clearly covers something the extension does. Then confirm the three statements: the data isn't sold, isn't used for unrelated purposes, and isn't used for credit checks. These answers must match the privacy page.

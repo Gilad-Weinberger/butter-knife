@@ -5,6 +5,7 @@ import { route } from "@/server/http/route";
 import { reply } from "@/server/http/respond";
 import { importCatalog } from "@/server/integrations/catalog-importer";
 import { AppError } from "@/server/http/errors";
+import { purgeLooseImages } from "@/server/services/admin-images.service";
 
 const Query = z.object({ task: z.enum(["catalog", "cleanup"]) });
 
@@ -14,5 +15,7 @@ export const POST = route({ auth: false, skipCsrf: true, query: Query }, async (
   if (query.task === "catalog") return reply(await importCatalog(log));
   const { data, error } = await adminDb().rpc("maintenance_cleanup");
   if (error) throw new AppError("internal", `cleanup failed: ${error.code}`);
-  return reply(data);
+  // The database can't reach the picture files, so they are cleaned from here.
+  const pictures = await purgeLooseImages();
+  return reply({ ...(typeof data === "object" ? data : null), pictures });
 });

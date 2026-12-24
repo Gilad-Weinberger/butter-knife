@@ -51,12 +51,12 @@ const text: LegalText = {
       icon: "link",
       title: "Connecting other services",
       blocks: [
-        { p: "You choose what to connect. When you connect a service, you ask us to read your information there for you, and confirm that the account is yours." },
+        { p: "You choose what to connect. When you connect a service, you ask us to use it there for you, as described here, and confirm that the account is yours." },
         {
           ul: [
             "Connect only your own accounts and links, never someone else's.",
             "Each service has its own rules, and they keep applying to you. If a service or the Technion doesn't allow a connection, don't use it.",
-            "We only read. We never submit work or change anything in those services.",
+            "We only read, with one exception: homework you submit to Moodle yourself, by choosing files and pressing “Yes, submit”. We never submit or change anything on our own.",
             "A service may change, block or end a connection at any time. We may also turn one off, for example if its owner asks.",
             "You can disconnect at any time in Settings → Plugins.",
           ],
@@ -72,7 +72,9 @@ const text: LegalText = {
         {
           ul: [
             "To know what you submitted, we use a Moodle access key, of the kind the Moodle phone app uses.",
-            "The key acts as you. We use it only to read your courses, your assignments and whether you submitted.",
+            "The key acts as you. We use it to read your courses, assignments, course files and submissions, and to submit homework when you ask for it.",
+            "**Submitting is your responsibility.** Check in Moodle that the right files arrived and in time. Our site can fail or be slow, so don't leave it to the last minute. If something doesn't work here, submit in Moodle itself.",
+            "Submitting again replaces the files you submitted before, as it does in Moodle.",
             "Technion rules require permission to use its computer systems. We can't promise that the Technion sees this use as allowed.",
             "Moodle doesn't let students cancel the key. Disconnecting deletes our copy, and the key itself ends when Moodle ends it.",
           ],

@@ -79,6 +79,12 @@ select pg_temp.v('A sees only own profile', 'select count(*) from public.profile
 select pg_temp.t('A updates own display_name', $q$update public.profiles set display_name = 'A2' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'ok:1');
 select pg_temp.t('A updates own faculty', $q$update public.profiles set faculty = 'computer_science' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'ok:1');
 select pg_temp.t('A cannot store a malformed faculty', $q$update public.profiles set faculty = 'Not A Code' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:23514');
+select pg_temp.t('A picks three faculties', $q$update public.profiles set faculties = '{physics,mathematics,computer_science}' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'ok:1');
+select pg_temp.t('A cannot pick four faculties', $q$update public.profiles set faculties = '{physics,mathematics,computer_science,other}' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:23514');
+select pg_temp.t('A cannot pick one faculty twice', $q$update public.profiles set faculties = '{physics,other,physics}' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:23514');
+select pg_temp.t('A cannot store an empty name in the list', $q$update public.profiles set faculties = '{physics,null}' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:23514');
+select pg_temp.t('A cannot store a malformed faculty in the list', $q$update public.profiles set faculties = '{"a,b c"}' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:23514');
+select pg_temp.t('A cannot update B faculties', $q$update public.profiles set faculties = '{other}' where id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, 'ok:0');
 select pg_temp.t('A cannot update B faculty', $q$update public.profiles set faculty = 'other' where id = 'bbbbbbbb-0000-4000-8000-000000000002'$q$, 'ok:0');
 select pg_temp.t('A cannot change own role', $q$update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:42501');
 select pg_temp.t('A cannot verify themselves', $q$update public.profiles set technion_verified_at = now() where id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, 'err:42501');
@@ -317,6 +323,78 @@ select pg_temp.v('service opens a draft', $q$select public.open_feedback_questio
 select pg_temp.v('opening twice is refused', $q$select public.open_feedback_question('cdcdcdcd-0000-4000-8000-000000000002')$q$, 'false');
 select pg_temp.v('each student is notified once', $q$select count(*) = (select count(*) from public.profiles where deleted_at is null) from public.notifications where kind = 'question' and payload ->> 'questionId' = 'cdcdcdcd-0000-4000-8000-000000000002'$q$, 'true');
 reset role;
+
+-- bug reports, pictures, file choices (20261227120100, 20261227120200, 20261227120300) ------------
+insert into public.feedback_images (id, owner_id, path, mime, bytes, width, height) values
+  ('12121212-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', 'rls/1.webp', 'image/webp', 10, 5, 5),
+  ('12121212-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000001', 'rls/2.webp', 'image/webp', 10, 5, 5),
+  ('12121212-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000001', 'rls/3.webp', 'image/webp', 10, 5, 5),
+  ('12121212-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000001', 'rls/4.webp', 'image/webp', 10, 5, 5),
+  ('12121212-0000-4000-8000-000000000005', 'bbbbbbbb-0000-4000-8000-000000000002', 'rls/5.webp', 'image/webp', 10, 5, 5),
+  ('12121212-0000-4000-8000-000000000006', 'aaaaaaaa-0000-4000-8000-000000000001', 'rls/6.webp', 'image/webp', 10, 5, 5);
+create temp table _new (k text primary key, id uuid) on commit drop;
+grant all on _new to authenticated, service_role;
+set local role service_role;
+select pg_temp.t('service saves a request with two pictures', $q$insert into _new select 'request', public.create_feature_request('aaaaaaaa-0000-4000-8000-000000000001', 'rls with pictures', null, array['12121212-0000-4000-8000-000000000002','12121212-0000-4000-8000-000000000001']::uuid[])$q$, 'ok:1');
+select pg_temp.t('a used picture is refused', $q$select public.create_feature_request('aaaaaaaa-0000-4000-8000-000000000001', 'rls reuse', null, array['12121212-0000-4000-8000-000000000001']::uuid[])$q$, 'err:23514');
+select pg_temp.t('a picture of B is refused', $q$select public.create_bug_report('aaaaaaaa-0000-4000-8000-000000000001', 'rls bug', null, null, array['12121212-0000-4000-8000-000000000005']::uuid[])$q$, 'err:23514');
+select pg_temp.t('the same picture twice is refused', $q$select public.create_bug_report('aaaaaaaa-0000-4000-8000-000000000001', 'rls bug', null, null, array['12121212-0000-4000-8000-000000000003','12121212-0000-4000-8000-000000000003']::uuid[])$q$, 'err:23514');
+select pg_temp.t('four pictures are refused', $q$select public.create_bug_report('aaaaaaaa-0000-4000-8000-000000000001', 'rls bug', null, null, array['12121212-0000-4000-8000-000000000003','12121212-0000-4000-8000-000000000004','12121212-0000-4000-8000-000000000006','12121212-0000-4000-8000-000000000005']::uuid[])$q$, 'err:23514');
+select pg_temp.v('a refused report saves nothing', $q$select count(*) from public.bug_reports where reporter_id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, '0');
+select pg_temp.t('service saves a bug report', $q$insert into _new select 'bug', public.create_bug_report('aaaaaaaa-0000-4000-8000-000000000001', 'rls bug', '/app', 'Chrome', array['12121212-0000-4000-8000-000000000003']::uuid[])$q$, 'ok:1');
+select pg_temp.v('service sets a bug status', $q$select public.set_bug_status((select id from _new where k = 'bug'), 'fixed')$q$, 'true');
+select pg_temp.v('the same bug status again', $q$select public.set_bug_status((select id from _new where k = 'bug'), 'fixed')$q$, 'true');
+select pg_temp.v('the reporter is notified once', $q$select count(*) from public.notifications where kind = 'bug_status' and user_id = 'aaaaaaaa-0000-4000-8000-000000000001'$q$, '1');
+select pg_temp.t('an unknown bug status is refused', $q$select public.set_bug_status((select id from _new where k = 'bug'), 'x')$q$, 'err:23514');
+select pg_temp.v('publishing the request', $q$select public.set_feature_request_status((select id from _new where k = 'request'), 'open')$q$, 'true');
+reset role;
+set local role anon;
+select pg_temp.t('anon cannot read bug_reports', $q$select * from public.bug_reports$q$, 'err:42501');
+select pg_temp.t('anon cannot read feedback_images', $q$select * from public.feedback_images$q$, 'err:42501');
+select pg_temp.t('anon cannot read assignment files', $q$select * from public.assignment_files$q$, 'err:42501');
+select pg_temp.t('anon cannot read file choices', $q$select * from public.assignment_file_choices$q$, 'err:42501');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select pg_temp.v('B sees no bug reports of A', $q$select count(*) from public.bug_reports$q$, '0');
+select pg_temp.v('B sees only own picture rows', $q$select count(*) from public.feedback_images$q$, '1');
+select pg_temp.v('B gets the picture ids of a published request, in order', $q$select images::text from public.get_feature_request((select id from _new where k = 'request'))$q$, '{12121212-0000-4000-8000-000000000002,12121212-0000-4000-8000-000000000001}');
+select pg_temp.t('B cannot delete a bug report of A', $q$delete from public.bug_reports$q$, 'ok:0');
+select pg_temp.t('B cannot choose files for an assignment they cannot see', $q$insert into public.assignment_file_choices (user_id, assignment_id, module_ids) values ('bbbbbbbb-0000-4000-8000-000000000002', 'cccccccc-0000-4000-8000-000000000003', '{1}')$q$, 'err:42501');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select pg_temp.v('A sees own bug report', $q$select count(*) from public.bug_reports$q$, '1');
+select pg_temp.t('A cannot insert a bug report directly', $q$insert into public.bug_reports (reporter_id, body) values ('aaaaaaaa-0000-4000-8000-000000000001', 'direct')$q$, 'err:42501');
+select pg_temp.t('A cannot change a bug report', $q$update public.bug_reports set status = 'new'$q$, 'err:42501');
+select pg_temp.t('A cannot insert a picture row', $q$insert into public.feedback_images (owner_id, path, mime, bytes, width, height) values ('aaaaaaaa-0000-4000-8000-000000000001', 'x', 'image/png', 1, 1, 1)$q$, 'err:42501');
+select pg_temp.t('A cannot call create_feature_request', $q$select public.create_feature_request('aaaaaaaa-0000-4000-8000-000000000001', 'rls x')$q$, 'err:42501');
+select pg_temp.t('A cannot call create_bug_report', $q$select public.create_bug_report('aaaaaaaa-0000-4000-8000-000000000001', 'rls x')$q$, 'err:42501');
+select pg_temp.t('A cannot call set_bug_status', $q$select public.set_bug_status((select id from _new where k = 'bug'), 'new')$q$, 'err:42501');
+select pg_temp.v('A sees no stored files', $q$select count(*) from storage.objects where bucket_id = 'feedback-images'$q$, '0');
+select pg_temp.t('A cannot store a file directly', $q$insert into storage.objects (bucket_id, name) values ('feedback-images', 'rls/x.webp')$q$, 'err:42501');
+select pg_temp.t('A chooses files', $q$insert into public.assignment_file_choices (user_id, assignment_id, module_ids) values ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', '{1,2}')$q$, 'ok:1');
+select pg_temp.t('A changes the choice (upsert)', $q$insert into public.assignment_file_choices (user_id, assignment_id, module_ids) values ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', '{}') on conflict (user_id, assignment_id) do update set user_id = excluded.user_id, assignment_id = excluded.assignment_id, module_ids = excluded.module_ids$q$, 'ok:1');
+select pg_temp.t('A cannot choose for B', $q$insert into public.assignment_file_choices (user_id, assignment_id) values ('bbbbbbbb-0000-4000-8000-000000000002', 'cccccccc-0000-4000-8000-000000000003')$q$, 'err:42501');
+select pg_temp.t('A cannot write assignment files', $q$insert into public.assignment_files (user_id, assignment_id, feed_id, course_url) values ('aaaaaaaa-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003', gen_random_uuid(), 'x')$q$, 'err:42501');
+select pg_temp.t('A cannot change assignment files', $q$update public.assignment_files set course_url = 'x'$q$, 'err:42501');
+select pg_temp.t('A cannot choose six files', $q$update public.assignment_file_choices set module_ids = '{1,2,3,4,5,6}'$q$, 'err:23514');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated","client_id":"99999999-0000-4000-8000-000000000009","session_id":"eeeeeeee-0000-4000-8000-000000000005"}', true);
+select pg_temp.v('app sees no bug_reports', $q$select count(*) from public.bug_reports$q$, '0');
+select pg_temp.v('app sees no feedback_images', $q$select count(*) from public.feedback_images$q$, '0');
+select pg_temp.v('app sees no file choices', $q$select count(*) from public.assignment_file_choices$q$, '0');
+select pg_temp.t('app cannot delete a bug report', $q$delete from public.bug_reports$q$, 'ok:0');
+select pg_temp.v('app cannot open a request with pictures', $q$select count(*) from public.get_feature_request((select id from _new where k = 'request'))$q$, '0');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select pg_temp.t('A deletes own bug report', $q$delete from public.bug_reports$q$, 'ok:1');
+reset role;
+select pg_temp.v('its picture row stays, to be cleaned up', $q$select (bug_id is null and owner_id is not null)::text from public.feedback_images where id = '12121212-0000-4000-8000-000000000003'$q$, 'true');
+delete from auth.users where id = 'bbbbbbbb-0000-4000-8000-000000000002';
+select pg_temp.v('deleting an account keeps the picture row for cleanup', $q$select (owner_id is null)::text from public.feedback_images where id = '12121212-0000-4000-8000-000000000005'$q$, 'true');
 
 select label, got, expected, got = expected as pass from _r order by pass, label;
 rollback;

@@ -60,7 +60,7 @@ it("says how long ago, without repeating the number", () => {
 
 describe("contracts", () => {
   it("trims a request and drops an empty body", () => {
-    expect(CreateRequestBody.parse({ title: "  Dark mode ", body: "  " })).toEqual({ title: "Dark mode", body: undefined });
+    expect(CreateRequestBody.parse({ title: "  Dark mode ", body: "  " })).toEqual({ title: "Dark mode", body: undefined, images: [] });
     expect(CreateRequestBody.parse({ title: "abc", body: "one\ntwo" }).body).toBe("one\ntwo");
   });
   it("refuses short, long and control-character titles, and extra fields", () => {

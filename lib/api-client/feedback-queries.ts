@@ -2,9 +2,11 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
+  AdminBugsResponse,
   AdminQuestionSchema,
   AdminRequestSchema,
   AdminSummarySchema,
+  BugSchema,
   CommentsResponse,
   CreatedCommentSchema,
   CreatedRequestSchema,
@@ -12,13 +14,18 @@ import {
   FeedResponse,
   QuestionResultsSchema,
   QuestionSchema,
+  UploadedImageSchema,
+  type AdminBugsData,
   type AdminQuestion,
   type AdminRequest,
   type AdminSummary,
   type Answer,
+  type Bug,
+  type BugStatus,
   type Comment,
   type CommentsData,
   type CreatedComment,
+  type CreateBug,
   type CreateRequest,
   type FeatureRequest,
   type FeatureStatus,
@@ -29,6 +36,7 @@ import {
   type QuestionInput,
   type QuestionResults,
   type SettableStatus,
+  type UploadedImage,
 } from "@/shared/contracts/feedback";
 import { NotificationsResponse, type MarkRead, type NotificationsData } from "@/shared/contracts/notifications";
 import { useGuest } from "@/lib/guest";
@@ -44,9 +52,11 @@ const fk = {
   request: (id: string) => ["feedback", "request", id] as const,
   comments: (id: string) => ["feedback", "comments", id] as const,
   questions: ["feedback", "questions"] as const,
+  bugs: ["feedback", "bugs"] as const,
   admin: ["feedback-admin"] as const,
   adminSummary: ["feedback-admin", "summary"] as const,
   adminRequests: ["feedback-admin", "requests"] as const,
+  adminBugs: ["feedback-admin", "bugs"] as const,
   adminQuestions: ["feedback-admin", "questions"] as const,
 };
 
@@ -142,6 +152,39 @@ export function useDeleteRequest() {
   });
 }
 
+// --- pictures and bug reports --------------------------------------------------------------
+
+export const uploadImage = (raw: Blob, signal: AbortSignal) => api<UploadedImage>(`${FEEDBACK}/images`, UploadedImageSchema, { method: "POST", raw, signal });
+export const imageUrl = (id: string) => `${FEEDBACK}/images/${id}`;
+
+/** My own reports. */
+export function useMyBugs() {
+  return useQuery({ queryKey: fk.bugs, queryFn: ({ signal }) => api<Bug[]>(`${FEEDBACK}/bugs`, z.array(BugSchema), { signal }) });
+}
+
+export function useCreateBug() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: CreateBug; key: string }) => api<{ id: string }>(`${FEEDBACK}/bugs`, CreatedRequestSchema, { method: "POST", body, idempotencyKey: key }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: fk.bugs });
+      void qc.invalidateQueries({ queryKey: fk.admin });
+    },
+  });
+}
+
+export function useDeleteBug() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`${FEEDBACK}/bugs/${id}`, null, { method: "DELETE" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: fk.bugs });
+      void qc.invalidateQueries({ queryKey: fk.notifications });
+      void qc.invalidateQueries({ queryKey: fk.admin });
+    },
+  });
+}
+
 // --- comments ---------------------------------------------------------------------------
 
 type Comments = InfiniteData<CommentsData, number>;
@@ -231,6 +274,15 @@ export function useAdminRequests(status: FeatureStatus) {
   return useQuery({ queryKey: [...fk.adminRequests, status], queryFn: ({ signal }) => api<AdminRequest[]>(`${ADMIN}/requests?status=${status}`, z.array(AdminRequestSchema), { signal }) });
 }
 
+export function useAdminBugs(status: BugStatus) {
+  return useInfiniteQuery({
+    queryKey: [...fk.adminBugs, status],
+    queryFn: ({ pageParam, signal }) => api<AdminBugsData>(`${ADMIN}/bugs?status=${status}&offset=${pageParam}`, AdminBugsResponse, { signal }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.nextOffset,
+  });
+}
+
 export function useAdminQuestions() {
   return useQuery({ queryKey: fk.adminQuestions, queryFn: ({ signal }) => api<AdminQuestion[]>(`${ADMIN}/questions`, z.array(AdminQuestionSchema), { signal }) });
 }
@@ -250,6 +302,8 @@ function useAdminMutation<V>(run: (v: V) => Promise<unknown>) {
 
 export const useSetRequestStatus = () =>
   useAdminMutation(({ id, status }: { id: string; status: SettableStatus }) => api<void>(`${ADMIN}/requests/${id}`, null, { method: "PATCH", body: { status } }));
+
+export const useSetBugStatus = () => useAdminMutation(({ id, status }: { id: string; status: BugStatus }) => api<void>(`${ADMIN}/bugs/${id}`, null, { method: "PATCH", body: { status } }));
 
 export const useSaveQuestion = () =>
   useAdminMutation(({ id, body }: { id: string | null; body: QuestionInput }) =>

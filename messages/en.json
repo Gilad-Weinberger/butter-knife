@@ -145,7 +145,7 @@
           "time": "about 3 minutes, one time",
           "body": "Everything in the first option, and assignments you submit on Moodle get marked \"Submitted\" on their own.",
           "needs": "You sign in to Moodle once and copy some text back. We'll walk you through every click.",
-          "note": "Good to know: this gives CheeseFork++ the same access the Moodle phone app has. We use it only to read your assignments, keep it encrypted, and you can disconnect it anytime in Settings."
+          "note": "Good to know: this gives CheeseFork++ the same access the Moodle phone app has. We use it to read your assignments, and to submit homework only when you ask. It's kept encrypted, and you can disconnect it anytime in Settings."
         }
       },
       "status": {
@@ -157,7 +157,7 @@
         "placeholder": "Paste what you copied here…",
         "connect": "Connect",
         "connecting": "Connecting…",
-        "privacy": "We keep only an encrypted access key, used to read your assignments. Your password and the rest of what you paste are never stored.",
+        "privacy": "We keep only an encrypted access key, used to read your assignments and to submit homework when you ask. Your password and the rest of what you paste are never stored.",
         "mobile": "This step needs a computer. Open CheeseFork++ on a computer to finish it, or pick \"Just my deadlines\" for now.",
         "changedMind": "Changed my mind, just deadlines",
         "fallback": "Let's do it the simple way for now. You can add submitted tracking later in Settings.",
@@ -196,7 +196,7 @@
         "connecting": "Connecting…",
         "cancel": "Cancel",
         "manual": "Connect by hand instead",
-        "privacy": "We keep only an encrypted access key, used to read your assignments. Your password never reaches us, and the extension keeps nothing.",
+        "privacy": "We keep only an encrypted access key, used to read your assignments and to submit homework when you ask. Your password never reaches us, and the extension keeps nothing.",
         "errors": {
           "notInstalled": "We can't reach the extension. Check that it's installed and turned on, then try again.",
           "extension": "Something went wrong in the extension. Try again.",
@@ -269,13 +269,12 @@
       }
     },
     "extension": {
-      "title": "Add the extension",
-      "sub": "It connects the tools you picked. Add it, then start when you're ready.",
+      "title": "Connect your tools",
+      "sub": "The extension connects them for you, one after another.",
       "installTitle": "Add the Cheesefork++ Chrome extension",
       "installBody": "It opens in a new tab. Come back here when it's added: this page notices on its own.",
       "get": "Get the extension",
       "waitingInstall": "Waiting for the extension…",
-      "installed": "Extension added (version {version}).",
       "moodleTitle": "Connect Moodle",
       "alreadyConnected": "Moodle is already connected.",
       "without": "Continue without the extension",
@@ -304,10 +303,7 @@
         "gradescope": "Read in the background. If you're signed out, it opens in a new tab: sign in, and it closes by itself.",
         "cheesefork": "Opens CheeseFork in a new tab and takes your calendar link from its Export window. If you're signed out, sign in there. It closes by itself."
       },
-      "handsOff": "Don't touch the computer while it connects.",
-      "handsOffGrpp": "Don't touch the computer while it connects, except on the grades.cs site.",
-      "startNote": "Tabs open and close by themselves. Only if a site asks you to sign in, sign in there.",
-      "start": "Start connecting",
+      "start": "Connect",
       "state": {
         "pending": "Waiting",
         "active": "In progress",
@@ -331,6 +327,24 @@
       },
       "cheesefork": {
         "connected": "CheeseFork is connected."
+      },
+      "explain": {
+        "title": "What happens when you press Connect",
+        "tabs": "Tabs open and close by themselves. Let them work, and don't close them.",
+        "signIn": "If a site asks you to sign in, sign in there as usual.",
+        "back": "You come back here at the end, and this page always says what to do next.",
+        "tools": "We'll connect: {tools}"
+      },
+      "now": {
+        "title": "What to do now",
+        "cheesefork": "CheeseFork is open in another tab. If it asks you to sign in, sign in there. Otherwise, just wait: the tab closes by itself.",
+        "moodle": "Sign in to Moodle in the tab that opened. After that, wait: it closes by itself and brings you back here.",
+        "webwork": "Nothing to do. We're reading WeBWorK in the background, and it can take a minute.",
+        "grpp": "In the grades.cs tab, sign in and open the Auto-update page. The exact path is in the list below.",
+        "gradescope": "Usually nothing. If Gradescope opened in a new tab, sign in there and it closes by itself.",
+        "between": "Wait a moment, we're moving to the next site.",
+        "failed": "{items}: didn't connect this time. That's fine, the rest continues. You can try again in the list below, or later.",
+        "noExtension": "The extension stopped answering. Check that it's still installed and turned on."
       }
     },
     "grpp": {
@@ -364,9 +378,8 @@
       }
     },
     "faculty": {
-      "title": "Which faculty are you in?",
-      "sub": "We use it to offer you the right tools. You can change it later in Settings.",
-      "search": "Search faculties"
+      "title": "Which faculties are you in?",
+      "sub": "Pick up to 3. We use it to offer you the right tools. You can change it later in Settings."
     },
     "tools": {
       "title": "What should we connect?",
@@ -445,7 +458,7 @@
     "feedBroken": "A plugin stopped working.",
     "feedDegraded": "A plugin is having trouble.",
     "fixFeed": "Fix it",
-    "refreshSources": "Refresh WeBWorK and grades.cs",
+    "refreshSources": "Refresh all tools",
     "refreshFailed": "Refresh failed. Try again in a moment.",
     "refreshRateLimited": "Too many refreshes. Try again in a few minutes.",
     "filterCount": "{label}: {count, plural, =0 {none} one {# item} other {# items}}",
@@ -525,7 +538,9 @@
     "deleted": "Block deleted",
     "close": "Close",
     "saveFailed": "Couldn't save.",
-    "partsSubmitted": "{done} of {total} submitted"
+    "partsSubmitted": "{done} of {total} submitted",
+    "deleteFailed": "Couldn't delete the block.",
+    "submit": "Submit"
   },
   "item": {
     "source": {
@@ -590,7 +605,9 @@
       "failed": "Couldn't save. Try again.",
       "separated": "You separated this one, so it isn't joined automatically.",
       "rejoin": "Join again"
-    }
+    },
+    "files": "Assignment files",
+    "submitToMoodle": "Submit to Moodle"
   },
   "notes": {
     "label": "My notes",
@@ -647,7 +664,8 @@
     "undo": "Undo",
     "fullPage": "Open the full page",
     "close": "Close",
-    "help": "This list"
+    "help": "This list",
+    "searchAll": "Search from any page"
   },
   "settings": {
     "sections": "Settings sections",
@@ -711,8 +729,7 @@
     "deleteFinal": "Delete forever",
     "deleteFailed": "Couldn't delete the account.",
     "plugins": "Plugins",
-    "faculty": "Faculty",
-    "facultyNone": "Choose a faculty",
+    "faculty": "Faculties",
     "privacyPolicy": "Privacy Policy",
     "termsOfService": "Terms of Service",
     "analytics": "Usage statistics",
@@ -759,7 +776,7 @@
       "trackingOff": "Off. Turn it on and assignments you submit on Moodle get marked Submitted on their own.",
       "f1": "Puts every assignment and quiz deadline on your calendar, and updates it when it moves.",
       "f2": "With submitted tracking, marks what you hand in on Moodle as Submitted.",
-      "data": "We keep your calendar link and, for submitted tracking, an access key. Both are encrypted and used only to read your assignments. We never store your Technion password.",
+      "data": "We keep your calendar link and, for submitted tracking, an access key. Both are encrypted. They are used to read your assignments, and the key also to submit homework when you ask. We never store your Technion password.",
       "keyNote": "This deletes our copy of the access key. Moodle may keep the key valid on its side until it expires, and changing your Technion password doesn't end it.",
       "webworkNote": "WeBWorK stops updating too, because it is read through Moodle."
     },
@@ -980,7 +997,7 @@
     "title": "Feedback",
     "back": "Back to the calendar",
     "dotQuestion": "A new question",
-    "dotPending": "Requests are waiting for approval",
+    "dotPending": "Something is waiting for you in Manage",
     "switch": "View",
     "feed": "Requests",
     "requests": "Feature requests",
@@ -1022,7 +1039,7 @@
     "vote": "Vote for “{title}”, {count, plural, one {# vote} other {# votes}}",
     "delete": "Delete",
     "deleteConfirm": "Yes, delete",
-    "deleteNote": "The request, its votes and its comments will be deleted.",
+    "deleteNote": "The request, its pictures, votes and comments will be deleted.",
     "deleted": "Request deleted",
     "cancel": "Cancel",
     "suggest": "Suggest a feature",
@@ -1092,6 +1109,41 @@
       "answered": "{count, plural, one {# answer} other {# answers}}",
       "skipped": "{count} skipped",
       "over100": "People could pick several, so the total can pass 100%."
+    },
+    "write": "Write to us",
+    "pictures": {
+      "label": "Pictures (optional, up to {max})",
+      "add": "Add, paste or drop pictures",
+      "one": "Picture {n}",
+      "count": "{count, plural, one {1 picture} other {# pictures}}",
+      "uploading": "Uploading…",
+      "remove": "Remove picture {n}",
+      "retry": "Try picture {n} again",
+      "enlarge": "Enlarge",
+      "full": "Up to {max} pictures. The rest weren't added.",
+      "problem": {
+        "failed": "A picture didn't upload. Try it again or remove it.",
+        "tooMany": "Too many pictures in a short time. Try again later, or send without it.",
+        "unreadable": "This browser can't open that picture. Try a JPG or PNG, or a screenshot of it."
+      }
+    },
+    "bug": {
+      "report": "Report a bug",
+      "label": "What went wrong?",
+      "privacy": "Only admins will see it, with your name.\nWe attach the page you were on and your browser's name and version.",
+      "sent": "Thanks! Your report was sent",
+      "mine": "Your bug reports (only you see these)",
+      "delete": "Delete report",
+      "deleteConfirm": "Yes, delete",
+      "deleted": "Report deleted",
+      "title": "Bugs",
+      "none": "No bugs with this status.",
+      "status": {
+        "new": "New",
+        "in_progress": "In progress",
+        "fixed": "Fixed",
+        "closed": "Closed"
+      }
     }
   },
   "notifications": {
@@ -1109,6 +1161,12 @@
       "done": "Your request <title></title> is done",
       "declined": "Your request <title></title> was declined",
       "hidden": "Your request <title></title> wasn't published"
+    },
+    "bug": {
+      "new": "Your bug report <title></title> was reopened",
+      "in_progress": "We're working on your bug report <title></title>",
+      "fixed": "The bug you reported is fixed: <title></title>",
+      "closed": "Your bug report <title></title> was closed"
     }
   },
   "analyticsNotice": {
@@ -1117,5 +1175,98 @@
     "policy": "Privacy policy",
     "settings": "Settings",
     "close": "Got it"
+  },
+  "facultyPicker": {
+    "search": "Search faculties",
+    "chosen": "Chosen faculties",
+    "count": "{count} of {max}",
+    "remove": "Remove {name}",
+    "full": "That's the most you can pick. Remove one to choose another.",
+    "keepOne": "Keep at least one faculty.",
+    "noResults": "No faculty matches the search."
+  },
+  "search": {
+    "title": "Search assignments and tasks",
+    "button": "Search",
+    "placeholder": "Name, course or number",
+    "dueSoon": "Due next",
+    "results": "Results",
+    "none": "Nothing found.",
+    "start": "Start typing to search.",
+    "count": "{count, plural, =0 {Nothing found} one {1 result} other {# results}}"
+  },
+  "files": {
+    "title": "Assignment files",
+    "loading": "Looking for files in Moodle…",
+    "failed": "Couldn't load files.",
+    "none": "No file found.",
+    "choose": "Choose one",
+    "coursePage": "Course page in Moodle",
+    "found": "Found in the course page.",
+    "notThis": "Not this file?",
+    "chosen": "Your choice.",
+    "change": "Change",
+    "more": "{count, plural, one {Show 1 more file} other {Show # more files}}",
+    "chooseTitle": "Choose this homework's file",
+    "search": "Search files",
+    "folder": "Folder",
+    "noneOfThese": "None of these",
+    "noMatch": "Nothing found.",
+    "courseEmpty": "There are no files on the course page.",
+    "save": "Save",
+    "saveFailed": "Couldn't save. Try again."
+  },
+  "submit": {
+    "checking": "Checking with Moodle…",
+    "back": "Back",
+    "continue": "Continue",
+    "yes": "Yes, submit",
+    "files": "Your files",
+    "drop": "Drop files here, or browse",
+    "limits": "{count, plural, one {1 file, up to {size}} other {up to # files, {size} each}}",
+    "already": "Already submitted:",
+    "alreadyDraft": "Saved in Moodle as a draft, not submitted yet:",
+    "remove": "Remove {name}",
+    "uploaded": "Uploaded",
+    "bigInMoodle": "Submit it in Moodle",
+    "reviewTitle": "Submit to {course}, {title}?",
+    "replaces": "Replaces what you submitted before:",
+    "replacesDraft": "Replaces your draft in Moodle:",
+    "late": "The due date has passed. This will count as late.",
+    "team": "This submits for your whole group.",
+    "sendingFile": "Uploading file {n} of {total}…",
+    "submitting": "Submitting, and checking that Moodle has it…",
+    "done": "Moodle has your files, {time}",
+    "result": {
+      "draft": "Moodle saved your files as a draft. They are not submitted yet. Finish submitting in Moodle.",
+      "unconfirmed": "We couldn't confirm that Moodle has your files. Check in Moodle before trying again.",
+      "refused": "Moodle didn't accept the submission. Nothing changed there. You can submit in Moodle."
+    },
+    "error": {
+      "check": "We couldn't reach Moodle. Try again in a minute.",
+      "upload": "The upload failed. Nothing was submitted. Try again.",
+      "notSent": "Nothing was submitted. Try again.",
+      "tooMany": "Too many tries in a short time. Nothing was submitted. Try later, or submit in Moodle."
+    },
+    "problem": {
+      "badName": "{name}: rename the file and choose it again.",
+      "empty": "{name} is empty.",
+      "type": "{name}: Moodle doesn't take this file type here.",
+      "moodleLimit": "{name} is too large. This assignment takes files up to {size}.",
+      "tooBig": "{name} is too large to send from here (up to {size}).",
+      "twice": "{name} is already in the list.",
+      "tooMany": "{name} wasn't added: this assignment takes up to {max} files."
+    },
+    "reason": {
+      "off": "Submitting from here is off right now. Submit in Moodle.",
+      "not_connected": "Moodle isn't connected, or the connection expired. Reconnect it in Settings, or submit in Moodle.",
+      "not_assignment": "This isn't a file submission in Moodle. Open it there.",
+      "unsupported": "Moodle doesn't allow submitting this from here. Submit in Moodle.",
+      "other_type": "This assignment needs something we can't send from here. Submit in Moodle.",
+      "not_open": "Submitting hasn't opened yet.",
+      "closed": "Submitting is closed.",
+      "locked": "Moodle doesn't let you change this submission now.",
+      "statement_unavailable": "You need to accept a statement that Moodle shows only on its own page. Submit in Moodle."
+    }
   }
 }

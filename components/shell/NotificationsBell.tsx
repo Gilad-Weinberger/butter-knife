@@ -1,5 +1,5 @@
 "use client";
-import { Bell, CalendarClock, Lightbulb, MessageCircleQuestion } from "lucide-react";
+import { Bell, Bug, CalendarClock, Lightbulb, MessageCircleQuestion } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { NotifyDot } from "@/components/ui/NotifyDot";
@@ -9,7 +9,7 @@ import { localized } from "@/shared/domain/feedback";
 import type { Notification } from "@/shared/contracts/notifications";
 import { useDetailsMenu } from "./use-details-menu";
 
-const ICONS = { deadline_moved: CalendarClock, request_status: Lightbulb, question: MessageCircleQuestion } as const;
+const ICONS = { deadline_moved: CalendarClock, request_status: Lightbulb, bug_status: Bug, question: MessageCircleQuestion } as const;
 const hrefOf = (n: Notification) => (n.kind === "deadline_moved" ? `/app/a/${n.assignmentId}` : "/app/feedback");
 
 export function NotificationsBell() {
@@ -84,6 +84,7 @@ function Row({ n, onOpen }: { n: Notification; onOpen: () => void }) {
           <span className="block break-words">
             {n.kind === "deadline_moved" && t.rich("deadlineMoved", { title, date: formatDateTime(n.to, locale) })}
             {n.kind === "request_status" && t.rich(`request.${n.status}`, { title })}
+            {n.kind === "bug_status" && t.rich(`bug.${n.status}`, { title })}
             {n.kind === "question" && t.rich("question", { title })}
           </span>
           <span className="mt-0.5 block text-meta text-muted">

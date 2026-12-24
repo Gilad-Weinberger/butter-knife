@@ -24,11 +24,11 @@ export function ToolsStep() {
   const [choice, setChoice] = useState<PluginId[] | null>(null);
   const [error, setError] = useState(false);
 
-  const faculty = me.data?.faculty ?? null;
+  const faculties = me.data?.faculties ?? [];
   const saved = me.data?.prefs.onboardingTools;
-  const offered = availablePlugins(faculty);
+  const offered = availablePlugins(faculties);
   const connected = offered.filter((id) => pluginState(id, feeds.data ?? [], semester) !== "available");
-  const initial = selectedTools(saved, faculty);
+  const initial = selectedTools(saved, faculties);
   // First time here: what is already connected starts ticked too.
   const tools = choice?.filter((id) => offered.includes(id)) ?? (saved ? initial : offered.filter((id) => initial.includes(id) || connected.includes(id)));
   const loading = me.isPending || feeds.isPending;

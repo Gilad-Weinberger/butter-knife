@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { CourseListEditor, draftToPut, toDraft, type DraftCourse } from "@/components/onboarding/CourseListEditor";
 import { PluginsSection } from "@/components/plugins/PluginsSection";
+import { FacultyPicker } from "./FacultyPicker";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { Toaster } from "@/components/ui/Toaster";
@@ -12,7 +13,7 @@ import { api, ApiError } from "@/lib/api-client/fetcher";
 import { useActiveSemester, useEnrollments, useMe, usePatchMe, usePutEnrollments } from "@/lib/api-client/queries";
 import { announce, toastError } from "@/lib/stores/toast";
 import { applyTheme } from "@/lib/theme";
-import { FACULTIES, type Faculty } from "@/shared/domain/faculty";
+import type { Faculty } from "@/shared/domain/faculty";
 import { SETTINGS_SECTIONS, parsePluginTab, parseSettingsHash, type SettingsSection } from "@/shared/domain/plugins";
 
 const SECTION_ICONS: Record<SettingsSection, LucideIcon> = { account: UserRound, plugins: Blocks, courses: BookOpen, privacy: Shield };
@@ -107,7 +108,6 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
 function Account() {
   const t = useTranslations("settings");
   const ts = useTranslations("shell.theme");
-  const tf = useTranslations("faculties");
   const me = useMe();
   const patch = usePatchMe();
   if (!me.data) return <div className="h-48 animate-pulse rounded-card bg-surface" />;
@@ -126,29 +126,7 @@ function Account() {
             window.location.reload();
           }}
         />
-        <div className="grid gap-1.5">
-          <label htmlFor="faculty" className="text-meta font-semibold text-muted">
-            {t("faculty")}
-          </label>
-          <select
-            id="faculty"
-            value={me.data.faculty ?? ""}
-            disabled={patch.isPending}
-            onChange={(e) => patch.mutate({ faculty: e.target.value as Faculty }, { onSuccess: () => announce(t("saved")), onError: () => toastError(t("saveFailed")) })}
-            className="h-11 w-full max-w-sm rounded-input bg-paper px-3 text-body outline-none focus-visible:shadow-(--focus-ring)"
-          >
-            {me.data.faculty === null && (
-              <option value="" disabled>
-                {t("facultyNone")}
-              </option>
-            )}
-            {FACULTIES.map((f) => (
-              <option key={f} value={f}>
-                {tf(f)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Faculties saved={me.data.faculties} />
         <Choice
           label={t("theme")}
           value={me.data.theme}
@@ -167,6 +145,30 @@ function Account() {
         <p className="text-meta text-muted">{t("genderHint")}</p>
       </div>
     </Section>
+  );
+}
+
+/** Saves each change at once. The ticks show the new choice while it is being saved. */
+function Faculties({ saved }: { saved: Faculty[] }) {
+  const t = useTranslations("settings");
+  const patch = usePatchMe();
+  const [saving, setSaving] = useState<Faculty[] | null>(null);
+  const save = async (next: Faculty[]) => {
+    setSaving(next);
+    try {
+      await patch.mutateAsync({ faculties: next });
+      announce(t("saved"));
+    } catch {
+      toastError(t("saveFailed"));
+    } finally {
+      setSaving(null);
+    }
+  };
+  return (
+    <div className="grid max-w-md gap-1.5">
+      <p className="text-meta font-semibold text-muted">{t("faculty")}</p>
+      <FacultyPicker label={t("faculty")} value={saving ?? saved} onChange={(next) => void save(next)} disabled={saving !== null} keepOne listClassName="max-h-64" />
+    </div>
   );
 }
 

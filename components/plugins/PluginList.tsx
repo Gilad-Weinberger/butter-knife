@@ -17,7 +17,7 @@ export function PluginList({ headingId, tab }: { headingId: string; tab: PluginT
   const me = useMe();
   const feeds = useFeeds();
   const grants = useOauthGrants();
-  const rows: Row[] = visiblePlugins(me.data?.faculty ?? null, feeds.data ?? [], semester).map((id) => ({ id, state: pluginState(id, feeds.data ?? [], semester) }));
+  const rows: Row[] = visiblePlugins(me.data?.faculties ?? [], feeds.data ?? [], semester).map((id) => ({ id, state: pluginState(id, feeds.data ?? [], semester) }));
   // MCP connections. Offered once the owner turns the flag on; a student who already connected it always sees it.
   const claude = (grants.data?.length ?? 0) > 0;
   const mcp: Row[] = claude || me.data?.flags.claude ? [{ id: CLAUDE_PLUGIN, state: grants.isError ? "unknown" : claude ? "ok" : "available" }] : [];

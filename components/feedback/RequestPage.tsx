@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api-client/fetcher";
 import { useFeatureRequest } from "@/lib/api-client/feedback-queries";
 import type { FeatureRequest } from "@/shared/contracts/feedback";
 import { Comments } from "./Comments";
+import { Gallery } from "./Gallery";
 import { DeleteRequest, PublishedDate, VoteButton } from "./RequestFeed";
 import { ListState, StatusDot, isUnpublished } from "./parts";
 
@@ -62,6 +63,7 @@ function RequestDetails({ r }: { r: FeatureRequest }) {
           {r.body}
         </p>
       )}
+      <Gallery images={r.images} large />
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-meta text-muted">
         {r.publishedAt && <PublishedDate iso={r.publishedAt} />}
         {r.mine && <span>{t("yours")}</span>}

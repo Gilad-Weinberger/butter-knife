@@ -57,3 +57,10 @@ export function formatMinutes(min: number, locale: string): string {
   if (locale.startsWith("he")) return h && m ? `${nf.format(h)} ש׳ ${nf.format(m)} ד׳` : h ? `${nf.format(h)} ש׳` : `${nf.format(m)} ד׳`;
   return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
 }
+
+/** "240 KB", "1.2 MB", kept in that order inside Hebrew text too. */
+export function formatSize(bytes: number, locale: string): string {
+  const mega = bytes >= 1_000_000;
+  const value = mega ? bytes / 1_000_000 : Math.max(1, Math.round(bytes / 1000));
+  return `\u2066${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)} ${mega ? "MB" : "KB"}\u2069`;
+}

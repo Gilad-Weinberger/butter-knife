@@ -14,7 +14,7 @@ export function PluginsSection({ plugin: asked, tab }: { plugin: SettingsPluginI
   const feeds = useFeeds();
   const semester = useActiveSemester();
   // A link to a plugin this student isn't offered (grades.cs outside Computer Science) shows the list.
-  const hidden = asked !== null && asked !== CLAUDE_PLUGIN && me.data && feeds.data && !visiblePlugins(me.data.faculty, feeds.data, semester).includes(asked);
+  const hidden = asked !== null && asked !== CLAUDE_PLUGIN && me.data && feeds.data && !visiblePlugins(me.data.faculties, feeds.data, semester).includes(asked);
   const plugin = hidden ? null : asked;
   // Moving between the list and a plugin replaces the content: take the focus along.
   const shown = useRef(plugin);

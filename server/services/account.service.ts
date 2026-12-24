@@ -4,6 +4,7 @@ import type { Session } from "../auth/session";
 import { adminDb } from "../db/admin";
 import { AppError, fromDbError } from "../http/errors";
 import { logger, hashId } from "../observability/logger";
+import { exportImages, imagesOf, purgeImages } from "./admin-images.service";
 
 /**
  * Account export (PRD FR-PRIV, GDPR-style portability) and deletion (plan C13:
@@ -27,7 +28,7 @@ function toIcs(entries: Array<{ uid: string; title: string; start: string; end: 
 export async function exportAccount(session: Session): Promise<Uint8Array> {
   const db = session.db;
   const uid = session.userId;
-  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications] = await Promise.all([
+  const [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications, bugs, fileChoices, files, pictures] = await Promise.all([
     db.from("profiles").select("*").eq("id", uid).maybeSingle(),
     db.from("enrollments").select("source, hidden, color_override, created_at, courses(semester, number, name_he, name_en)").eq("user_id", uid),
     db.from("feeds").select("kind, semester, display_mask, host, status, created_at, last_ok_at").eq("user_id", uid),
@@ -38,13 +39,17 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     db.from("user_assignment_overrides").select("assignment_id, due_at, origin").eq("user_id", uid),
     db.from("calendar_events").select("kind, title, location, starts_at, ends_at, all_day").eq("user_id", uid),
     db.from("gradescope_items").select("assignment_id, base_id, origin, submitted, seen_at, assignments!gradescope_items_assignment_id_fkey(title, due_at)").eq("user_id", uid),
-    db.from("feature_requests").select("title, body, status, votes, created_at, published_at").eq("author_id", uid),
+    db.from("feature_requests").select("title, body, status, votes, created_at, published_at, feedback_images(path)").eq("author_id", uid),
     db.from("feature_votes").select("request_id, created_at").eq("user_id", uid),
     db.from("feature_comments").select("request_id, body, created_at").eq("author_id", uid),
     db.from("feedback_answers").select("question_id, option_ids, body, skipped, created_at").eq("user_id", uid),
     db.from("notifications").select("kind, payload, created_at, read_at").eq("user_id", uid),
+    db.from("bug_reports").select("body, page, browser, status, created_at, status_changed_at, feedback_images(path)").eq("reporter_id", uid),
+    db.from("assignment_file_choices").select("assignment_id, module_ids, updated_at").eq("user_id", uid),
+    db.from("assignment_files").select("assignment_id, course_url, files, fetched_at").eq("user_id", uid),
+    exportImages(uid),
   ]);
-  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications]) {
+  for (const r of [profile, enrollments, feeds, states, estimates, tasks, blocks, overrides, events, gradescope, requests, votes, comments, answers, notifications, bugs, fileChoices, files]) {
     if (r.error) throw fromDbError(r.error);
   }
 
@@ -66,7 +71,7 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
 
   return zipSync({
     "README.txt": strToU8(
-      "Cheesefork++ data export\n\nJSON files hold everything stored about your account. calendar.ics holds your deadlines and work blocks.\nFeed links are secrets and are not included; only their masked form is.\n",
+      "Cheesefork++ data export\n\nJSON files hold everything stored about your account. calendar.ics holds your deadlines and work blocks. pictures/ holds the pictures you added to requests and bug reports.\nFeed links are secrets and are not included; only their masked form is.\n",
     ),
     "profile.json": json({ email: session.email, ...profile.data }),
     "enrollments.json": json(enrollments.data),
@@ -82,6 +87,11 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
     "feature-votes.json": json(votes.data),
     "feature-comments.json": json(comments.data),
     "feedback-answers.json": json(answers.data),
+    "bug-reports.json": json(bugs.data),
+    "assignment-file-choices.json": json(fileChoices.data),
+    "assignment-files.json": json(files.data),
+    // Already compressed: stored as they are.
+    ...Object.fromEntries(pictures.map((p) => [`pictures/${p.name}`, [p.bytes, { level: 0 }] as [Uint8Array, { level: 0 }]])),
     "notifications.json": json(notifications.data),
     "calendar.ics": strToU8(ics),
   });
@@ -89,10 +99,12 @@ export async function exportAccount(session: Session): Promise<Uint8Array> {
 
 export async function deleteAccount(session: Session): Promise<void> {
   const admin = adminDb();
+  const pictures = await imagesOf(session.userId, "all");
   await admin.from("audit_log").insert({ actor_id: null, action: "account.delete", target_type: "user", target_id: hashId(session.userId) });
   const { error } = await admin.auth.admin.deleteUser(session.userId);
   if (error) {
     logger.error("account.delete_failed", { status: error.status });
     throw new AppError("internal", "Account deletion failed");
   }
+  await purgeImages(pictures);
 }

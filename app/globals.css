@@ -187,7 +187,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-:focus-visible {
+/* A dialog takes focus as a whole when it opens: the ring belongs on what's inside it. */
+:where(:not([role="dialog"], [data-step])):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
   border-radius: 6px;
@@ -363,7 +364,8 @@ body {
   }
 }
 
-.peek-in {
+.peek-in,
+.card-in {
   animation: peek-in var(--dur-base) ease-out both;
 }
 @keyframes peek-in {
@@ -373,7 +375,8 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .peek-in {
+  .peek-in,
+  .card-in {
     animation: none;
   }
 }

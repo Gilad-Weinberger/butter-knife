@@ -136,7 +136,7 @@ describe("sign-in attempt cookie", () => {
     const [payload, mac] = sealed.split(".");
     const forged = Buffer.from(JSON.stringify({ ...attempt, w: "https://evil.example" })).toString("base64url");
     expect(svc.openAttempt(`${forged}.${mac}`, user)).toBeNull();
-    expect(svc.openAttempt(`${payload}.x${mac!.slice(1)}`, user)).toBeNull();
+    expect(svc.openAttempt(`${payload}.${mac![0] === "x" ? "y" : "x"}${mac!.slice(1)}`, user)).toBeNull();
     expect(svc.openAttempt(undefined, user)).toBeNull();
   });
 
