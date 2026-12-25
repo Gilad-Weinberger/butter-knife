@@ -5,7 +5,7 @@ import { classifySubmissions, statusIntervalMinutes, type MoodleCalendarEvent } 
 vi.mock("@/server/env", () => ({
   appOrigin: () => "http://localhost:3000",
   isDev: () => true,
-  env: () => ({ SUPABASE_SECRET_KEY: "unit-test-only-".padEnd(40, "x") }),
+  env: () => ({ SUPABASE_SECRET_KEY: "unit-test-only-".padEnd(40, "x"), MOODLE_KEY_SECRET: "a".repeat(44) }),
 }));
 vi.mock("@/server/db/admin", () => ({ adminDb: () => { throw new Error("no db in unit tests"); } }));
 

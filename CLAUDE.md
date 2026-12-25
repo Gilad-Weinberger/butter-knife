@@ -24,6 +24,7 @@ M2+ (GR++, Google Calendar, community, partners, push and email notifications) h
 - Connected apps (tokens with `client_id`) are limited in the database too: a new table needs an app-token policy, and a new `security definer` function for `authenticated` needs its own check (docs/adr/0005).
 - Every Supabase change (migration, data, auth config) needs the owner's explicit approval first. Never touch any other Supabase project.
 - Before every command, say in plain, non-technical words what it does, why it is needed, and whether it changes anything. The approval window may show only the command, so also put the summary inside it: the `description` field for shell commands, a first-line `-- SUMMARY:` comment for SQL. If a tool has room for neither, ask with a question that contains the summary.
+- Students' Moodle keys are locked before Vault (docs/adr/0008). Never save one unlocked, and never count a key this server can't open as a failed connection. Don't connect a real Moodle account from a local server.
 - No Docker here, so no local Supabase: dev data lives in the shared project, tagged `@dev.cfpp.local`.
 - The repo lives in OneDrive: if `next build` fails with EPERM, delete `.next` and rebuild.
 - The legal pages (`content/legal`, `shared/legal.ts`) describe what the code really does. A change to data collected, storage, cookies, recipients or retention must update both languages.

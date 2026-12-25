@@ -76,7 +76,7 @@ The Moodle export (ICS) has deadlines but not whether the student submitted. Stu
    - the signature must equal `md5(wwwroot + passport)`;
    - the private token is dropped;
    - the token is checked with `core_webservice_get_site_info`.
-4. The token goes to Vault through `create_feed` (or `replace_feed_secret` on reconnect). The row has only a mask (`moodle26 · ••••abcd`).
+4. The token is locked with our own secret (`key-lock.ts`, docs/adr/0008) and goes to Vault through `create_feed` (or `replace_feed_secret` on reconnect). Without `MOODLE_KEY_SECRET`, `start` and `finish` answer `maintenance`. The row has only a mask (`moodle26 · ••••abcd`).
 5. If the student has no `moodle` feed for the semester, one is created from `core_calendar_get_calendar_export_token`, so option B includes A.
 6. One `audit_log` row is written, without the token, and the first status poll runs.
 
@@ -99,13 +99,14 @@ The finish route takes no Idempotency-Key, so its body and reply are never store
   - An assignment Moodle no longer has gets an empty list without a course page.
   - At most 4 courses at a time, and after 25 seconds the rest waits for the next time. A problem here never fails the poll.
 - The poll runs every 10 minutes while something open is due within 24 h, otherwise every 30.
+- A key this server can't open (another lock secret) is skipped, and the feed's health doesn't change. On the live site, a sync also locks keys saved before the lock existed.
 - `invalidtoken` → `auth` → the feed goes `broken`, and Settings → Plugins → Moodle offers Reconnect.
 
 **Kept vs dropped.**
 
 | Kept | Dropped |
 |---|---|
-| the token (Vault) | the paste |
+| the token (locked, in Vault) | the paste |
 | the mask | the private token |
 | the outcome (`assignment_states`) | Moodle's replies (name, email, events) |
 | connect/disconnect audit rows | the passport, once used |

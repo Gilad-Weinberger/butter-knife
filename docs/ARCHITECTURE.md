@@ -54,7 +54,7 @@ See `docs/PRD.md` §11 and the migrations. The key ideas:
 
 - `assignments` are shared per course. Each user's view adds `user_assignment_overrides` (extensions) and `assignment_states` (status, progress, notes).
 - `feed_observations` records what each user's feed reported. The course-wide due date moves only when ≥ 2 healthy feeds agree (`private.recompute_canonical`), so one student's extension can't move everyone's deadline.
-- Feed URLs live only in Supabase Vault. `feeds` holds a pointer and a masked label; users can read their rows but create and delete them only through service-role functions.
+- Feed URLs live only in Supabase Vault. Moodle keys are also locked with a secret only our server has (docs/adr/0008). `feeds` holds a pointer and a masked label; users can read their rows but create and delete them only through service-role functions.
 
 ## Security headers
 

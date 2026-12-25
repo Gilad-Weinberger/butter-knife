@@ -9,6 +9,7 @@ import { AppError, fromDbError } from "../http/errors";
 import { DEV_FIXTURE_ORIGIN } from "../ingest/feed-url";
 import { createFeed, toFeed } from "../ingest/feeds";
 import { FeedFetchError } from "../ingest/fetcher";
+import { canLock, lockKey } from "../ingest/key-lock";
 import { MoodleLinkError, calendarExportUrl, maskWs, parseLaunchLink, siteInfo, wsSecret, type WsContext } from "../ingest/moodle-ws";
 import { processFeed } from "../ingest/run";
 import { logger } from "../observability/logger";
@@ -19,7 +20,7 @@ import { resolveSemester } from "./semester-scope";
  * Submitted tracking: connect flow (Phase B). Data rules (docs/ingestion.md):
  * - the passport lives only in a short, signed, single-use, httpOnly cookie
  * - the pasted text is parsed in memory and never stored, logged or echoed
- * - only the web-service token is kept, in Vault (create_feed / replace_feed_secret)
+ * - only the web-service token is kept, locked (docs/adr/0008) and then in Vault (create_feed / replace_feed_secret)
  * - the private token and every Moodle answer are dropped
  */
 
@@ -79,7 +80,15 @@ async function moodleRoot(session: Session, semester: string): Promise<string> {
   return `https://${data.moodle_host}`;
 }
 
+/** Checked before the student signs in: a key is never saved without the lock (docs/adr/0008). */
+function assertCanLock(): void {
+  if (canLock()) return;
+  logger.error("moodle_key.no_secret");
+  throw new AppError("maintenance", "Submitted tracking isn't configured");
+}
+
 export async function startMoodleStatus(session: Session, explicitSemester: string | undefined, setCookie: (c: string) => void): Promise<MoodleStatusStart> {
+  assertCanLock();
   const semester = await resolveSemester(session, explicitSemester);
   if (!semester) throw new AppError("validation_failed", "No semester");
   const wwwroot = await moodleRoot(session, semester);
@@ -101,6 +110,7 @@ async function audit(userId: string, action: string, feedId: string, mask: strin
 export async function finishMoodleStatus(session: Session, pasted: string, cookieHeader: string | null, setCookie: (c: string) => void): Promise<MoodleStatusFinish> {
   // Single use: the attempt cookie is cleared whatever happens next.
   setCookie(serializeCookie(ATTEMPT_COOKIE, "", { maxAge: 0, path: ATTEMPT_PATH }));
+  assertCanLock();
   const attempt = openAttempt(parseCookies(cookieHeader).get(ATTEMPT_COOKIE), session.userId);
   if (!attempt) throw new AppError("moodle_attempt_expired", "This sign-in attempt expired. Start again.");
 
@@ -125,7 +135,7 @@ export async function finishMoodleStatus(session: Session, pasted: string, cooki
   }
 
   const db = adminDb();
-  const secret = wsSecret(attempt.w, token);
+  const secret = lockKey(session.userId, wsSecret(attempt.w, token));
   const mask = maskWs(wwwroot, token);
   const { data: mine, error: listErr } = await db.from("feeds").select("id, kind, semester").eq("user_id", session.userId);
   if (listErr) throw fromDbError(listErr, "Feed");
