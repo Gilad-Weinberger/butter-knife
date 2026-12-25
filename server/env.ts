@@ -22,6 +22,10 @@ const EnvSchema = z.object({
   /** PostHog project key (US cloud). Usage counts are off without it and ANALYTICS_ID_SECRET. */
   POSTHOG_KEY: z.string().optional(),
   ANALYTICS_ID_SECRET: z.string().min(32).optional(),
+  /** Locks students' Moodle keys before they go to Vault (docs/adr/0008). Without it, nobody can connect Moodle's submitted tracking. */
+  MOODLE_KEY_SECRET: z.string().trim().min(32).optional(),
+  /** Only while the secret is being replaced: still opens what the old one locked. */
+  MOODLE_KEY_SECRET_PREVIOUS: z.string().trim().min(32).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
@@ -38,6 +42,8 @@ export function env(): Env {
     DEV_LOGIN_PASSWORD: process.env.DEV_LOGIN_PASSWORD || undefined,
     POSTHOG_KEY: process.env.POSTHOG_KEY || undefined,
     ANALYTICS_ID_SECRET: process.env.ANALYTICS_ID_SECRET || undefined,
+    MOODLE_KEY_SECRET: process.env.MOODLE_KEY_SECRET || undefined,
+    MOODLE_KEY_SECRET_PREVIOUS: process.env.MOODLE_KEY_SECRET_PREVIOUS || undefined,
   };
   const parsed = EnvSchema.safeParse(raw);
   if (!parsed.success) {

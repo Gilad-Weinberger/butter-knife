@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { avoidCollision } from "@/shared/domain/course-color";
 import { adminDb } from "../db/admin";
 import type { Database, Json } from "../db/database.types";
-import { isDev } from "../env";
+import { env, isDev } from "../env";
 import { trackSystem } from "../observability/analytics";
 import { logger } from "../observability/logger";
 import { getConfig } from "../services/config.service";
@@ -14,8 +14,9 @@ import type { FeedKind } from "./feed-url";
 import { IcsParseError, parseIcs } from "./ics";
 import { DEFAULT_GRPP_BAN_LIST, GrppPasswordExpiredError, assertGrppNotExpired, grppPending, parseGrppEvents } from "./grpp";
 import { parseMoodleEvents, type AssignmentItem } from "./moodle";
-import { parseWsSecret, pollSubmissions, type WsContext } from "./moodle-ws";
-import { wsContext } from "./ws-context";
+import { KeyLockError, canLock } from "./key-lock";
+import { pollSubmissions, type WsContext } from "./moodle-ws";
+import { readMoodleKey, relockKey, wsContext } from "./ws-context";
 import { isMoodleActivityUrl, moodleDayUrl, statusIntervalMinutes } from "@/shared/domain/moodle-status";
 
 type FeedRow = Database["public"]["Tables"]["feeds"]["Row"];
@@ -320,9 +321,10 @@ async function newHomeworkFiles(userId: string, log: ReturnType<typeof logger.ch
 async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.child>, files: "all" | "stale"): Promise<FeedOutcome> {
   const db = adminDb();
   try {
-    const { data: secret, error: secretErr } = await db.rpc("read_feed_secret", { p_feed_id: feed.id });
-    if (secretErr || !secret) throw new FeedFetchError("auth", "secret missing");
-    const { wwwroot, token } = parseWsSecret(secret);
+    const { wwwroot, token, stored, stale } = await readMoodleKey(feed);
+    // Only the live site: a key locked with a developer's own secret would be lost to it. Before asking
+    // Moodle, so a connection that fails there is locked too.
+    if (stale && canLock() && env().APP_ENV === "production") await relockKey(feed, stored);
     const window = await semesterWindow(feed.semester);
     const to = new Date(window.to.getTime() + 30 * 86_400_000);
     const ctx: WsContext = { wwwroot, token, allowList: await allowList(), allowDevFixtures: isDev() };
@@ -346,6 +348,16 @@ async function processStatusFeed(feed: FeedRow, log: ReturnType<typeof logger.ch
     log.info("ingest.status_ok", stats);
     return { feedId: feed.id, result: "ok", items: poll.submitted.length, stats };
   } catch (e) {
+    if (e instanceof KeyLockError) {
+      // This server has another lock secret (a developer's computer, or a wrong setting). The student's
+      // connection is fine, so its health is left alone. The live site waits an hour between tries.
+      log.error("moodle_key.locked", { reason: e.reason });
+      await db
+        .from("feeds")
+        .update({ lease_until: null, ...(env().APP_ENV === "production" ? { next_poll_at: inMinutes(60) } : {}) })
+        .eq("id", feed.id);
+      return { feedId: feed.id, result: "skipped" };
+    }
     const errorClass: FetchErrorClass = e instanceof FeedFetchError ? e.errorClass : "upstream";
     log.warn("ingest.status_failed", { errorClass, message: e instanceof Error ? e.message : String(e) });
     await markFailure(feed, errorClass).catch(() => undefined);
